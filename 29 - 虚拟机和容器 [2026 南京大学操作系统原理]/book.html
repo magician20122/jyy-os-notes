@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>29 - 虚拟机和容器</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        /* ── 西文自托管字体：CaskaydiaCove Nerd Font Mono（中文无字形，自动回落到下面的 Noto Serif SC） ── */
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/caskaydia-nfm-regular.woff2') format('woff2'); }
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 600; font-display: swap; src: url('fonts/caskaydia-nfm-semibold.woff2') format('woff2'); }
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/caskaydia-nfm-bold.woff2') format('woff2'); }
+
+        /* ── 基础重置 ── */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            color-scheme: light dark;
+            --bg-primary: #f7f7f8;
+            --bg-secondary: #ffffff;
+            --bg-card: #eef0f3;
+            --bg-code: #f2f3f5;
+            --text-primary: #1f2328;
+            --text-strong: #0f172a;
+            --text-secondary: #57606a;
+            --text-muted: #6e7781;
+            --text-inverse: #f0f6fc;
+            --accent: #2563eb;
+            --accent-glow: rgba(37, 99, 235, 0.08);
+            --heading-gradient: linear-gradient(135deg, #2563eb 0%, #7c3aed 50%, #db2777 100%);
+            --code-text: #6d28d9;
+            --border: #d9dce1;
+            --border-subtle: #e7e9ec;
+            --radius: 12px;
+            --shadow: 0 4px 24px rgba(15, 23, 42, 0.08);
+            --shadow-hover: 0 8px 32px rgba(15, 23, 42, 0.12);
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg-primary: #0d1117;
+                --bg-secondary: #161b22;
+                --bg-card: #21262d;
+                --bg-code: #161b22;
+                --text-primary: #e6edf3;
+                --text-strong: #f0f6fc;
+                --text-secondary: #b1bac4;
+                --text-muted: #8b949e;
+                --accent: #58a6ff;
+                --accent-glow: rgba(88, 166, 255, 0.15);
+                --heading-gradient: linear-gradient(135deg, #60a5fa 0%, #a78bfa 50%, #f472b6 100%);
+                --code-text: #c4b5fd;
+                --border: #30363d;
+                --border-subtle: #21262d;
+                --shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+                --shadow-hover: 0 8px 32px rgba(0, 0, 0, 0.5);
+            }
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: 'CaskaydiaCove NFM', 'Inter', 'Noto Serif SC', -apple-system, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.8;
+            font-size: 16px;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ── 文章容器 ── */
+        .book-content {
+            max-width: 780px;
+            margin: 0 auto;
+            padding: 60px 32px 120px;
+        }
+
+        /* ── 标题 ── */
+        h1 {
+            font-size: 2.2em;
+            font-weight: 700;
+            margin: 0 0 12px;
+            background: var(--heading-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: -0.02em;
+        }
+
+        h2 {
+            font-size: 1.5em;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin: 56px 0 20px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        h3 {
+            font-size: 1.2em;
+            font-weight: 600;
+            color: var(--accent);
+            margin: 36px 0 12px;
+        }
+
+        /* ── 段落与文字 ── */
+        p {
+            margin: 0 0 16px;
+            color: var(--text-primary);
+        }
+
+        strong {
+            color: var(--text-strong);
+            font-weight: 600;
+        }
+
+        em {
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+
+        a {
+            color: var(--accent);
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: border-color 0.2s;
+        }
+        a:hover {
+            border-bottom-color: var(--accent);
+        }
+
+        /* ── 引用 ── */
+        blockquote {
+            margin: 24px 0;
+            padding: 16px 20px;
+            background: var(--bg-secondary);
+            border-left: 3px solid var(--accent);
+            border-radius: 0 var(--radius) var(--radius) 0;
+            color: var(--text-secondary);
+        }
+        blockquote p { margin: 0; }
+
+        /* ── 列表 ── */
+        ul, ol {
+            margin: 12px 0 20px 24px;
+            color: var(--text-primary);
+        }
+        li {
+            margin: 6px 0;
+        }
+
+        /* ── 分割线 ── */
+        hr {
+            border: none;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--border), transparent);
+            margin: 48px 0;
+        }
+
+        /* ── 表格 ── */
+        table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            margin: 24px 0;
+            border-radius: var(--radius);
+            overflow: hidden;
+            box-shadow: var(--shadow);
+        }
+        thead {
+            background: var(--bg-card);
+        }
+        th {
+            padding: 12px 16px;
+            font-weight: 600;
+            text-align: left;
+            color: var(--accent);
+            font-size: 0.9em;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        td {
+            padding: 12px 16px;
+            border-top: 1px solid var(--border-subtle);
+        }
+        tbody tr {
+            background: var(--bg-secondary);
+            transition: background 0.15s;
+        }
+        tbody tr:hover {
+            background: var(--bg-card);
+        }
+
+        /* ── 代码 ── */
+        code {
+            font-family: 'CaskaydiaCove NFM', 'JetBrains Mono', monospace;
+            background: var(--bg-code);
+            padding: 2px 7px;
+            border-radius: 5px;
+            font-size: 0.88em;
+            color: var(--code-text);
+        }
+
+        pre {
+            margin: 20px 0;
+            padding: 20px 24px;
+            background: var(--bg-code);
+            border-radius: var(--radius);
+            overflow-x: auto;
+            border: 1px solid var(--border);
+        }
+        pre code {
+            background: none;
+            padding: 0;
+            font-size: 0.9em;
+            color: var(--text-primary);
+        }
+
+        /* ── 视频嵌入卡片 ── */
+        .video-card {
+            margin: 32px 0;
+            border-radius: var(--radius);
+            overflow: hidden;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .video-card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-hover);
+        }
+
+        .video-wrapper {
+            position: relative;
+            padding-bottom: 56.25%; /* 16:9 */
+            height: 0;
+            overflow: hidden;
+        }
+        .video-wrapper iframe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .video-card img {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .video-caption {
+            padding: 12px 16px;
+            font-size: 0.88em;
+            color: var(--text-secondary);
+            text-align: center;
+            line-height: 1.6;
+            margin: 0;
+        }
+        .video-caption a {
+            color: var(--accent);
+        }
+
+        .video-card.fallback {
+            padding: 20px;
+            text-align: center;
+        }
+
+        /* ── Lightbox：截图点击放大 ── */
+        .screenshot-card img { cursor: zoom-in; transition: opacity 0.15s; }
+        .screenshot-card img:hover { opacity: 0.9; }
+        .lightbox {
+            position: fixed; inset: 0; z-index: 999;
+            display: none; align-items: center; justify-content: center;
+            background: rgba(5, 5, 8, 0.92); backdrop-filter: blur(4px);
+            cursor: zoom-out; padding: 24px;
+        }
+        .lightbox.open { display: flex; }
+        .lightbox img {
+            max-width: 96vw; max-height: 90vh;
+            border-radius: 8px; box-shadow: 0 12px 60px rgba(0,0,0,0.7);
+        }
+        .lightbox-caption {
+            position: absolute; bottom: 14px; left: 0; right: 0;
+            text-align: center; color: var(--text-inverse); font-size: 0.85em;
+        }
+
+        /* ── 顶部信息栏 ── */
+        .book-content > blockquote:first-of-type {
+            background: var(--accent-glow);
+            border-left-color: var(--accent);
+            border-radius: var(--radius);
+            margin-bottom: 32px;
+        }
+
+        /* ── 图表居中 ── */
+        .mermaid {
+            display: flex;
+            justify-content: center;
+            margin: 32px 0;
+            overflow-x: auto;
+        }
+
+        /* ── 滚动条 ── */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+        /* ── 响应式 ── */
+        @media (max-width: 640px) {
+            .book-content { padding: 32px 16px 80px; }
+            h1 { font-size: 1.7em; }
+            h2 { font-size: 1.3em; }
+        }
+    </style>
+</head>
+<body>
+    <article class="book-content">
+        <h1 id="29-">29 - 虚拟机和容器</h1>
+<ul>
+<li><strong>课程</strong>：南京大学《操作系统原理》2026 春季学期</li>
+<li><strong>讲师</strong>：蒋炎岩 (jyy)</li>
+<li><strong>课程主页</strong>：<a href="https://jyywiki.cn/OS/2026/">https://jyywiki.cn/OS/2026/</a></li>
+<li><strong>官方讲义</strong>：<a href="https://jyywiki.cn/OS/2026/lect29.md">https://jyywiki.cn/OS/2026/lect29.md</a></li>
+<li><strong>原视频</strong>：<a href="https://www.bilibili.com/video/BV1uaEB66EAH/">https://www.bilibili.com/video/BV1uaEB66EAH/</a></li>
+<li><strong>版权声明</strong>：CC BY-NC 4.0，署名归南京大学蒋炎岩</li>
+</ul>
+<h2 id="_1">目录</h2>
+<ol>
+<li><a href="#1">全系统虚拟化：一个进程，一台机器</a></li>
+<li><a href="#2">操作系统级虚拟化：容器的崛起</a></li>
+<li><a href="#_2">附：官方参考与延伸阅读</a></li>
+</ol>
+<h2 id="1">1. 全系统虚拟化：一个进程，一台机器</h2>
+<p><em>(参考时间: 00:00:00)</em></p>
+<p>虚拟化对大家而言其实是一个非常熟悉的话题。从最直观的模型来看，全系统模拟（Full System Emulation）在概念上并不复杂——同学们从《计算机系统基础》的第一个实验 NEMU（NJU Emulator）开始，就已经亲手实现过它：在循环中不断地取指令、译码、执行，乃至进一步实现特权级指令，最终在这套模拟器上跑起一个真正的操作系统。</p>
+<h3 id="11-jit">1.1. 性能瓶颈与即时编译（JIT）的直觉</h3>
+<p><em>(参考时间: 00:00:24)</em></p>
+<p>全系统模拟真正困难的地方在于<strong>性能</strong>。在常规解释执行模式下，同样的程序在 NEMU 中运行，其速度通常不及真机原生（native）运行的十分之一。如果运行的是图形计算密集型程序，性能损失会非常明显——例如大部分同学在 NEMU 上运行《仙剑奇侠传》时，很难达到满帧流畅的体验。</p>
+<p>不过在往届课程展示中，也有同学尝试使用<strong>即时编译（Just-In-Time, JIT）</strong>技术优化自己的 NEMU，效果相当惊艳：运行 FC 模拟器 FCEUX 能够做到如丝般顺滑的 60 帧，甚至可以流畅运行 Galgame 和《仙剑奇侠传》（讲义中亦附有《PA4 x86 JIT》的参考视频）。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_00_58.avif" alt="JIT 优化后的 NEMU 流畅运行模拟器与游戏" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 JIT 优化后的 NEMU 流畅运行模拟器与游戏<br><a href="https://www.bilibili.com/video/BV1uaEB66EAH/?t=58" target="_blank" rel="noopener">回到原视频 (00:00:58)</a></p>
+</div>
+
+<p>它是如何做到的呢？我们回到状态机视角：CPU 本质上是一个状态机，每条指令完成一次状态迁移。在最朴素的 NEMU <code>while</code> 大循环中，每次只取一条指令、译码并执行。但如果我们顺着 PC（程序计数器）向下取指令，只要遇到的不是跳转指令，就可以把连续的指令一直往后读取，直到遇到一条跳转指令（例如条件分支 <code>bne</code> 或从栈上弹出返回地址的 <code>ret</code>——在真正执行前，跳转目标尚未确定）为止。这一段“单入口、单出口、中间无跳转”的连续指令序列，在编译原理中被称为<strong>基本块（Basic Block）</strong>。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_02_15.avif" alt="基本块取指与连续执行机制" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 基本块取指与连续执行机制<br><a href="https://www.bilibili.com/video/BV1uaEB66EAH/?t=135" target="_blank" rel="noopener">回到原视频 (00:02:15)</a></p>
+</div>
+
+<p>既然一个基本块里的指令必然按顺序 <code>1 -&gt; 2 -&gt; 3 -&gt; 4</code> 执行，我们立刻就能想到一个加速方案：直接把模拟逻辑生成一段合法的 C 代码。假设基本块里是两条赋值指令（如往 <code>eax</code> 写入 <code>1</code>，往 <code>ebx</code> 写入 <code>2</code>），解释执行时每次都要通过 <code>CPU_state</code> 指针，再从译码结构体的字段中读取立即数；而在生成式代码里，我们可以直接用宏展开写成：</p>
+<div class="highlight"><pre><span></span><code><span class="c1">// 将基本块语义直接展开为等价 C 代码（概念示意）</span>
+<span class="n">cpu</span><span class="p">.</span><span class="n">eax</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="n">cpu</span><span class="p">.</span><span class="n">ebx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span>
+</code></pre></div>
+
+<p>紧接着，把这段生成的 C 代码交给 GCC 编译成动态链接库（<code>.so</code>），再用大家在实验里用过的 <code>dlopen</code> 加载进当前进程的地址空间。完成符号解析与重定位（relocation，因为 <code>CPU_state</code> 的地址只有在进程运行时才能确定）之后，直接调用这个 JIT 函数，整个基本块就执行完毕了。由于立即数直接硬编码在原生机器指令中，省去了逐条取指、译码以及从结构体内存加载操作数的巨大开销，代码得到了高度优化。</p>
+<p>但很快你会发现这个直觉方案有个致命问题：<strong>不能对每一个基本块都调用一次外部的 GCC</strong>。对于程序启动阶段只执行一次的代码块，耗费上百毫秒去启动一次 GCC 编译显然得不偿失。因此，现代语言虚拟机（如 JVM、Node.js V8）以及高性能模拟器的标准 JIT 工作循环采用的是<strong>热点探测与分层执行</strong>：</p>
+<ol>
+<li><strong>解释模式起步</strong>：程序启动时逐条解释执行，虽然较慢但能持续向前推进。</li>
+<li><strong>计数器采样</strong>：为每个基本块维护一个执行计数器（或哈希表计数），每执行一次加一；只执行一次的冷代码计数器永远停留在 <code>1</code>。</li>
+<li><strong>阈值触发编译</strong>：当某个基本块的执行次数跨过阈值（如 1 万次或 10 万次），说明编译收益已经远超编译开销，于是交由后台线程（通常是内置的轻量级编译器，而非 fork 外部进程）编译为本地机器码。</li>
+<li><strong>缓存跳转</strong>：编译完成后，下次再到达该基本块时，直接通过函数指针跳转到优化后的本地代码。</li>
+</ol>
+<h3 id="12-qemu-dyngen-jit">1.2. QEMU <code>dyngen</code>：介于解释执行与完整 JIT 之间的巧思</h3>
+<p><em>(参考时间: 00:07:09)</em></p>
+<p>在完全解释执行和内置完整 JIT 编译器之间，还存在一种极其聪明的折中方案。大约在 2003 至 2004 年，Fabrice Bellard 在 QEMU 的早期版本中实现了一个名为 <strong>dyngen（Dynamic Generator）</strong> 的动态翻译器，相关论文发表于 USENIX ATC '05（<em>QEMU, a Fast and Portable Dynamic Translator</em>）。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_08_25.avif" alt="QEMU dyngen 论文与动态翻译原理" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 QEMU dyngen 论文与动态翻译原理<br><a href="https://www.bilibili.com/video/BV1uaEB66EAH/?t=505" target="_blank" rel="noopener">回到原视频 (00:08:25)</a></p>
+</div>
+
+<p>当时 QEMU 需要支持跨指令集模拟——比如在 x86、ARM、PowerPC、x86-64 等多种宿主机平台之间互相模拟。作者希望只写一份可移植的 C 代码，不想在运行时去调用外部 GCC，却又想白嫖 GCC 针对各目标平台的强大优化能力。</p>
+<p><code>dyngen</code> 的核心思路令人拍案叫绝：<strong>借用有优化能力的编译器，在构建 QEMU 时预先为每条基础操作生成优化后的原生代码片段（模板），运行时只需像拼积木一样用 <code>memcpy</code> 把连续的非跳转指令模板拼装起来，并做一次极简的重定位（relocate）。</strong></p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_10_50.avif" alt="PowerPC addi 指令拆分与模板拼接示意" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 PowerPC addi 指令拆分与模板拼接示意<br><a href="https://www.bilibili.com/video/BV1uaEB66EAH/?t=650" target="_blank" rel="noopener">回到原视频 (00:10:50)</a></p>
+</div>
+
+<p>以讲义中 PowerPC 的立即数加法指令 <code>addi r1, r1, -16</code> 为例。如果不做动态翻译，解释器每次都要译码并按位提取立即数；而在 <code>dyngen</code> 中，每条模拟指令被拆解为若干手写的微操作 C 函数（<code>T0</code> 通常绑定为宿主机上的一个通用寄存器）：</p>
+<div class="highlight"><pre><span></span><code><span class="c1">// 手写的汇编模板对应微操作 (T0 通常是寄存器)</span>
+<span class="c1">// op_movl_T0_r1</span>
+<span class="c1">// op_addl_T0_im</span>
+<span class="c1">// op_movl_r1_T0</span>
+
+<span class="kt">void</span><span class="w"> </span><span class="nf">op_addl_T0_im</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">T0</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">T0</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">((</span><span class="kt">long</span><span class="p">)(</span><span class="o">&amp;</span><span class="n">__op_param1</span><span class="p">));</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>这里的玄机在于 <code>__op_param1</code>：它是一个<strong>在编译期故意不进行链接的外部符号</strong>。用针对目标宿主机（如 ARM 或 x86）的 GCC 编译这个 C 函数时，编译器知道 <code>T0</code> 绑定到了某个具体寄存器（比如 x86 的 <code>%ebx</code>），于是生成一条类似 <code>addl $0x00000000, %ebx</code> 的机器指令，并在目标文件的重定位表（relocation table）里留下一个针对 <code>__op_param1</code> 的空位占位符（placeholder）。</p>
+<p>到了运行时，QEMU 译码一个基本块里的各条指令后，不需要再调用编译器，而是直接找到对应的已编译机器码模板（比如这 12 字节），用 <code>memcpy</code> 复制到可执行缓冲区里，然后根据重定位表把占位符 <code>patch</code> 成指令里真实的立即数（例如 <code>-16</code>）。这样一来，模拟一条 PowerPC 的 <code>addi</code> 指令，在宿主机上最终只需要执行三条原生 x86 指令，取指译码的开销也被整个基本块平摊。这正是一个“比解释执行好一些、实现成本又远低于从零写后端优化器”的绝佳方案。</p>
+<div class="highlight"><pre><span></span><code>graph TD
+    A["待执行的 Guest 基本块"] --&gt; B{"是否已翻译缓存?"}
+    B -- "是" --&gt; C["直接跳转到已拼接的本地机器码"]
+    B -- "否 (QEMU dyngen)" --&gt; D["逐条译码 Guest 指令为微操作序列"]
+    D --&gt; E["从预编译模板库 memcpy 复制原生指令片段"]
+    E --&gt; F["依据 ELF 重定位信息 patch 立即数参数"]
+    F --&gt; G["写入可执行代码缓存并执行"]
+</code></pre></div>
+
+<hr />
+<h3 id="13-discovmware">1.3. 黄金时代的起点：Disco、VMware 与硅谷创业浪潮</h3>
+<p><em>(参考时间: 00:15:41)</em></p>
+<p>刚才说到，像 QEMU 这样涉及跨架构模拟和内存虚拟化的全系统模拟器，性能往往还是会掉到真机的十分之一左右。那有没有可能做出性能极高、几乎和物理机一样快的虚拟机呢？答案是肯定的。这就引出了虚拟化史上那段波澜壮阔的黄金时代——而在今天，很多同学或许已经不太熟悉那段历史了。</p>
+<p>比如现在大家大一入学要学 Linux，标准答案往往是在 Windows 应用商店里装一个 WSL（Windows Subsystem for Linux），在 Windows Terminal 里就能获得近乎完整的 Linux 体验。但在我们上学那会儿，标准答案是安装 <strong>VMware</strong>：在 Windows 上模拟出一台完整的 x86 裸机（bare metal），从网上下载一张 Linux 光盘镜像“插”进虚拟光驱，从固件（firmware）开始启动，在 Windows 里硬生生装出一套完整的 Linux 甚至另一套 Windows，而且运行速度竟然相当过得去。</p>
+<p>这段传奇的起点，是斯坦福大学 Mendel Rosenblum 教授带着他的博士生们在 <strong>SOSP '97</strong> 上发表的经典论文——<strong>《Disco》</strong>。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_18_50.avif" alt="Disco 系统架构图（SOSP '97）" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Disco 系统架构图（SOSP '97）<br><a href="https://www.bilibili.com/video/BV1uaEB66EAH/?t=1130" target="_blank" rel="noopener">回到原视频 (00:18:50)</a></p>
+</div>
+
+<p>回顾操作系统的核心理念（<em>Operating Systems: Three Easy Pieces</em>, OSTEP），第一大块就是<strong>虚拟化（Virtualization）</strong>：进程本质上是一台虚拟计算机，拥有独占的地址空间和分时获得的 CPU 时间片，而 I/O 等外设则通过系统调用接口受控访问。既然进程可以虚拟化计算资源，而硬件 I/O 本质上也是一种 API，那为什么不能把整台物理计算机彻底虚拟化呢？</p>
+<p>1970 年代的大型机时代，操作系统设计者就提出过 <strong>Virtual Machine Monitor (VMM)</strong> 的概念——当时一所学校往往只有一台大型机，人们迫切希望把一台物理机切分成多台小虚拟机供不同用户使用，但受限于软硬件条件，这一理念当时并未真正落地。直到 1997 年，Mendel Rosenblum 在 Disco 中重现了这个想法。从论文的架构图里可以看到，在 Disco 这层 VMM 之上，可以同时运行多种形态的系统：标准多处理器操作系统、运行数据库或 NFS 服务的操作系统，甚至把应用和极薄内核链接在一起的 <strong>Thin OS</strong>（类似今天的 Unikernel）。</p>
+<p>而 Disco 之所以能迅速点石成金，是因为它恰好撞上了公元 2000 年前后互联网 <strong>“.com”泡沫时代</strong> 的巨大商机。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_21_40.avif" alt="“.com”泡沫时代与虚拟机超卖商业模式" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 “.com”泡沫时代与虚拟机超卖商业模式<br><a href="https://www.bilibili.com/video/BV1uaEB66EAH/?t=1300" target="_blank" rel="noopener">回到原视频 (00:21:40)</a></p>
+</div>
+
+<p>上世纪 90 年代末，互联网刚刚兴起，人们发现只需点一下鼠标就能访问远端服务，于是资本狂热地认为世界上一切业务都能搬到网上（纳斯达克指数一度翻了五倍，随后在 2000 年泡沫破裂，直到 Web 2.0 和移动互联网时代才重新复苏）。在那个年代，你要开公司提供网站服务，必须找 <strong>ISP（Internet Service Provider）</strong> 租用物理服务器。但大家很快发现一个惊人的事实：<strong>绝大部分 BBS、邮件、Web 应用的 CPU 空闲率高达 90% 以上</strong>！大多数时候压根没人访问，即便来了 HTTP 请求，往往也是触发一个 CGI 程序从热缓存里读个页面就返回了。</p>
+<p>于是，“黑心商人”敏锐地看到了发财的机会：我不卖物理机了，我卖你“虚拟机”。我向你承诺这台虚拟机用起来和物理机一模一样，而且价格直接打对折；同时我在同一台物理机上悄悄跑 10 个实例，把 100% 的物理算力 <strong>oversubscribe（超额认购/超卖）</strong> 成 120% 甚至 140%——就像我的课程网站，平时 CPU 占用几乎为 0%，只有重新推送编译或考试 deadline 前才会短暂飙升。只要赌所有客户不会在同一秒把 CPU 拉满，黑心商人就能赚得盆满钵满。</p>
+<p>Mendel Rosenblum 和他的妻子（Diane Greene）敏锐地嗅到了财富自由的气息，顺手把 Disco 论文的几位博士生作者也一并带走，于 <strong>1998 年创办了 VMware</strong>。“.com”泡沫破灭后，无数想着“再做一个淘宝/美团/拼多多”的应用层投机者死在了沙滩上，但硬核的系统技术留了下来——VMware 后来在纽交所上市时，估值一度仅次于 Google，成为云时代最重要的一块基石。</p>
+<p>事实上，硅谷一众科技巨头——HP、Cisco（名字取自 San Francisco）、Yahoo、Google、Sun——几乎都是沿着这样“硬核技术转化为创业公司”的路径起家的。就连写了《黑客与画家》的 Paul Graham 创办的知名孵化器 <strong>Y Combinator (YC)</strong>（Sam Altman 曾长期担任其总裁，直到离开创办 OpenAI），名字也充满了黑客精神。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_26_35.avif" alt="Y Combinator 与 Python 中的 Y 组合子代码" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Y Combinator 与 Python 中的 Y 组合子代码<br><a href="https://www.bilibili.com/video/BV1uaEB66EAH/?t=1595" target="_blank" rel="noopener">回到原视频 (00:26:35)</a></p>
+</div>
+
+<p>学过 $\lambda$ 演算（lambda calculus）的同学都知道，<strong>Y 组合子</strong>是一个非常奇特的不动点高阶函数：它接收一个函数 <code>f</code>，将其包裹在一个递归调用自身的 <code>wrapper</code> 里再返回。凭借它，仅靠匿名函数就能在没有显式递归命名的情况下实现<strong>图灵完备</strong>。例如在 Python 里，纯 <code>lambda</code> 无法直接调用自己，但借助 Y 组合子就能写出阶乘：</p>
+<div class="highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">Y</span><span class="p">(</span><span class="n">f</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">wrapper</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">f</span><span class="p">(</span><span class="n">wrapper</span><span class="p">)(</span><span class="o">*</span><span class="n">args</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">wrapper</span>
+
+<span class="n">factorial</span> <span class="o">=</span> <span class="n">Y</span><span class="p">(</span><span class="k">lambda</span> <span class="n">f</span><span class="p">:</span> <span class="k">lambda</span> <span class="n">n</span><span class="p">:</span> <span class="mi">1</span> <span class="k">if</span> <span class="n">n</span> <span class="o">&lt;</span> <span class="mi">2</span> <span class="k">else</span> <span class="n">n</span> <span class="o">*</span> <span class="n">f</span><span class="p">(</span><span class="n">n</span> <span class="o">-</span> <span class="mi">1</span><span class="p">))</span>
+</code></pre></div>
+
+<p>对比一下硅谷的 Y Combinator（孵化出 Reddit、Airbnb、OpenAI）与国内像“创新工场”、“奇绩创坛”这样的机构名称，你就能直观感受到那种源自斯坦福校园的工程黑客文化气息。</p>
+<hr />
+<h3 id="14-aside">1.4. Aside：大学的使命、研究品味与“保研博弈”</h3>
+<p><em>(参考时间: 00:27:55)</em></p>
+<p>这里稍微岔开讲几句“毒鸡汤”。同学们可能这学期正在上《科研实践》课，但有时我会有一种强烈的感觉：<strong>今天我们似乎已经忘记了“发论文”的真正意义所在。</strong></p>
+<p>现实中常常落入一个怪圈：导师手里有个横向或纵向项目，需要一帮写代码的“打手”，于是找几个同学凑个数，启动“流水线论文工厂”。结果指标做不好怎么办？就容易走向我们在课上提过的 <strong>Benchmark Crime（基准测试作弊）</strong>——讲义里称之为“耿同学”（即澳大利亚系统学者 Gernot Heiser 撰写的著名批评文章 <em>Benchmarking Crimes</em>）所痛斥的现象：挑选对自己有利的测试用例（cherry-picking）、隐藏系统扩展性（scalability）的真实缺陷，每篇论文都声称自己达到了 SOTA（State of the Art）。在我看来，这些虚假的 SOTA 正在形成污染人类语料库的垃圾——<strong>很明显，大语言模型（LLM）对垃圾的容忍度比我高得多</strong>，每次我让 LLM 帮忙审阅 arXiv 或已发表的论文并总结贡献时，哪怕我觉得毫无价值的工作，它都能顺着作者的话术硬挤出几条“贡献”。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_29_15.avif" alt="Benchmark Crime 与论文工厂的反思" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Benchmark Crime 与论文工厂的反思<br><a href="https://www.bilibili.com/video/BV1uaEB66EAH/?t=1755" target="_blank" rel="noopener">回到原视频 (00:29:15)</a></p>
+</div>
+
+<p>反观 Disco（SOSP '97），论文开篇有一句非常坦诚的话：<strong>“Brings back an idea popular in the 1970s.”（把一个 1970 年代流行但当时未能做成的想法带回来。）</strong> 在我看，这才是一篇真正好论文的意义所在——前人因为硬件不支持或软件不成熟而搁浅的宏大构想，今天我用精巧的工程和系统设计把它做成了。</p>
+<p>而且世界上“好的品味”是有清晰传承的：Mendel Rosenblum 除了 Disco，还做出了 OSTEP 教材中专章讲解的日志结构文件系统 <strong>LFS</strong>；更早之前，他和 Stephen A. Herrod（毕业后去了 Transmeta，和 Linus Torvalds 一起做过将 x86 动态二进制翻译为 VLIW RISC 指令集的工作，可惜后来被 Intel 用专利官司拖垮）以及 Emmett Witchel 一起做过模拟器 <strong>SimOS</strong>；还有提出 Scheduler Activations 和教学操作系统 Nachos 的 Tom Anderson……这些学者一脉相承，塑造了系统领域真正顶尖的品味。</p>
+<p>对于大家而言，有两点值得思考：</p>
+<ol>
+<li><strong>不学技能，绝谈不上品味</strong>：如果不懂数字逻辑电路、计算机系统基础、操作系统这些基本概念，你根本无法分辨什么是好工作、什么是垃圾，更不可能做出真正的创新。</li>
+<li><strong>环境与见闻决定判断力</strong>：上一代老师们或许受限于时代条件没见过世界顶级的好东西，但这不代表世界上没有好东西。我们自己设计课程也在努力追赶时代——比如为“古法编程时代”设计的 NEMU 实验、AbstractMachine 抽象层，以及当大家在 PA 实验里被隐蔽指令 bug 折磨到快扛不住时适时放出的 <strong>Differential Testing（差分测试）</strong>（不靠死磕手册硬刚，而是用自动化工具绕过复杂性）；本来还想把新版离散数学拆出来的学分和数字电路联动，用形式化证明辅助工具（proof assistant）直接依据 RISC-V 规范证明同学们实现的 CPU 模拟器正确，虽然大概率短时间内难以落地，但我们的课程品味也一直在进步。</li>
+</ol>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_34_40.avif" alt="NEMU 与 Differential Testing 的课程设计" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 NEMU 与 Differential Testing 的课程设计<br><a href="https://www.bilibili.com/video/BV1uaEB66EAH/?t=2080" target="_blank" rel="noopener">回到原视频 (00:34:40)</a></p>
+</div>
+
+<p>回想 20 年前，大概在 VMware 于 2007 年在纽交所上市的同一时期，复旦大学实验室里的几位师兄弟在 VEE '06 上发表了一篇用虚拟化技术实现操作系统热更新的论文（<em>Live Updating Operating Systems Using Virtualization</em>）。陈海波老师早年也和我一样，刚开始摸索时未必完全清楚什么是顶级品味，但凭着扎实的工程能力不断打磨，后来去 MIT 访问一年，真正见识了更广阔的世界后便一飞冲天，如今这个团队（上海交通大学 IPADS 研究所与华为操作系统首席科学家团队）已经成为亚洲乃至世界顶尖的操作系统研究重镇。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_37_00.avif" alt="上海交大 IPADS 团队与 VEE '06 虚拟化热更新工作" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 上海交大 IPADS 团队与 VEE '06 虚拟化热更新工作<br><a href="https://www.bilibili.com/video/BV1uaEB66EAH/?t=2220" target="_blank" rel="noopener">回到原视频 (00:37:00)</a></p>
+</div>
+
+<p>可令人感到割裂的是，20 年后我们的同学们依然在疯狂地进行 <strong>reward hacking（刷分博弈）</strong>——昨天还有同学私信问我：“老师，最后两个实验中的内容，考试会出现吗？”我完全理解大家“保不了研天就塌了”、“分数就是一切”的焦虑。但请试想一下：如果突然有一天分数不再是评价标准（比如保研尘埃落定那一刻），或者面对今天从 <em>The Mythical Man-Month</em> 演变成 <em>The Mythical Agent-Month</em> 的时代，你的人生是否就突然失去了动力？退一步说，即便偶尔没考好没保上研，只要有扎实的系统能力和见识，去加入一家硬核 startup 实现财富自由，也未必比保研的同学差（当然这是玩笑话，平时实验和考试还是要认真做）。我多唠叨这几句，是希望大家能跳出分数的束缚，去见识更大的世界，去创造真正改变世界的技术。</p>
+<hr />
+<h3 id="15">1.5. 关键技术：直接执行特权代码与影子页表</h3>
+<p><em>(参考时间: 00:40:20)</em></p>
+<p>吹了这么多 VMware 的传奇，它到底掌握了什么硬核技术，能把性能做到接近真机？</p>
+<p>我们来拆解这个问题。如果想虚拟化执行一个同架构的<strong>用户态进程</strong>（运行在 Ring 3），其实非常简单：只要用 <code>mmap</code> 把它的虚拟地址空间构造出来，再劫持它的系统调用（就像 WSL 做的那样），就可以直接把进程放到物理 CPU 上全速运行。</p>
+<p>真正困难的是<strong>操作系统内核（Ring 0）</strong>。内核不仅能执行关中断、I/O 等特权指令（甚至允许内核死循环挂死，虚拟机也必须忠实模拟出它“挂死”的行为），更重要的是：<strong>内核可以直接修改内存映射</strong>。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_43_00.avif" alt="页表作为内存中的“VR 眼镜”映射数据结构" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 页表作为内存中的“VR 眼镜”映射数据结构<br><a href="https://www.bilibili.com/video/BV1uaEB66EAH/?t=2580" target="_blank" rel="noopener">回到原视频 (00:43:00)</a></p>
+</div>
+
+<p>我们之前把虚拟内存比作一副“VR 眼镜”：不管是用户进程还是操作系统内核，看到的都是虚拟地址空间，由页表把虚拟页号（VPN）映射到物理页框号（PFN）并附带读写执行权限。由于页表本身就是存放在内存里的多级数据结构（包含一个个 PTE 页表项），Ring 0 的内核可以用普通的 <code>load</code>/<code>store</code> 指令直接改写页表数据，随后通过一条 <code>mov ..., %cr3</code> 指令，瞬间“换上一副新的 VR 眼镜”。这些操作具有系统级破坏性，绝对不能让客户机（Guest OS）直接在真实硬件上执行。</p>
+<p>但换个角度想，就像我们用 <code>strace ls</code> 观察一次 <code>read</code> 系统调用时看到的那样：即便在操作系统内核中，开/关中断只在加解锁时偶尔出现，切换 <code>CR3</code> 只在上下文切换时发生一次，<strong>内核 99.99% 的指令其实都是查表、遍历文件描述符、操作链表的普通非特权指令</strong>！只有真正需要做 I/O 或切换特权状态时才触及敏感操作。</p>
+<p>由于 VMware 早期主打需求量最大的同构虚拟化（x86 模拟 x86），它想出了一个极其精妙的 hack：<strong>既然 x86 架构本来就有 Ring 0 到 Ring 3 四个特权级，而主流操作系统只用了 Ring 0 和 Ring 3，那我就把客户机操作系统（Guest OS）降级放到 Ring 1 去运行，客户机进程依然留在 Ring 3！</strong>（注：对于某些难以直接靠特权级拦截的 x86 敏感非特权指令，VMM 还会在扫描二进制指令流后动态打补丁/patch 成断点异常）。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_47_45.avif" alt="VMM 特权级拦截与影子页表（Shadow Page Table）原理" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 VMM 特权级拦截与影子页表（Shadow Page Table）原理<br><a href="https://www.bilibili.com/video/BV1uaEB66EAH/?t=2865" target="_blank" rel="noopener">回到原视频 (00:47:45)</a></p>
+</div>
+
+<p>一旦 Guest OS 被关进没有任何物理特权权限的 Ring 1：
+- <strong>99% 的普通指令</strong>直接在物理 CPU 上以原生速度飞奔。
+- <strong>任何有系统级副作用的指令</strong>（关中断、I/O、修改 <code>CR3</code>）都会触发硬件异常，直接陷入（trap）宿主机驱动并转交 VMware 的 Hypervisor（VMM）接管模拟。</p>
+<p>而针对页表修改，VMware 祭出了它最核心的创新——<strong>影子页表（Shadow Page Table）</strong>：
+1. Ring 1 里的 Guest OS 以为自己独占整个物理内存（第 1、2、3 页……），并据此在内存里配置了自己的客户机页表（比如把虚拟页 1 映射到它以为的物理页 1）。
+2. 实际上，VMM 才是真实物理内存的掌控者，它知道分配给这台虚拟机的其实是宿主机物理内存的第 4、6、8 页。
+3. 当 Guest OS 修改页表并试图执行 <code>mov ..., %cr3</code> 时，触发异常陷入 VMM；VMM 悄悄读取 Guest OS 声称的映射关系，结合“客户机物理页 -&gt; 宿主机真实物理页”的转换，重新构造出一张直接将“客户机虚拟页 -&gt; 宿主机真实物理页”打通的<strong>影子页表</strong>，然后由 VMM 把<strong>影子页表的地址</strong>真正写入硬件 <code>CR3</code> 寄存器（并劫持对页表内存的写操作以保持同步）。</p>
+<div class="highlight"><pre><span></span><code>sequenceDiagram
+    participant GuestApp as Guest 应用 (Ring 3)
+    participant GuestOS as Guest 内核 (Ring 1)
+    participant VMM as VMM / Hypervisor (Ring 0)
+    participant HW as 物理 CPU 与 MMU
+
+    GuestApp-&gt;&gt;GuestOS: 发起系统调用 (syscall)
+    Note over GuestOS,HW: 99% 普通内核指令直接在物理 CPU 全速执行
+    GuestOS-&gt;&gt;HW: 执行特权指令 (如 mov cr3 / 关中断 / I/O)
+    HW--&gt;&gt;VMM: 权限不足，触发异常陷入 (Trap)
+    VMM-&gt;&gt;VMM: 模拟 I/O 或基于 Guest 页表构建 Shadow Page Table
+    VMM-&gt;&gt;HW: 将影子页表基址写入真实 CR3
+    VMM--&gt;&gt;GuestOS: 恢复执行
+</code></pre></div>
+
+<p>这就像戴上了“两级虚拟化的 VR 眼镜”，客户机内的所有单机操作系统<strong>无需修改一行代码</strong>即可直接安装运行，却享受到了接近原生的性能。</p>
+<hr />
+<h3 id="16-hack">1.6. 虚拟化的黄金时代：从软件 Hack 到硬件革新</h3>
+<p><em>(参考时间: 00:49:30)</em></p>
+<p>正是这样一个“Ring 1 降级 + 影子页表”的设计，撑起了几十亿到几百亿美元市值的虚拟化黄金时代，VMware 也成了云基础设施的代名词（后来先后被 EMC 和 Dell 收购）。</p>
+<p>不仅如此，如果愿意稍微妥协“不修改客户机操作系统”的限制，业界也探索出另一条路——讲义中提到的 <strong>Xen（2003）</strong> 所代表的<strong>半虚拟化（Paravirtualization）</strong>：主动修改客户机内核代码，非特权代码直接运行在 Ring 1，而遇到分页、中断等敏感操作时，不再等异常被动触发，而是显式地主动向 Ring 0 的 Hypervisor 发起超级调用（hypercall）。</p>
+<p>更震撼的是，软件虚拟化的巨大成功甚至<strong>倒逼了底层 CPU 硬件的演进</strong>：</p>
+<ul>
+<li><strong>Intel VT-x（2005）</strong>：硬件直接引入专门的虚拟机执行模式（概念上如同增加了 <strong>Ring -1</strong>，即 VMX Root 与 Non-Root 模式）。Guest OS 可以名正言顺地跑在 Non-Root 的 Ring 0 中直接执行绝大多数特权指令，无需再用 Ring 1 黑科技；只有遇到必须由宿主机模拟的 I/O 等操作时，才触发 <strong>VM Exit</strong> 交回给 KVM/Hypervisor。</li>
+<li><strong>Intel VT-d（2006）</strong>：面向 I/O 设备的硬件虚拟化与 DMA 重映射。</li>
+<li><strong>Intel EPT（Extended Page Tables，2008）</strong>：硬件直接实现了“影子页表”的功能——在物理 CPU 四级页表之外，再叠加四级客户机页表，硬件 MMU 自动完成“八级查找”，彻底解放了软件维护影子页表的复杂开销。</li>
+<li><strong>VirtIO 生态</strong>：随着虚拟化普及，业界催生了标准的半虚拟化 I/O 设备规范 <strong>VirtIO</strong>（如今甚至可以通过 VirtIO-GPU 实现高性能虚拟 GPU 透传与共享）。</li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_50_20.avif" alt="硬件虚拟化演进及虚拟机时间/空间转移" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 硬件虚拟化演进及虚拟机时间/空间转移<br><a href="https://www.bilibili.com/video/BV1uaEB66EAH/?t=3020" target="_blank" rel="noopener">回到原视频 (00:50:20)</a></p>
+</div>
+
+<p>更重要的是，一旦整台计算机变成了一块受控的内存与寄存器状态，<strong>操作系统的整个运行状态第一次可以被直接抓取、记录和搬运了</strong>，催生出许多在当时极其疯狂、如今在 AI Agent 沙箱时代又重新焕发生机的硬核技术：</p>
+<ul>
+<li><strong>时间转移（OSDI '02, <em>ReVirt</em>）</strong>：如果只有一个虚拟 CPU，只要在每次发生 <strong>VM Exit</strong> 时记下精确的指令时刻和外部输入（例如从 I/O 设备读到了什么随机值），就能以极小开销实现计算机长达数天执行历史的<strong>指令级确定性重放（logging and replay）</strong>——哪怕你在虚拟机里打了一局游戏，事后也能一帧不差、一条指令不差地回放整个系统状态，用于入侵取证与调试。</li>
+<li><strong>空间转移（OSDI '02, <em>Optimizing Migration of Virtual Computers</em>）</strong>：既然虚拟机本质上是一块内存状态，配合可插拔总线模型暂时断开设备，就可以把整台运行中的计算机内存打包通过一条慢速（384kbps）DSL 网络链路迁移到另一台物理机上无缝恢复执行，实现了今天云计算中最核心的<strong>热迁移（Live Migration）</strong>。</li>
+</ul>
+<hr />
+<h2 id="2">2. 操作系统级虚拟化：容器的崛起</h2>
+<p><em>(参考时间: 00:53:39)</em></p>
+<p>故事讲到这里，正着听逻辑无懈可击，VMware 也凭借全系统虚拟化做到了 600 亿美元的体量。但如果反过来想：<strong>他们是不是从一开始就把人类带歪了？</strong></p>
+<h3 id="21">2.1. 虚拟化的另一个方法：操作系统自己虚拟化自己</h3>
+<p><em>(参考时间: 00:53:53)</em></p>
+<p>请大家停下来思考一个根本问题：我们在虚拟机里兜了这么大一圈，折腾影子页表、VT-x、EPT，到底是为了什么？绝大部分情况下，<strong>我们虚拟化不是为了跑五花八门的操作系统，而是为了把一台物理机当成十台卖，去运行 Nginx、邮件服务器、BBS 这类应用程序进程！</strong></p>
+<p>而应用程序进程唯一能看到的接口，就是操作系统提供的<strong>系统调用（syscall）API</strong>。既然如此，操作系统自己就能假装在一个虚拟机里执行系统调用——<strong>操作系统完全可以自己虚拟化自己！</strong></p>
+<p>如果 1997 年那篇 SOSP 论文提出的是轻量级容器（lightweight container），也许那 600 亿美元的市场就不会属于 VMware 了。我们来看看如果从操作系统内部改造，这件事有多简单：</p>
+<p>我们在第 1 讲（或启动流程）里演示过 Linux 的启动过程：固件加载内核与 <code>initramfs</code>，挂载根文件系统后执行 <code>pivot_root</code>，拉起 <code>pid = 1</code> 的初始化进程（如 <code>systemd</code>）。既然内核能加载一份 <code>initramfs</code>，为什么不能在启动时加载两份呢？</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_56_15.avif" alt="操作系统自我虚拟化构想：为进程与内核对象增加 osid" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 操作系统自我虚拟化构想：为进程与内核对象增加 osid<br><a href="https://www.bilibili.com/video/BV1uaEB66EAH/?t=3375" target="_blank" rel="noopener">回到原视频 (00:56:15)</a></p>
+</div>
+
+<p>假设你写了一个类似 xv6 的小型操作系统，里面原本有一个全局进程数组 <code>struct proc tasks[N]</code>。要实现多个相互隔离的虚拟操作系统，只需在代码里做一点极小的改动——<strong>给内核里的每个对象都增加一个 4 字节的字段 <code>osid</code></strong>（甚至大家课后可以让 coding agent 帮忙在 xv6 里做这个实验），再增加一个类似 <code>vos(fs_root)</code> 的系统调用：
+- 系统启动时分别为 <code>osid = 1</code> 和 <code>osid = 2</code> 各准备一份 <code>initramfs</code>；
+- 在每个 <code>osid</code> 内部，<code>pid</code> 都从 <code>1</code> 开始分配（或者底层统一从全局池分配，但向外展示独立的视图），<code>fork()</code> 自动继承父进程的 <code>osid</code>；
+- 遍历 <code>/proc</code> 时，只允许看到 <code>osid</code> 相同的进程；5 号进程想 <code>kill</code> 不同 <code>osid</code> 的 3 号进程，内核直接返回看不到。</p>
+<p>对“黑心资本家”而言，这简直是梦寐以求的极致性能：没有模拟物理内存，没有影子页表，没有 VM Exit，仅仅给每个内核对象多加了 4 字节字段！更妙的是，传统虚拟机必须预先死板地切分好 4GB 或 8GB 内存，而多个 <code>osid</code> 共享同一个内存分配器（memory allocator）资源池，谁需要就从池子里动态申请并打上对应的 <code>osid</code> 标签，内存利用率彻底拉满。</p>
+<hr />
+<h3 id="22-asidepidfs-leaky-abstraction">2.2. Aside：<code>pidfs</code> 与 Leaky Abstraction</h3>
+<p><em>(参考时间: 00:58:18)</em></p>
+<p>既然刚才提到了通过 <code>osid</code> 隔离 <code>pid</code>，这里顺便补充一个 UNIX 进程号本身非常经典的坑——<strong>PID 回收与 TOCTTOU（Time-of-Check to Time-of-Use）问题</strong>。</p>
+<p>假设你的 VS Code 卡死了，你习惯性地敲下 <code>ps | grep vscode</code> 查到它的 PID 是 <code>31181</code>。但如果你的“反射弧特别长”，隔了三年（夸张比喻，但在高并发数据中心里，短短几十毫秒的 I/O 阻塞间隙就足以创建和销毁成千上万个进程）才敲下 <code>kill -9 31181</code>，原本的进程可能早已退出，而操作系统把 <code>31181</code> 这个号回收并重新分配给了另一个无辜的新进程，于是你一巴掌就杀错人了。</p>
+<p>PID 就是这样一个典型的 <strong>Leaky Abstraction（渗漏抽象）</strong>：单纯的数字编号无法避免 TOCTTOU、僵尸进程、孤儿进程托孤等一系列历史遗留麻烦。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_00_00.avif" alt="pidfs 与 pidfd_open 解决 PID 回收导致的 TOCTTOU 问题" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 pidfs 与 pidfd_open 解决 PID 回收导致的 TOCTTOU 问题<br><a href="https://www.bilibili.com/video/BV1uaEB66EAH/?t=3600" target="_blank" rel="noopener">回到原视频 (01:00:00)</a></p>
+</div>
+
+<p>UNIX 当初用整数 PID 简单干净，但到了数据中心时代却成了痛点。于是现代 Linux 内核设计师不得不打上补丁——践行“Everything is a file”哲学的 <strong><code>pidfs</code></strong>：</p>
+<div class="highlight"><pre><span></span><code><span class="kt">int</span><span class="w"> </span><span class="n">fd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">pidfd_open</span><span class="p">(</span><span class="n">pid</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span><span class="w">          </span><span class="c1">// 获取指向该进程实体的稳定文件描述符</span>
+<span class="n">pidfd_send_signal</span><span class="p">(</span><span class="n">fd</span><span class="p">,</span><span class="w"> </span><span class="n">SIGKILL</span><span class="p">,</span><span class="w"> </span><span class="p">...);</span><span class="w">  </span><span class="c1">// 通过 fd 安全地发送信号</span>
+</code></pre></div>
+
+<p>这个看似诡异的 API 背后逻辑非常严谨：一旦调用 <code>pidfd_open(pid)</code> 打开文件描述符 <code>fd</code>，内核就会为对应的进程数据结构增加一个引用计数。只要你还没关闭这个 <code>fd</code>，哪怕进程已经终止，它的核心描述符与编号也不会被回收重用，从而确保 <code>pidfd_send_signal</code> 绝对不会误杀他人。</p>
+<hr />
+<h3 id="23-chroot-linux-namespaces">2.3. 从 <code>chroot</code> 到 Linux Namespaces</h3>
+<p><em>(参考时间: 01:01:55)</em></p>
+<p>其实“让操作系统自己隔离自己”的想法同样非常古老。早在 <strong>1979 年的 Version 7 Unix</strong> 中，就已经提供了一个名为 <code>chroot</code> 的系统调用：<code>chroot("/path/to/root")</code> 可以将当前进程所看到的根目录 <code>/</code> 限制在某个指定子目录下。</p>
+<p>我在终端里给大家现场演示一下：</p>
+<div class="highlight"><pre><span></span><code>$<span class="w"> </span>sudo<span class="w"> </span>chroot<span class="w"> </span>/tmp/web
+chroot:<span class="w"> </span>failed<span class="w"> </span>to<span class="w"> </span>run<span class="w"> </span><span class="nb">command</span><span class="w"> </span><span class="s1">'/bin/bash'</span>:<span class="w"> </span>No<span class="w"> </span>such<span class="w"> </span>file<span class="w"> </span>or<span class="w"> </span>directory
+</code></pre></div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_03_05.avif" alt="终端演示 sudo chroot /tmp/web 失败" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 终端演示 sudo chroot /tmp/web 失败<br><a href="https://www.bilibili.com/video/BV1uaEB66EAH/?t=3785" target="_blank" rel="noopener">回到原视频 (01:03:05)</a></p>
+</div>
+
+<p>它直接报错失败了。为什么？因为一旦切换了根目录，原来的 <code>/bin</code>、<code>/usr</code> 全都看不见了，而 <code>/tmp/web</code> 目录下面并没有准备独立的 <code>/bin/bash</code> 和 <code>/home</code> 等完整根文件系统。如果你真的在那个子目录里准备好了一套自己的 <code>/bin/bash</code> 再执行 <code>chroot</code>，进程就会被困在那个独立的文件系统视图里。</p>
+<p>但 <code>chroot</code> 只虚拟化了<strong>文件系统</strong>这一个维度，PID、网络、用户全部还是共享的（如果不小心，逃逸也非常容易）。不过沿着 <code>chroot</code> 和 <code>osid</code> 的思路再往前走一步：只要枚举出操作系统内核里有哪些全局对象，逐一为它们实现虚拟化隔离，你就亲手发明了 <strong>Linux Namespaces</strong>！</p>
+<p>一个完整的“进程级虚拟操作系统”需要管理哪些对象呢？打开 <code>man 7 namespaces</code>（当然今天大家可以用 AI 来读手册），核心包括以下几类：</p>
+<ul>
+<li><strong><code>pid</code></strong>：进程号空间（容器内自己的 <code>pid = 1</code> 进程）。</li>
+<li><strong><code>user</code></strong>：用户与用户组（极其重要且复杂，容器内的 <code>0</code> 号 <code>root</code> 用户与宿主机或另一容器内的 <code>0</code> 号、1000 号用户必须彻底隔离）。</li>
+<li><strong><code>mnt</code></strong>：文件系统挂载点（比单纯的 <code>chroot</code> 更彻底的挂载隔离）。</li>
+<li><strong><code>ipc</code></strong>：进程间通信对象（信号量、消息队列、共享内存、命名管道等互相不可见）。</li>
+<li><strong><code>net</code></strong>：网络设备、协议栈与端口（两个容器各自拥有独立的 <code>localhost:5000</code>，互不冲突又能各自通信）。</li>
+<li><strong><code>time</code></strong>：系统时间与时区。</li>
+<li><strong><code>uts</code></strong>：主机名（hostname）与域名。</li>
+</ul>
+<p>我们可以用 <code>lsns</code> 命令查看当前系统中所有的命名空间，再用 <code>strace lsns</code> 观察它的底层实现，就会发现它其实是在不停地读取 <strong><code>/proc/[pid]/ns/</code></strong> 目录下的信息：</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_06_25.avif" alt="终端演示 lsns 与 strace lsns 查看命名空间" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 终端演示 lsns 与 strace lsns 查看命名空间<br><a href="https://www.bilibili.com/video/BV1uaEB66EAH/?t=3985" target="_blank" rel="noopener">回到原视频 (01:06:25)</a></p>
+</div>
+
+<p>在我的机器上可以看到，<code>pid = 1</code> 的 <code>/sbin/init</code>（<code>systemd</code>）拥有全套十个命名空间作为“根容器”，默认 198 个进程共享它，而某些守护进程（daemon）已经运行在独立的 <code>mnt</code> 等隔离命名空间中了（大家回去运行几个 <code>docker run</code> 再看 <code>lsns</code> 会更直观）。在原理模型上，你可以把这一切简单理解为每个进程都带了一组细粒度的 <code>osid</code>——内核允许两个进程共享同一个 <code>net</code> 命名空间，同时各自拥有独立的 <code>mnt</code> 或 <code>ipc</code> 命名空间。而在系统调用层面，通过 <code>clone</code> 传入 <code>CLONE_NEW_xxx</code> 标志即可在创建进程时新建命名空间，或通过 <code>setns</code>、<code>unshare</code> 动态切换某类对象的“osid”。</p>
+<hr />
+<h3 id="24-cgroupsdocker">2.4. 再进一步：cgroups、Docker 与“苦涩的教训”</h3>
+<p><em>(参考时间: 01:08:50)</em></p>
+<p>作为想按份卖算力的黑心商人，光靠 Namespaces 把进程互相“隔开、看不见”还远远不够。试想一下，即便在 xv6 里加上了 <code>osid</code> 隔离视图，底层调度器依然是在全局就绪队列里平等地轮流调度所有进程——如果某个租户开了 1000 个死循环进程，其他老实租户的 CPU 就会被抢光。</p>
+<p>所以你还需要能<strong>控制资源用量</strong>：把一组进程“圈”起来，为这组进程累计一个统一的 CPU cost，进而规定“这组进程最多只能占用 20% 的 CPU”，或者“这十个容器均分 CPU 份额”，乃至限制它们的磁盘 I/O 带宽和网络带宽。</p>
+<p>祝贺你，你又发明了一个与 Namespaces 完全正交的机制——<strong>cgroups（Control Groups）</strong>！通过查看 <code>/proc/*/cgroup</code> 或 <code>/sys/fs/cgroup</code>，可以看到在现代 cgroups v2 中，它组织成了一棵清晰的<strong>树状层级结构</strong>：大组之间按权重公平分享，大组内部又可以拆分为若干小组并配置各自独立的资源策略。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_10_45.avif" alt="cgroups 资源控制组及其树状层级策略" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 cgroups 资源控制组及其树状层级策略<br><a href="https://www.bilibili.com/video/BV1uaEB66EAH/?t=4245" target="_blank" rel="noopener">回到原视频 (01:10:45)</a></p>
+</div>
+
+<p>现在把三块拼图合在一起：
+1. <strong>Namespaces</strong>：提供彼此不可见的独立操作系统对象视图；
+2. <strong>cgroups</strong>：提供树状精细化的 CPU、内存、I/O 资源配额调度；
+3. <strong>OverlayFS</strong>：我们之前讲过的联合挂载分层镜像（最底层的 <code>lowerdir</code> 放一份只读的操作系统基础镜像，比如 BusyBox 或 Ubuntu，哪怕在一台机器上起 1000 个容器实例，磁盘上也只需存一份底包，黑心资本家狂喜！）。</p>
+<p><strong>Namespaces + cgroups + OverlayFS = 容器（Docker）！</strong></p>
+<div class="highlight"><pre><span></span><code>graph TD
+    Host["宿主机 Linux 内核 (共享资源池与调度器)"]
+    Host --&gt; NS["Linux Namespaces (视图隔离: pid/user/mnt/ipc/net/time/uts)"]
+    Host --&gt; CG["cgroups v2 (树状资源配额: CPU/内存/I/O 带宽)"]
+    Host --&gt; OV["OverlayFS (分层镜像: 共享只读底层 + 独立可写层)"]
+    NS --&gt; C1["容器实例 1 (PID 1, 独立端口)"]
+    CG --&gt; C1
+    OV --&gt; C1
+    NS --&gt; C2["容器实例 2 (PID 1, 独立端口)"]
+    CG --&gt; C2
+    OV --&gt; C2
+</code></pre></div>
+
+<p>回望历史，其实 <strong>FreeBSD 在 2000 年就已经有了比 <code>chroot</code> 完善得多的 FreeBSD Jails</strong>，但 Linux 直到 2006 年才由 Google 等工程师推动引入 cgroups 和 namespaces，到 2008 年才诞生了 LXC（Linux Containers），之后演化出引爆云原生时代的 Docker。确实可以说，VMware 在那近十年里某种程度上把行业“带歪了”——大家为了隔离两个服务，硬生生去模拟物理内存、维护影子页表，把软硬件全卷了进来。</p>
+<p>不过与虚拟机相比，容器虽然开销极低，在<strong>安全性</strong>上确实略逊一筹（因为所有容器共享同一个宿主机内核）：
+- <strong>内核漏洞越权</strong>：一旦内核存在越权漏洞，攻击者拿到全局内核指针就可能窥探其他容器的机密内存；
+- <strong>隐藏的 DoS（拒绝服务）攻击</strong>：哪怕 cgroups 限制了 CPU 和内存，如果某个指标忘了隔离或限额——比如某个容器疯狂创建文件耗尽了内核全局的文件描述符表——就会导致其他所有容器都打不开文件。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_12_15.avif" alt="FreeBSD Jails、LXC 与《苦涩的教训》元机制" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 FreeBSD Jails、LXC 与《苦涩的教训》元机制<br><a href="https://www.bilibili.com/video/BV1uaEB66EAH/?t=4335" target="_blank" rel="noopener">回到原视频 (01:12:15)</a></p>
+</div>
+
+<p>这里我不由得再次想起强化学习大师 Richard Sutton 的名篇 <strong><em>The Bitter Lesson</em>（《苦涩的教训》）</strong>。AI 领域的实践告诉我们，精心雕琢人工规则往往敌不过一个能够利用算力不断扩展（scale）的<strong>元机制（meta-mechanism）</strong>——大语言模型如此，生物界基于 DNA 复制与自然选择的竞争如此，人类技术与商业世界的演进亦是如此。</p>
+<p>“黑心资本家想赚钱”本身就是推动社会车轮滚滚向前的 meta-mechanism：不管最初选了全系统虚拟化的“弯路”，还是后来走上操作系统级容器化的“捷径”，利益与竞争的巨大诱惑都会驱使工程师把每一条技术路线推向极致。即便某项技术决策后来被证明走偏了也没关系，历史总会自己收敛到更高效的解上。</p>
+<hr />
+<h3 id="25-kubernetes">2.5. 云时代的虚拟机：Kubernetes 与云原生</h3>
+<p><em>(参考时间: 01:17:00)</em></p>
+<p>今天我们常听到的“云原生（Cloud Native）”多少带点商业炒作色彩，但如果只考虑服务器端运行 Linux 的场景，<strong>容器在功能上已经和虚拟机完全等价</strong>，而且开销更低、启动更快，能在一台物理机上塞下更多服务——黑心商人的赚钱机会又升级了！</p>
+<p>VMware 曾依靠 ESXi / vSphere 等商用数据中心管理软件赚得盆满钵满，能够纳管并克隆上万台虚拟机，但整体非常沉重。而在容器之上做同样的事则轻巧得多，由此诞生的 <strong>Kubernetes（简称 K8s）</strong> 彻底成功了，在云原生时代大幅挤压了传统虚拟机的生存空间。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_18_20.avif" alt="云原生时代 Kubernetes 容器编排与声明式架构" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 云原生时代 Kubernetes 容器编排与声明式架构<br><a href="https://www.bilibili.com/video/BV1uaEB66EAH/?t=4700" target="_blank" rel="noopener">回到原视频 (01:18:20)</a></p>
+</div>
+
+<p>K8s 带来了两项革命性的抽象：</p>
+<ol>
+<li><strong>动态、透明管理的无状态容器 Pod</strong>：在 K8s 里，最小调度单元是可视作微型虚拟机的 <strong>Pod</strong>。系统在设计时就默认任何容器随时都可能挂掉或被杀掉。你不再手动登录某台机器启动服务，而是直接声明“我的某个服务需要跨数据中心保持 100 个副本”。由于 Docker 镜像基于内容哈希实现确定性构建（deterministic build），一旦某个容器崩溃、网络异常或节点宕机，K8s 调度器会自动在其他算力富裕的机器上“见缝插针”地拉起一个一模一样的副本。</li>
+<li><strong>声明式的访问与路由</strong>：配置好服务发现后，调用方完全不需要知道后端服务具体跑在哪一台物理机、哪一个 IP 上，只需向统一的 <strong>Gateway API</strong> 声明“我要请求教务服务”，请求载荷就会被自动路由到健康的容器端口并把结果送回，期间全自动完成负载均衡（Load Balance）与健康检查——这其实又是在应用集群之上叠了一层新的“虚拟化”。</li>
+</ol>
+<div class="highlight"><pre><span></span><code>graph LR
+    Client["客户端请求"] --&gt; GW["Gateway API (声明式路由 / 负载均衡 / 健康检查)"]
+    GW --&gt; Pod1["Pod 副本 1 (健康)"]
+    GW --&gt; Pod2["Pod 副本 2 (健康)"]
+    PodX["Pod 副本 3 (节点宕机/异常)"] -. "K8s 控制面自动摘除并在空闲节点重建" .-&gt; Pod3["Pod 副本 3' (新节点拉起)"]
+</code></pre></div>
+
+<p>在底层调度上，如何把带着不同 CPU 和内存需求的多维容器“见缝插针”地塞进数量最少的物理服务器里，本质上正是一个经典的 NP-hard <strong>多维背包/装箱问题</strong>：调度算法做得越好，就能为云厂商省下越多的物理机器（省一台就是实打实的利润）。不过顺带呼应前面的科研话题：如果一篇《科研实践》论文仅仅把容器编排建模成静态的整数线性规划（ILP），在一个固定数据集上宣称提升了多少效率，这往往并不是一个好研究——因为真实生产集群里，用户随时通过命令行跨数据中心迁移、扩缩容，后台甚至还有云厂商的商业机密在默默工作：比如监控到你的容器长期没有流量就悄悄做资源压缩，只要你作为使用者感知不到就行（就像阿里云云盘 SSD 集群报告的数据那样，在存储三副本的同时，依然能做到小于 <code>1</code> 的写放大）。</p>
+<p>归根结底，K8s 开启的“云原生”时代，用架构设计回答了三个永恒的<strong>“不可靠”</strong>：
+- <strong>机器不可靠</strong> $\rightarrow$ 多副本与自动故障转移（Fault Tolerance）；
+- <strong>人工不可靠</strong> $\rightarrow$ 声明式配置，把运维全权交给系统；
+- <strong>环境不可靠</strong> $\rightarrow$ 容器化构建，提供跨机器的确定性运行环境。</p>
+<p>技术是真的可以改变世界的。希望大家不要过于被分数所束缚，不妨抬起头，去看看更大的世界，去试一试做出真正令人兴奋的东西。</p>
+<hr />
+<h2 id="_2">附：官方参考与延伸阅读</h2>
+<p>以下是本讲官方讲义（<a href="https://jyywiki.cn/OS/2026/lect29.md">lect29.md</a>）中列出的全部参考资料与延伸阅读链接，按出现章节归纳：</p>
+<ul>
+<li><strong>1. 全系统虚拟化（模拟与动态翻译）</strong></li>
+<li><a href="https://www.bilibili.com/video/BV1aWVN6uEoY">PA4 x86 JIT（Bilibili 视频）</a></li>
+<li><a href="https://www.usenix.org/conference/2005-usenix-annual-technical-conference/qemu-fast-and-portable-dynamic-translator">QEMU, a Fast and Portable Dynamic Translator (USENIX ATC '05)</a></li>
+<li><strong>1.3 &amp; 1.4. 黄金时代的起点与学术品味</strong></li>
+<li><a href="https://dl.acm.org/doi/10.1145/268998.266672">Disco: Running Commodity Operating Systems on Scalable Multiprocessors (SOSP '97)</a></li>
+<li><a href="https://www.ycombinator.com/">Y Combinator 官网</a></li>
+<li><a href="https://gernot-heiser.org/benchmarking-crimes.html">Benchmarking Crimes (Gernot Heiser)</a></li>
+<li><a href="https://dl.acm.org/doi/10.1145/1134760.1134767">Live Updating Operating Systems Using Virtualization (VEE '06)</a></li>
+<li><strong>1.5 &amp; 1.6. 半虚拟化、硬件辅助与状态迁移/重放</strong></li>
+<li><a href="https://dl.acm.org/doi/10.1145/1165389.945462">Xen and the Art of Virtualization (SOSP '03)</a></li>
+<li><a href="https://docs.oasis-open.org/virtio/virtio/v1.1/csprd01/virtio-v1.1-csprd01.html">Virtual I/O Device (VIRTIO) v1.1 规范</a></li>
+<li><a href="https://www.usenix.org/conference/osdi-02/revirt-enabling-intrusion-analysis-through-virtual-machine-logging-and-replay">ReVirt: Enabling Intrusion Analysis through Virtual-Machine Logging and Replay (OSDI '02)</a></li>
+<li><a href="https://www.usenix.org/conference/osdi-02/optimizing-migration-virtual-computers">Optimizing Migration of Virtual Computers (OSDI '02)</a></li>
+<li><strong>2. 操作系统级虚拟化（容器与演进思想）</strong></li>
+<li><a href="https://docs.freebsd.org/en/books/handbook/jails/">FreeBSD Jails 官方手册</a></li>
+<li><a href="https://www.cs.utexas.edu/~eunsol/courses/data/bitter_lesson.pdf">The Bitter Lesson (Richard Sutton)</a></li>
+</ul>
+<hr />
+<p><em>本电子书由 <a href="https://github.com/Luke-Evan/videobook">videobook</a> 流水线生成。课程讲义与幻灯片版权归讲师所有，依 <a href="http://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a> 发布。</em></p>
+    </article>
+
+    <!-- Mermaid 图表引擎初始化 -->
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10.6.1/dist/mermaid.min.js"></script>
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            mermaid.initialize({ startOnLoad: false, theme: prefersDark ? 'dark' : 'default' });
+            
+            // 兼容普通代码块以及丢失 language-mermaid 类名的情况 (CodeHilite 干扰)
+            const codeNodes = document.querySelectorAll('pre code, .highlight code');
+            codeNodes.forEach(function(node) {
+                const text = node.textContent.trim();
+                // 匹配常见的 mermaid 图表前缀
+                if (text.startsWith('graph ') || text.startsWith('sequenceDiagram') || text.startsWith('gantt') || text.startsWith('pie') || text.startsWith('classDiagram') || text.startsWith('stateDiagram') || text.startsWith('mindmap')) {
+                    const tempDiv = document.createElement('div');
+                    tempDiv.className = 'mermaid';
+                    tempDiv.textContent = text;
+                    
+                    // 获取需要替换的最外层父节点 (比如 div.highlight 或者 pre)
+                    const wrapper = node.closest('.highlight') || node.parentNode;
+                    wrapper.replaceWith(tempDiv); 
+                }
+            });
+            
+            // 所有节点转换完成，统一进行图表动态绘制
+            mermaid.run();
+        });
+    </script>
+    <!-- Lightbox：截图点击放大 -->
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const lightbox = document.createElement('div');
+            lightbox.className = 'lightbox';
+            lightbox.innerHTML = '<img alt=""><div class="lightbox-caption"></div>';
+            document.body.appendChild(lightbox);
+            const lbImg = lightbox.querySelector('img');
+            const lbCap = lightbox.querySelector('.lightbox-caption');
+            function openLightbox(src, alt) {
+                lbImg.src = src; lbImg.alt = alt || '';
+                lbCap.textContent = alt || '';
+                lightbox.classList.add('open');
+                document.body.style.overflow = 'hidden';
+            }
+            function closeLightbox() {
+                lightbox.classList.remove('open');
+                lbImg.src = '';
+                document.body.style.overflow = '';
+            }
+            document.querySelectorAll('.screenshot-card img').forEach(function(img) {
+                img.addEventListener('click', function() { openLightbox(img.src, img.alt); });
+            });
+            lightbox.addEventListener('click', closeLightbox);
+            document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeLightbox(); });
+        });
+    </script>
+</body>
+</html>
