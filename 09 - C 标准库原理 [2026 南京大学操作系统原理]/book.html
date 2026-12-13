@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>09 - C 标准库原理</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        /* ── 西文自托管字体：CaskaydiaCove Nerd Font Mono（中文无字形，自动回落到下面的 Noto Serif SC） ── */
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/caskaydia-nfm-regular.woff2') format('woff2'); }
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 600; font-display: swap; src: url('fonts/caskaydia-nfm-semibold.woff2') format('woff2'); }
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/caskaydia-nfm-bold.woff2') format('woff2'); }
+
+        /* ── 基础重置 ── */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            color-scheme: light dark;
+            --bg-primary: #f7f7f8;
+            --bg-secondary: #ffffff;
+            --bg-card: #eef0f3;
+            --bg-code: #f2f3f5;
+            --text-primary: #1f2328;
+            --text-strong: #0f172a;
+            --text-secondary: #57606a;
+            --text-muted: #6e7781;
+            --text-inverse: #f0f6fc;
+            --accent: #2563eb;
+            --accent-glow: rgba(37, 99, 235, 0.08);
+            --heading-gradient: linear-gradient(135deg, #2563eb 0%, #7c3aed 50%, #db2777 100%);
+            --code-text: #6d28d9;
+            --border: #d9dce1;
+            --border-subtle: #e7e9ec;
+            --radius: 12px;
+            --shadow: 0 4px 24px rgba(15, 23, 42, 0.08);
+            --shadow-hover: 0 8px 32px rgba(15, 23, 42, 0.12);
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg-primary: #0d1117;
+                --bg-secondary: #161b22;
+                --bg-card: #21262d;
+                --bg-code: #161b22;
+                --text-primary: #e6edf3;
+                --text-strong: #f0f6fc;
+                --text-secondary: #b1bac4;
+                --text-muted: #8b949e;
+                --accent: #58a6ff;
+                --accent-glow: rgba(88, 166, 255, 0.15);
+                --heading-gradient: linear-gradient(135deg, #60a5fa 0%, #a78bfa 50%, #f472b6 100%);
+                --code-text: #c4b5fd;
+                --border: #30363d;
+                --border-subtle: #21262d;
+                --shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+                --shadow-hover: 0 8px 32px rgba(0, 0, 0, 0.5);
+            }
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: 'CaskaydiaCove NFM', 'Inter', 'Noto Serif SC', -apple-system, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.8;
+            font-size: 16px;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ── 文章容器 ── */
+        .book-content {
+            max-width: 780px;
+            margin: 0 auto;
+            padding: 60px 32px 120px;
+        }
+
+        /* ── 标题 ── */
+        h1 {
+            font-size: 2.2em;
+            font-weight: 700;
+            margin: 0 0 12px;
+            background: var(--heading-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: -0.02em;
+        }
+
+        h2 {
+            font-size: 1.5em;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin: 56px 0 20px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        h3 {
+            font-size: 1.2em;
+            font-weight: 600;
+            color: var(--accent);
+            margin: 36px 0 12px;
+        }
+
+        /* ── 段落与文字 ── */
+        p {
+            margin: 0 0 16px;
+            color: var(--text-primary);
+        }
+
+        strong {
+            color: var(--text-strong);
+            font-weight: 600;
+        }
+
+        em {
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+
+        a {
+            color: var(--accent);
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: border-color 0.2s;
+        }
+        a:hover {
+            border-bottom-color: var(--accent);
+        }
+
+        /* ── 引用 ── */
+        blockquote {
+            margin: 24px 0;
+            padding: 16px 20px;
+            background: var(--bg-secondary);
+            border-left: 3px solid var(--accent);
+            border-radius: 0 var(--radius) var(--radius) 0;
+            color: var(--text-secondary);
+        }
+        blockquote p { margin: 0; }
+
+        /* ── 列表 ── */
+        ul, ol {
+            margin: 12px 0 20px 24px;
+            color: var(--text-primary);
+        }
+        li {
+            margin: 6px 0;
+        }
+
+        /* ── 分割线 ── */
+        hr {
+            border: none;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--border), transparent);
+            margin: 48px 0;
+        }
+
+        /* ── 表格 ── */
+        table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            margin: 24px 0;
+            border-radius: var(--radius);
+            overflow: hidden;
+            box-shadow: var(--shadow);
+        }
+        thead {
+            background: var(--bg-card);
+        }
+        th {
+            padding: 12px 16px;
+            font-weight: 600;
+            text-align: left;
+            color: var(--accent);
+            font-size: 0.9em;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        td {
+            padding: 12px 16px;
+            border-top: 1px solid var(--border-subtle);
+        }
+        tbody tr {
+            background: var(--bg-secondary);
+            transition: background 0.15s;
+        }
+        tbody tr:hover {
+            background: var(--bg-card);
+        }
+
+        /* ── 代码 ── */
+        code {
+            font-family: 'CaskaydiaCove NFM', 'JetBrains Mono', monospace;
+            background: var(--bg-code);
+            padding: 2px 7px;
+            border-radius: 5px;
+            font-size: 0.88em;
+            color: var(--code-text);
+        }
+
+        pre {
+            margin: 20px 0;
+            padding: 20px 24px;
+            background: var(--bg-code);
+            border-radius: var(--radius);
+            overflow-x: auto;
+            border: 1px solid var(--border);
+        }
+        pre code {
+            background: none;
+            padding: 0;
+            font-size: 0.9em;
+            color: var(--text-primary);
+        }
+
+        /* ── 视频嵌入卡片 ── */
+        .video-card {
+            margin: 32px 0;
+            border-radius: var(--radius);
+            overflow: hidden;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .video-card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-hover);
+        }
+
+        .video-wrapper {
+            position: relative;
+            padding-bottom: 56.25%; /* 16:9 */
+            height: 0;
+            overflow: hidden;
+        }
+        .video-wrapper iframe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .video-card img {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .video-caption {
+            padding: 12px 16px;
+            font-size: 0.88em;
+            color: var(--text-secondary);
+            text-align: center;
+            line-height: 1.6;
+            margin: 0;
+        }
+        .video-caption a {
+            color: var(--accent);
+        }
+
+        .video-card.fallback {
+            padding: 20px;
+            text-align: center;
+        }
+
+        /* ── Lightbox：截图点击放大 ── */
+        .screenshot-card img { cursor: zoom-in; transition: opacity 0.15s; }
+        .screenshot-card img:hover { opacity: 0.9; }
+        .lightbox {
+            position: fixed; inset: 0; z-index: 999;
+            display: none; align-items: center; justify-content: center;
+            background: rgba(5, 5, 8, 0.92); backdrop-filter: blur(4px);
+            cursor: zoom-out; padding: 24px;
+        }
+        .lightbox.open { display: flex; }
+        .lightbox img {
+            max-width: 96vw; max-height: 90vh;
+            border-radius: 8px; box-shadow: 0 12px 60px rgba(0,0,0,0.7);
+        }
+        .lightbox-caption {
+            position: absolute; bottom: 14px; left: 0; right: 0;
+            text-align: center; color: var(--text-inverse); font-size: 0.85em;
+        }
+
+        /* ── 顶部信息栏 ── */
+        .book-content > blockquote:first-of-type {
+            background: var(--accent-glow);
+            border-left-color: var(--accent);
+            border-radius: var(--radius);
+            margin-bottom: 32px;
+        }
+
+        /* ── 图表居中 ── */
+        .mermaid {
+            display: flex;
+            justify-content: center;
+            margin: 32px 0;
+            overflow-x: auto;
+        }
+
+        /* ── 滚动条 ── */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+        /* ── 响应式 ── */
+        @media (max-width: 640px) {
+            .book-content { padding: 32px 16px 80px; }
+            h1 { font-size: 1.7em; }
+            h2 { font-size: 1.3em; }
+        }
+    </style>
+</head>
+<body>
+    <article class="book-content">
+        <h1 id="09-c">09 - C 标准库原理</h1>
+<ul>
+<li><strong>课程</strong>：南京大学《操作系统原理》（2026 春季学期）</li>
+<li><strong>讲师</strong>：蒋炎岩 (jyy)</li>
+<li><strong>课程主页</strong>：<a href="https://jyywiki.cn/OS/2026/">https://jyywiki.cn/OS/2026/</a></li>
+<li><strong>官方讲义</strong>：<a href="https://jyywiki.cn/OS/2026/lect9.md">https://jyywiki.cn/OS/2026/lect9.md</a></li>
+<li><strong>原视频</strong>：<a href="https://www.bilibili.com/video/BV1GHXCBkEZf/">https://www.bilibili.com/video/BV1GHXCBkEZf/</a></li>
+<li><strong>版权声明</strong>：<a href="http://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>，署名归南京大学蒋炎岩</li>
+</ul>
+<h2 id="_1">目录</h2>
+<ol>
+<li><a href="#1">课程回顾与实验导引</a></li>
+<li><a href="#2-c">C 语言完全体、抽象分层与标准库生态</a></li>
+<li><a href="#3-libc">探索 <code>libc</code> 的三层封装</a></li>
+<li><a href="#4-takeaways">总结与核心洞见（Takeaways）</a></li>
+<li><a href="#_4">附：官方参考与延伸阅读</a></li>
+</ol>
+<h2 id="1">1. 课程回顾与实验导引</h2>
+<h3 id="11-m2-ai">1.1 M2 实验发布与 AI 时代的作业观</h3>
+<p><em>(参考时间: 00:00:00)</em></p>
+<p>在正式进入 C 标准库（<code>libc</code>）的原理与实现之前，先说明一下课程实验 M2 的最新动态。M2 已经发布，并在 3 月 30 日更新过一次。部分同学在提交时遇到缺少环境变量的问题，原因在于此前 <code>Makefile</code> 中漏掉了一处 <code>include</code>。如果大家自己读一下 <code>Makefile</code>（或者直接让 AI 帮忙读一下），就能看到提交所需要的模块名与 <code>token</code> 配置：</p>
+<div class="highlight"><pre><span></span><code><span class="nv">NAME</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="k">$(</span>shell<span class="w"> </span>basename<span class="w"> </span><span class="k">$(</span>PWD<span class="k">))</span>
+<span class="k">export </span><span class="nv">MODULE</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span>M2
+<span class="nf">all</span><span class="o">:</span><span class="w"> </span><span class="k">$(</span><span class="nv">NAME</span><span class="k">)</span>
+
+<span class="cp">include ../oslab.mk</span>
+<span class="cp">include ../.shadow/oslab.mk</span>
+</code></pre></div>
+
+<p>只需让 AI 帮你将收到的 <code>token</code> 填入正确位置，就可以顺利提交代码了。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_00_18.avif" alt="M2 实验 Makefile 与环境变量配置说明" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 M2 实验 Makefile 与环境变量配置说明<br><a href="https://www.bilibili.com/video/BV1GHXCBkEZf/?t=18" target="_blank" rel="noopener">回到原视频 (00:00:18)</a></p>
+</div>
+
+<p>M2 的 Online Judge 也会在本周开放，不过在今天看来，Online Judge 本身对大家未必那么重要——你完全可以通过 <strong>vibe coding</strong> 自行构造各种测试用例，甚至课程后台的测试集本身也是通过 vibe coding 生成的。</p>
+<p>在如今的 AI 时代，作业更多的是一种个人体验与自我训练：事实上，现在的 AI 已经能够很好地解决现实工程中的困难问题，而教学作业的难度远低于实际工程，因此让 AI 替代你完成所有作业在技术上已经毫无难度。把实验当作对自己的训练；如果你选择拒绝这种训练，那便需要自己承担考试时的后果。</p>
+<h3 id="12-unix">1.2 复习：操作系统上的进程与 UNIX 对象生态</h3>
+<p><em>(参考时间: 00:01:27)</em></p>
+<p>回顾过去几节课，我们一直在讨论“操作系统上的程序究竟是如何运行的”。我们从最极简（minimal）的、甚至连自己退出都做不到的汇编程序出发：程序只有一个 <code>_start</code> 入口函数，里面写一个死循环，借助 <code>as</code> 和 <code>ld</code> 工具链就能最终链接成一个可以在操作系统上真正跑起来的 <code>a.out</code>。</p>
+<p>在这个运行模型里，有一个非常本质的结论：<strong>一个汇编、C 或 Python 程序，只有寄存器和内存是可以通过普通指令不受监管地“随意访问”的；除此之外的所有功能，都必须通过系统调用（system call）实现。</strong></p>
+<ul>
+<li><strong>进程管理 API</strong>：<code>fork</code>（复制进程状态）、<code>execve</code>（重置进程状态并加载新的可执行文件）、<code>exit</code>（销毁当前进程状态）。</li>
+<li><strong>内存管理 API</strong>：<code>mmap</code>、<code>munmap</code>、<code>mprotect</code>（改变进程地址空间，向操作系统申请或调整原本不可访问的内存权限）。</li>
+<li><strong>访问对象 API</strong>：<code>open</code>、<code>read</code>、<code>write</code>、<code>lseek</code>（读写操作系统暴露出的各类对象）。</li>
+</ul>
+<p><img alt="通过 /proc/[pid]/maps 与 /proc/[pid]/mem 观察进程内存空间" src="SCREENSHOT:00:02:55" /></p>
+<p>UNIX 世界为我们把一切尽可能抽象成了对象。比如当交互式 Shell（如 <code>fish</code>）的 PID 是 <code>6587</code> 时，查看 <code>/proc/6587/maps</code> 就能看到该进程实际的地址空间映射；而 <code>/proc/6587/mem</code> 看起来是一个普通文件（即一个字节序列对象），但它对应的正是这个进程的内存本身，因此只要对其读写，就可以实现内存修改（例如游戏修改器）乃至调试器。</p>
+<p>操作系统课程历来难教，很大程度上是因为这些对象背后的琐碎细节极多。例如此前讨论的伪终端（pseudo-terminal，详见 <code>man 4 pts</code> 中的 master/slave 机制）、<code>/proc</code> 文件系统（<code>man 5 proc</code>），以及匿名管道（<code>man 7 pipe</code>）：不仅涉及文件描述符的腾挪，还包含 <code>O_NONBLOCK</code> 非阻塞选项、以及读写端关闭时向对端进程发送 <code>SIGPIPE</code> 信号等众多细节。在课堂有限的时间里，我们不可能把这些 IPC 细节事无巨细地全部展开；但在 AI 时代，UNIX 哲学与大模型结合出了一种极高效的学习方式：</p>
+<div class="highlight"><pre><span></span><code>man<span class="w"> </span>-P<span class="w"> </span>cat<span class="w"> </span>pts<span class="w"> </span><span class="p">|</span><span class="w"> </span>claude<span class="w"> </span>Summarize.
+</code></pre></div>
+
+<p>直接用管道把整篇 <code>man</code> 手册丢给 AI 让它做总结；等它读完并输出总结后，整篇手册的内容和总结就已经留在了对话上下文里，接下来无论你想追问“伪终端是如何创建的”，还是让它给出伪代码或真实代码，都可以直接获得答案。jyy 在备课时甚至直接 vibe code 了一个小工具，把系统里五万多篇 <code>man</code> 手册以树状结构组织起来，支持随时检索与浏览——在 AI 前时代，你必须自己硬啃全部文档；而在今天，你只需要知道这个世界上有什么，并能用正确的方法快速提取出所需知识。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_04_15.avif" alt="用管道结合 AI 阅读并总结 UNIX 手册与树状手册浏览工具演示" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 用管道结合 AI 阅读并总结 UNIX 手册与树状手册浏览工具演示<br><a href="https://www.bilibili.com/video/BV1GHXCBkEZf/?t=255" target="_blank" rel="noopener">回到原视频 (00:04:15)</a></p>
+</div>
+
+<h3 id="13">1.3 从系统调用到应用生态的入口</h3>
+<p><em>(参考时间: 00:06:53)</em></p>
+<p>理论上说，光靠上述三类系统调用，我们就已经足够实现应用世界里的一切软件了。哪怕你想写一个浏览器（类似 <code>lynx</code> 这样的终端浏览器），本质上也无非是用系统调用（比如 <code>socket</code>）打开一个远端网络连接，取回 HTML 网页，然后用普通计算逻辑将其解析、渲染，再输出到终端（<code>tty</code>）上。</p>
+<p>但实际的应用软件生态并不会直接裸建在这么底层的 API 上。如果每次打印一个字符串都要自己手写 <code>write</code> 系统调用、逐个字符或逐块管理缓冲区，编写任何稍微复杂一点的程序都会非常痛苦。于是人们在底层机制之上，通过复用与分层，一层一层垒出了开发者感到舒适的应用生态：</p>
+<ul>
+<li><strong>C + <code>libc</code></strong>：直接封装指令集计算与底层系统调用，构成整个应用生态的第一个入口；</li>
+<li><strong>C++ / Python</strong>：在 C 与 <code>libc</code> 之上生长出面向对象的抽象与高级运行时；</li>
+<li><strong>现代生态</strong>：Python、Java、JavaScript 之上又长出了移动端、Web 以及今天的 AI 世界（包括基于 CUDA C 的底层算子世界）。</li>
+</ul>
+<p>这正是今天课程的主题：<strong>C 标准库（<code>libc</code>）的原理与实现</strong>。</p>
+<hr />
+<h2 id="2-c">2. C 语言完全体、抽象分层与标准库生态</h2>
+<h3 id="21-simplec-ffi">2.1 回顾 SimpleC 与跨越语言边界（FFI）</h3>
+<p><em>(参考时间: 00:09:13)</em></p>
+<p>要理解 <code>libc</code> 是怎么把汇编和系统调用接入 C 世界的，首先要回到我们之前定义过的 <strong>SimpleC</strong> 模型。任何复杂的 C 程序都可以改写成 SimpleC 的规范形式——赋值语句左边是变量，右边只包含至多一次操作，配合简单的条件分支与循环。SimpleC 的语法和语义（指针、数组、结构体、函数调用）几乎可以直译为汇编语言（无论是 x86、ARM 还是 RISC-V），无非就是寄存器腾挪、跳转和 <code>load</code>/<code>store</code> 内存访问。</p>
+<p>然而，SimpleC 只覆盖了 C 语言中“纯粹计算”的部分，它<strong>还不是 C 语言的“完全体”</strong>。几乎所有严肃的编程语言在设计时都必须提供一种机制，叫做<strong>跨语言调用（Foreign Function Interface, FFI）</strong>。以 Python 为例，Python 自身语法里并没有“系统调用”这个概念，但它的标准库里却有 <code>mmap</code> 模块可以真正向操作系统申请内存映射；这是因为 CPython 解释器本身是用 C 实现的，可以通过 FFI 与 C/底层二进制代码互通。</p>
+<p>对于作为系统底座的 C 语言来说，它的完全体就是 <strong>SimpleC + FFI</strong>，具体包含两种跨越边界的方式：</p>
+<ol>
+<li><strong>与汇编实现的函数直接链接（依赖 ABI）</strong>：汇编函数在目标文件里本质上就是一个符号。只要 C 声明了函数原型（例如 <code>void foo(int x, int y)</code>），而汇编代码严格遵守对应平台的 <strong>ABI（Application Binary Interface）</strong> 与 <strong>调用约定（Calling Convention）</strong>——例如在 x86-64 下约定第一个参数 <code>x</code> 在 <code>rdi</code>、第二个参数 <code>y</code> 在 <code>rsi</code>、返回地址在栈顶——两者就能无缝互相调用。<code>pipe</code>、<code>fork</code> 等系统调用封装最终往往就会落到这样的汇编实现上。</li>
+<li><strong>使用内联汇编（Inline Assembly）</strong>：除了用 <code>register asm</code> 把变量强制绑定到指定寄存器之外，C 编译器还允许在 C 代码内部直接嵌入一段汇编指令。例如下面这段不依赖任何标准库、直接通过 <code>syscall</code> 退出的 <code>_start</code> 函数：</li>
+</ol>
+<div class="highlight"><pre><span></span><code><span class="kt">void</span><span class="w"> </span><span class="nf">_start</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">__asm__</span><span class="p">(</span><span class="s">"mov $60, %eax</span><span class="se">\n</span><span class="s">"</span><span class="w">  </span><span class="c1">// syscall: exit</span>
+<span class="w">            </span><span class="s">"xor %edi, %edi</span><span class="se">\n</span><span class="s">"</span><span class="w"> </span><span class="c1">// status: 0</span>
+<span class="w">            </span><span class="s">"syscall"</span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_13_30.avif" alt="C 语言中使用内联汇编直接发起 exit 系统调用的示例" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 C 语言中使用内联汇编直接发起 exit 系统调用的示例<br><a href="https://www.bilibili.com/video/BV1GHXCBkEZf/?t=810" target="_blank" rel="noopener">回到原视频 (00:13:30)</a></p>
+</div>
+
+<p>需要注意，内联汇编里的代码会被编译器原封不动地交给汇编器。因此这段为 x86-64 编写的代码一旦拿到 ARM 机器上编译，汇编器会因为根本不认识这些指令而直接报错。</p>
+<h3 id="22-inline-assembly-demystified">2.2 专题剖析：Inline Assembly Demystified</h3>
+<p><em>(参考时间: 00:14:02)</em></p>
+<p>说到内联汇编（GCC Extended Asm），过去我们在操作系统课上曾要求同学手写一点点内联汇编，结果那是一段非常痛苦的体验。翻开 <a href="https://gcc.gnu.org/onlinedocs/gcc/Extended-Asm.html">GCC Extended Asm 官方手册</a>，你会看到一个极其古怪的嵌入式 DSL（领域特定语言），它的基本结构分成五段：</p>
+<p><code>Instructions : Outputs : Inputs : Clobbers : GotoLabels</code></p>
+<div class="highlight"><pre><span></span><code><span class="kt">int</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">7</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">5</span><span class="p">,</span><span class="w"> </span><span class="n">result</span><span class="p">;</span>
+<span class="n">__asm__</span><span class="w"> </span><span class="p">(</span><span class="s">"leal (%1,%1,4), %0"</span><span class="w"> </span><span class="c1">// result = a*5</span>
+<span class="w">    </span><span class="o">:</span><span class="w"> </span><span class="s">"=r"</span><span class="w"> </span><span class="p">(</span><span class="n">result</span><span class="p">)</span><span class="w">           </span><span class="c1">// output operand</span>
+<span class="w">    </span><span class="o">:</span><span class="w"> </span><span class="s">"r"</span><span class="w"> </span><span class="p">(</span><span class="n">a</span><span class="p">));</span><span class="w">               </span><span class="c1">// input operand</span>
+<span class="n">printf</span><span class="p">(</span><span class="s">"%d * %d = %d</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">,</span><span class="w"> </span><span class="n">result</span><span class="p">);</span>
+</code></pre></div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_16_40.avif" alt="GCC Extended Asm 手册与内联汇编语法示例" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 GCC Extended Asm 手册与内联汇编语法示例<br><a href="https://www.bilibili.com/video/BV1GHXCBkEZf/?t=1000" target="_blank" rel="noopener">回到原视频 (00:16:40)</a></p>
+</div>
+
+<p>为什么这个语法会设计得如此别扭？其实源自早期编译器作者“想省事”的工程妥协：</p>
+<ol>
+<li><strong>兼容 C 语法解析器（Parser）</strong>：编译器作者希望允许程序员在 C 函数里嵌汇编，同时又不想大改 C 语言的 Parser。于是他干脆把汇编指令序列塞进一个<strong>字符串字面量</strong>里，再外包一对圆括号，让它在词法与语法上看起来完全像一个合法的 C 语句，而且能引用当前词法作用域（lexical scope）中的变量。</li>
+<li><strong>模仿 <code>printf</code> 占位符的交互方式</strong>：既然汇编指令写在字符串里，又要读取外面的 C 变量（如 <code>a</code>）、把结果写回 C 变量（如 <code>result</code>），怎么办？设计者便模仿 <code>printf</code> 的格式化字符串，用 <code>%0</code>、<code>%1</code> 按出现顺序编号绑定操作数——结果输出在前、输入在后，编号从 <code>%0</code> 开始，人眼读起来极易算错。如果某个变量既要读又要写，还得“拍脑袋”把约束里的 <code>"=r"</code> 改成 <code>"+r"</code>。</li>
+<li><strong>与编译器优化器的危险博弈</strong>：现代编译器会激进地做寄存器分配与优化，手头所有寄存器编译器都可以随时复用。而在内联汇编里，有些指令会隐式破坏特定寄存器（例如在 ARM64 上发起 <code>syscall</code> 必须使用 <code>x0</code>–<code>x5</code> 传参）。为了让编译优化器避开这些寄存器，语法里又打了一堆补丁（<code>Clobbers</code> 列表）。</li>
+</ol>
+<p>更致命的是，<strong>编译器对内联汇编字符串内部究竟写了什么完全不负责任</strong>——你可以理解成它只是把那段字符串当成一块“豆腐块”或“钢板”，做完 <code>%0</code>/<code>%1</code> 替换后原样粘贴进汇编器里。编译器甚至不知道里面写的是哪套指令集、指令有哪些隐含副作用。如果你不小心漏写了一个被修改的寄存器（clobber），假设今天编译时编译器恰好没用那个寄存器，你的所有测试都会通过；等到明年编译器升级、开启了更激进的内联优化并恰好复用了那个寄存器，程序就会悄无声息地崩溃。即便是 Linux 内核里，也多次出现过这类内联汇编误用（misuse）。</p>
+<div class="highlight"><pre><span></span><code>graph LR
+    A["C 源码与 lexical scope 变量"] --&gt; B["Extended Asm 字符串模板 + 约束列表"]
+    B --&gt; C["编译器仅做占位符替换与寄存器分配（不解析指令语义）"]
+    C --&gt; D["拼接为纯文本汇编片段"]
+    D --&gt; E["汇编器（Assembler）检查指令合法性并生成机器码"]
+    C -. "若漏写 Clobbers 副作用" .-&gt; F["优化器升级后寄存器状态被静默破坏"]
+</code></pre></div>
+
+<p>关于这段语法，还有一段科研往事：2019 年的时候，我们研究组发现了很多内联汇编的误用案例，当时我正想写一篇名为《Inline Assembly Demystified》的论文，结果手慢了一步被别人抢先发表并拿了 Distinguished Paper Award（当然，我们组参与该工作的同学最后也顺利博士毕业了）。但令人感慨的是，到了 2026 年的 AI 时代，操作系统课已经完全不需要再去折磨大家手写这些繁琐语法了：你只要建立“内联汇编是一块按约束与上下文交互、经替换后直接交给汇编器的代码”这一正确心智模型，剩下所有冗杂细节，无论是依靠大模型经验还是让 AI 做强化学习 self-play 都能学会。当你在做矩阵乘法或向量点积需要针对特定 CPU 指令集做极致优化时，只需把需求告诉 AI 即可。</p>
+<h3 id="23">2.3 构建应用生态：组合、复用、分层与标准化的力量</h3>
+<p><em>(参考时间: 00:23:10)</em></p>
+<p>拥有了 SimpleC 与 FFI，我们就有了构筑软件大厦的全部地基。回顾计算机系统的演进史，其实就是不断在抽象层之上累积新抽象层的历史：</p>
+<ul>
+<li><strong>1950s</strong>：只有汇编语言与打孔卡，程序员被迫直接面对机器指令。</li>
+<li><strong>1970s</strong>：用汇编语言写大型程序已经成了“行为艺术”。C、Pascal 与结构化程序设计（structured programming）兴起，UNIX 诞生，C 成为了最重要的系统生态入口——只要用 C 写程序，就能在 UNIX 上跑起来。（顺带一提，结构化程序设计思想在今天的 vibe coding 中其实“复活”了：先划分高层次抽象模块，再逐层细化 refine，这非常契合与 AI 协作。）</li>
+<li><strong>2010s</strong>：C 语言在应用开发者眼里已经成了“古法编程”（虽然依然经久耐用），正如开汽车的人不再像修车师傅那样了解发动机结构，人们普遍转向 Python、Java、JavaScript。</li>
+<li><strong>2026</strong>：连用高级语言手工一行行敲代码都成了“行为艺术”或“非遗技能”，自然语言本身变成了编程语言。</li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_23_45.avif" alt="软件抽象层历史演进与标准化生态" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 软件抽象层历史演进与标准化生态<br><a href="https://www.bilibili.com/video/BV1GHXCBkEZf/?t=1425" target="_blank" rel="noopener">回到原视频 (00:23:45)</a></p>
+</div>
+
+<p>但我们绝不能忘记，今天能够用自然语言顺畅编程，底座仍然是由 C、ISO C 与 POSIX 一层层撑起来的。这背后是<strong>标准化的巨大力量</strong>：</p>
+<ol>
+<li><strong>ISO C（ISO/IEC 标准）</strong>：规定了语言自身的语法语义以及基础标准库接口，带来了<strong>稳定、可靠与世界最佳的可移植性</strong>。在 JavaScript 或 Python 生态里，今天写好的项目到了明天可能因为某个依赖升级而崩溃，你让 AI 修一通，最后程序处于“能跑但已经失控”的状态；而符合 ISO C 标准写出来的程序（例如不假定 <code>int</code> 一定是 4 字节，因为某些小型设备上是 16-bit），不用担心编译器升级会破坏原有实现，同一份代码可以从超级计算机一直跑到只有 1KB 内存的智能手环或嵌入式设备上。</li>
+<li><strong>POSIX C（<code>unistd.h</code> 等）</strong>：在 ISO C 之上规定了进程、文件、管道等操作系统接口标准。今天几乎所有“能用”的操作系统——从 Linux、macOS 到 Android 和 OpenHarmony/鸿蒙——都自带 C 编译器并提供一定程度的 POSIX 兼容层，因此像 <code>busybox</code>、<code>toybox</code> 这样的核心命令行工具集几乎无需修改就能在各个系统上运行起来。</li>
+</ol>
+<h3 id="24-ai-musl-glibc">2.4 有请 AI 老师：为什么选择 <code>musl</code> 而不是 <code>glibc</code>？</h3>
+<p><em>(参考时间: 00:29:46)</em></p>
+<p>2025 年我曾做过一个实验，让 AI 老师（当时的 <code>claude-sonnet-3.7</code>）帮我从零生成一个教学用的迷你 C 标准库（<code>minilibc</code>）。当时大模型各种翻车，连栈对齐都会写错，需要我手工去修——那时候我还有点庆幸，觉得自己作为教师好像还有点用。结果短短一年过去，到了 2026 年，面对同一项任务，大模型即便偶尔写错，也能自己编译运行、看到报错信息后自行修好并完整实现一个教学版 <code>libc</code>——真是“🤡 竟是我自己”，世界变化就是这么快。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_29_55.avif" alt="2025 与 2026 年 AI 实现 minilibc 的能力对比" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 2025 与 2026 年 AI 实现 minilibc 的能力对比<br><a href="https://www.bilibili.com/video/BV1GHXCBkEZf/?t=1795" target="_blank" rel="noopener">回到原视频 (00:29:55)</a></p>
+</div>
+
+<p>尽管 AI 已经能从头写出 <code>libc</code>，我们依然有必要解剖并调试一个真实的工业级 <code>libc</code>。在 Linux 上，系统默认的 C 标准库是 <code>glibc</code>。你当然可以安装 <code>glibc</code> 的调试符号去单步调试它（以前课程的“变态版本”确实带大家进 <code>glibc</code> 调过互斥锁），但这完全没有必要：<code>glibc</code> 带着极其沉重的历史包袱，为了兼容性和极限性能优化打了无数补丁与宏分支，新手阅读体验极差，反而会阻碍我们理解核心原理。</p>
+<p>基本原则是“总有办法的”，只要你能问出正确的问题：问一下 AI“有没有比 <code>glibc</code> 更适合学习的 <code>libc</code> 实现”，它立刻就会给你推荐 <strong><code>musl</code></strong>（<a href="https://musl.libc.org">musl.libc.org</a>）或者 Android 的 Bionic 等许可更友好、实现更干净的库。</p>
+<p>去官网下载一份 <code>musl-1.2.6.tar.gz</code>（说到解压，以前课堂总爱讲那个经典笑话：“现在有一颗核弹 10 秒钟后爆炸，你必须手写出一条合法的 <code>tar</code> 命令把文件解压出来，否则核弹爆炸”——因为 <code>tar</code> 实在太古老，参数风格甚至早于 POSIX 的 <code>-</code> 规范；不过在今天问 AI 就能一秒解决）。我直接在 Claude Code 里（使用豆包模型）让它用 <code>-g3 -O1</code> 编译出一套带完整调试信息的 <code>musl-gcc</code>，一次搞定。</p>
+<p>打开 <code>musl</code> 的源码目录，你会发现它的代码极其工整、抛弃了历史包袱并直接基于现代 Linux 系统调用实现。翻看 <code>ctype.h</code>、<code>stdio.h</code>，那些曾经显得神秘的概念其实朴素无比：比如 <code>fseek</code>/<code>lseek</code> 用到的 <code>SEEK_SET</code>、<code>SEEK_CUR</code>、<code>SEEK_END</code> 不过就是三个常量宏，<code>BUFSIZ</code>、<code>FILENAME_MAX</code>（4096）也都是直接定义出来的常数——<strong>计算机世界里没有魔法</strong>。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_34_25.avif" alt="musl libc 源码中 stdio.h 的宏定义与干净结构" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 musl libc 源码中 stdio.h 的宏定义与干净结构<br><a href="https://www.bilibili.com/video/BV1GHXCBkEZf/?t=2065" target="_blank" rel="noopener">回到原视频 (00:34:25)</a></p>
+</div>
+
+<p>随后，我们可以用编译出来的 <code>musl-gcc</code> 加上 <code>-g3 -static</code> 静态编译本节课的一系列小程序（例如最简单的 <code>int main() { return 1; }</code>）。虽然静态链接后的文件体积比动态链接大一些，但它不仅远比静态链接 <code>glibc</code> 精简，而且保留了完整的 <code>libc</code> 源码级调试信息，让我们可以用 GDB 从第一条指令一路看穿程序、处理器与操作系统之间的全部交互。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_36_10.avif" alt="使用 musl-gcc -g3 -static 编译带调试信息的最小演示程序" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 使用 musl-gcc -g3 -static 编译带调试信息的最小演示程序<br><a href="https://www.bilibili.com/video/BV1GHXCBkEZf/?t=2170" target="_blank" rel="noopener">回到原视频 (00:36:10)</a></p>
+</div>
+
+<hr />
+<h2 id="3-libc">3. 探索 <code>libc</code> 的三层封装</h2>
+<p>站在操作系统的视角审视整套 C 标准库，它可以清晰地划分为三个层次的封装：</p>
+<ol>
+<li><strong>指令集体系结构与计算的封装</strong>（不依赖操作系统，即 Freestanding 环境）；</li>
+<li><strong>系统调用的封装</strong>（将 <code>fd</code>、进程控制、错误码抽象为统一的 C 接口）；</li>
+<li><strong>进程运行环境的封装</strong>（初始化 <code>environ</code>、解析栈上参数并接管从 <code>_start</code> 到 <code>exit</code> 的全生命周期）。</li>
+</ol>
+<div class="highlight"><pre><span></span><code>graph TD
+    App["应用程序代码（main）"] --&gt; CRT["进程运行环境封装（crt1.o / _start / __init_libc / environ）"]
+    App --&gt; SysWrap["系统调用封装（stdio FILE* / printf / exit / popen / perror）"]
+    App --&gt; Free["计算与体系结构封装（stdint / stdarg / string / math / setjmp）"]
+    CRT --&gt; ABI["System V ABI 初始进程栈"]
+    SysWrap --&gt; Syscall["Linux 系统调用（open / read / write / fork / exit）"]
+    Free --&gt; ISA["CPU 指令集与编译器协作（寄存器 / 栈 / 宏）"]
+</code></pre></div>
+
+<h3 id="31">3.1 指令集体系结构和计算的封装</h3>
+<p><em>(参考时间: 00:36:55)</em></p>
+<h4 id="freestanding">Freestanding 环境与平台相关定义</h4>
+<p>C 代码归根结底是翻译成机器指令在处理器上执行的。有些标准库函数（例如 <code>putchar</code>、<code>fopen</code>、<code>exit</code>）必须借助操作系统提供的文件描述符或系统调用才能完成任务，这叫做 <strong>Hosted（宿主）环境</strong>；而另一部分功能完全不依赖任何宿主操作系统（不需要 syscall），只要有编译器和处理器就能运行，这叫做 <strong><a href="https://en.cppreference.com/w/cpp/freestanding">Freestanding（独立/无宿主）环境</a></strong>。正因如此，C 语言配合少量访问硬件的内联汇编，才能用来开发操作系统内核本身。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_38_10.avif" alt="cppreference 关于 Freestanding 与 Hosted 环境的文档" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 cppreference 关于 Freestanding 与 Hosted 环境的文档<br><a href="https://www.bilibili.com/video/BV1GHXCBkEZf/?t=2290" target="_blank" rel="noopener">回到原视频 (00:38:10)</a></p>
+</div>
+
+<p>在 Freestanding 环境中，第一类重要头文件解决的是<strong>平台与机器字长差异</strong>：</p>
+<ul>
+<li><code>&lt;stdint.h&gt;</code> 与 <code>&lt;inttypes.h&gt;</code>：不同机器上 <code>int</code> 和 <code>long</code> 的字节数可能不同（比如 32 位机上 <code>long</code> 是 4 字节，64 位机上是 8 字节）。当我们需要精确位宽的类型（<code>int32_t</code>、<code>uint64_t</code>、<code>intptr_t</code>）并用 <code>printf</code> 打印它们时，究竟该写 <code>%d</code> 还是 <code>%ld</code>？<code>&lt;inttypes.h&gt;</code> 给出了可移植的格式宏 <code>PRId32</code>、<code>PRIu64</code>、<code>PRIdPTR</code>、<code>PRIuPTR</code>。用 <code>musl-gcc -E</code> 查看预处理后的展开结果，会看到它们展开后利用了 C 语言“相邻字符串常量自动拼接”的规则（如 <code>"%" "lu"</code> 拼成 <code>"%lu"</code>），各种语言机制正是这样环环相扣的。</li>
+<li><code>&lt;limits.h&gt;</code> 与 <code>&lt;float.h&gt;</code>：给出当前平台下各类整数边界与浮点数精度特征常数。</li>
+<li><code>&lt;stddef.h&gt;</code>：除了 <code>size_t</code>、<code>NULL</code> 等定义外，还包含一个非常有趣的宏 <code>offsetof(T, m)</code>，用来计算结构体 <code>T</code> 中成员 <code>m</code> 相对于结构体起始地址的字节偏移量。它的经典实现原理非常巧妙：把地址 <code>0</code> 强转为 <code>(T *)0</code>，取其成员地址 <code>&amp;(((T *)0)-&gt;m)</code> 再转成整数。虽然写出了箭头访问成员，但外层的 <code>&amp;</code> 取地址操作让它只做指针偏移计算而不会真正解引用 <code>0</code> 地址，因此在 C 语言里完全合法（当然现代编译器常会直接提供 builtin 实现）。</li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_40_35.avif" alt="使用 musl-gcc -E 展开 inttypes.h 格式宏的预处理结果" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 使用 musl-gcc -E 展开 inttypes.h 格式宏的预处理结果<br><a href="https://www.bilibili.com/video/BV1GHXCBkEZf/?t=2435" target="_blank" rel="noopener">回到原视频 (00:40:35)</a></p>
+</div>
+
+<h4 id="abi-stdargh">指令集语义与 ABI 相关的变参数解析：<code>&lt;stdarg.h&gt;</code></h4>
+<p>C 语言里像 <code>printf</code> 这样支持任意数量参数的函数（<code>...</code>），依赖于 <code>&lt;stdarg.h&gt;</code> 提供的 <code>va_list</code>、<code>va_start</code>、<code>va_arg</code>、<code>va_end</code> 宏。</p>
+<p>在古老的 32 位 x86 机器上，这个机制实现起来非常简单：因为当时的调用约定把所有函数参数都顺序压入栈中，你在内存里直接形成了一个连续的参数数组，只需取第一个固定参数的地址，就能按指针偏移顺藤摸瓜取出后面的所有参数。但在现代 64 位体系结构（如 x86-64、ARM64）下，前几个参数是通过寄存器（如 <code>rdi</code>、<code>rsi</code> 等）传递的，它们根本不在内存栈上！因此，<code>&lt;stdarg.h&gt;</code> 在现代 <code>libc</code> 中的实现必须由标准库与编译器深度协作，在检测到变参函数时生成特定指令将寄存器里的参数溢出保存到内存中，才能让这套宏正确遍历参数列表。</p>
+<h4 id="_2">那些“随手可以实现”的库函数与深水区</h4>
+<p>在 Freestanding 计算层之上，标准库还提供了大量不涉操作系统、适合当作编程练习的常用函数：</p>
+<ul>
+<li><code>&lt;string.h&gt;</code>：<code>memcpy</code>、<code>memmove</code>、<code>strcpy</code> 等字符串与内存块搬运函数。</li>
+<li><code>&lt;stdlib.h&gt;</code>：包括 <code>atoi</code>（字符串转整数）、<code>rand</code>/<code>srand</code>（本质上是一个确定性的伪随机数生成器 PRNG，只要传入相同的 <code>seed</code>，每次运行生成的序列完全一致），以及 <code>qsort</code>。看一眼 <code>qsort</code> 的函数签名：</li>
+</ul>
+<div class="highlight"><pre><span></span><code><span class="kt">void</span><span class="w"> </span><span class="nf">qsort</span><span class="p">(</span><span class="kt">void</span><span class="o">*</span><span class="p">,</span><span class="w"> </span><span class="kt">size_t</span><span class="p">,</span><span class="w"> </span><span class="kt">size_t</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="p">(</span><span class="o">*</span><span class="p">)(</span><span class="k">const</span><span class="w"> </span><span class="kt">void</span><span class="o">*</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">void</span><span class="o">*</span><span class="p">));</span>
+</code></pre></div>
+
+<p>用过 C 语言 <code>qsort</code> 的同学都知道它有多难用——这其实是在难为 C 语言，作为一门“高级汇编语言”，C 缺乏泛型与闭包机制，为了在标准库里写出一个通用排序函数，只能强迫调用者传递 <code>void *</code> 指针、元素大小和比较函数指针，写出来的代码可读性远不如 C++ 或 Python。实际上在真实 C 工程里，如果你自己定义了一个 <code>struct element</code>，往往会选择更顺手的写法（或配合面向对象风格把操作附着在结构体上）。</p>
+<ul>
+<li><code>&lt;math.h&gt;</code>：数学函数（<code>sin</code>、<code>cos</code> 等）看似简单，实则水很深。课堂上抛出了一个经典问题：<strong>什么数满足 <code>!(a &gt; a || a &lt; a || a == a)</code>？</strong> 在整数域和所有合法表示实数的范围内都不存在自己不等于自己的数，但 IEEE 754 浮点数标准专门定义了一个 <strong><code>NaN</code>（Not a Number）</strong>。现场运行演示程序验证，对于 <code>NaN</code>，上述表达式的打印结果确实为 <code>1</code>。围绕数值表示的边界问题，大家还可以延伸阅读讲义推荐的量化与低精度浮点资料（<a href="https://arxiv.org/pdf/2209.05433.pdf">FP8: E4M3/E5M2</a> 与 <a href="https://spectrum.ieee.org/number-representation">Quantization</a>）。</li>
+</ul>
+<h4 id="setjmp-longjmp"><code>setjmp</code> / <code>longjmp</code>：跨越调用栈帧的长跳转</h4>
+<p><em>(参考时间: 00:48:22)</em></p>
+<p>在指令集与计算的封装中，有一对极为特别、甚至<strong>不需要任何系统调用</strong>就能改变程序全局控制流的函数：<code>setjmp</code> 与 <code>longjmp</code>。</p>
+<p>还记得课程一开始我们讲过的 SimpleC 模拟器（包括非递归版汉诺塔 Tower of Hanoi）的形式语义吗？程序运行时，调用栈上堆叠着一个个栈帧（stack frame），每个栈帧记录着自己的执行位置 <code>PC</code>：</p>
+<div class="highlight"><pre><span></span><code><span class="n">pc</span> <span class="o">=</span> <span class="n">stack</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">PC</span>
+<span class="n">stack</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">PC</span><span class="o">.</span><span class="n">next</span><span class="p">()</span>
+<span class="n">inst</span><span class="p">[</span><span class="n">pc</span><span class="p">]</span><span class="o">.</span><span class="n">execute</span><span class="p">()</span>
+</code></pre></div>
+
+<p>函数调用就是把新栈帧压栈，函数返回就是把栈顶栈帧弹出（pop）。而 <code>setjmp</code> 和 <code>longjmp</code> 对这套执行规则做了一个非常巧妙的“hack”：</p>
+<div class="highlight"><pre><span></span><code><span class="k">match</span> <span class="n">inst</span><span class="p">[</span><span class="n">pc</span><span class="p">]:</span>
+    <span class="k">case</span> <span class="s2">"call setjmp"</span><span class="p">:</span>
+        <span class="n">buf</span><span class="o">.</span><span class="n">depth</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">stack</span><span class="p">)</span>
+        <span class="n">buf</span><span class="o">.</span><span class="n">pc</span> <span class="o">=</span> <span class="n">stack</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">PC</span>
+        <span class="n">stack</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">retval</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="k">case</span> <span class="s2">"call longjmp"</span><span class="p">:</span>
+        <span class="n">stack</span> <span class="o">=</span> <span class="n">stack</span><span class="p">[:</span><span class="n">buf</span><span class="o">.</span><span class="n">depth</span><span class="p">]</span>
+        <span class="n">stack</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">PC</span> <span class="o">=</span> <span class="n">buf</span><span class="o">.</span><span class="n">pc</span>
+        <span class="n">stack</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">retval</span> <span class="o">=</span> <span class="p">(</span><span class="n">x</span> <span class="k">if</span> <span class="n">x</span> <span class="o">!=</span> <span class="mi">0</span> <span class="k">else</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="k">case</span><span class="w"> </span><span class="k">_</span><span class="p">:</span>
+        <span class="n">inst</span><span class="p">[</span><span class="n">pc</span><span class="p">]</span><span class="o">.</span><span class="n">execute</span><span class="p">()</span>
+</code></pre></div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_48_55.avif" alt="SimpleC 调用栈帧模型与 setjmp/longjmp 形式语义" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 SimpleC 调用栈帧模型与 setjmp/longjmp 形式语义<br><a href="https://www.bilibili.com/video/BV1GHXCBkEZf/?t=2935" target="_blank" rel="noopener">回到原视频 (00:48:55)</a></p>
+</div>
+
+<p>大家平时在写很长的 C 函数时，常常会在循环或分支里申请了多份内存/资源，为了避免中途 <code>return</code> 导致内存泄漏，C 语言有一种很地道的（idiomatic）写法是 <code>goto release;</code>——在函数结尾统一检查并释放资源。而 <code>longjmp</code> 就是一个<strong>跨越任意多层函数的超级 <code>goto</code></strong>，<code>setjmp</code> 则相当于把“目的地标签”（栈的深度/位置、目标 <code>PC</code> 以及必要的寄存器现场）记录在 <code>jmp_buf</code> 缓冲区里。</p>
+<p>打个生活中的比方：你在宿舍里先 <code>setjmp</code> 打个标记，然后去教学楼上课、去逸夫楼上课、再去食堂吃饭；吃完饭后一招 <code>longjmp</code>，不管你这期间走了多少层路径、干了多少件事，历史调用栈瞬间清零，直接瞬移回到宿舍标记点，并且还能捎带一个非零的返回值告诉当初的自己“我是跳转回来的”。</p>
+<div class="highlight"><pre><span></span><code>sequenceDiagram
+    participant M as main()
+    participant F as first()
+    participant S as second()
+    Note over M: 调用 setjmp(buf)，保存当前栈位置与 PC，初次返回 0
+    M-&gt;&gt;F: 正常调用 first()
+    F-&gt;&gt;S: 正常调用 second()
+    Note over S: 此时调用栈深度为 3 层 (second -&gt; first -&gt; main)
+    S--&gt;&gt;M: 调用 longjmp(buf, val) 截断栈帧并恢复寄存器与 PC
+    Note over M: 回到 setjmp 处继续执行，此时返回 val (非 0)
+</code></pre></div>
+
+<p>纯靠 C 语言自身是无法知道底层有多少层调用栈并做跨帧跳转的，这需要标准库与编译器配合生成特定指令保存栈指针与非易失寄存器。现场通过 GDB 调试演示程序可以看到：第一次调用 <code>setjmp</code> 返回 <code>0</code>，程序顺次进入 <code>first</code> 和 <code>second</code>，此时执行 <code>bt</code> 可以清楚地看到 <code>second -&gt; first -&gt; main</code> 三层调用栈；而在 <code>second</code> 中单步执行 <code>longjmp</code> 后，控制流直接跳回到了 <code>main</code> 中 <code>setjmp</code> 返回的位置。后面的实验还会引导大家利用这对机制在用户态实现协程（coroutine）。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_54_15.avif" alt="GDB 调试 setjmp 与 longjmp：三层调用栈直接跳回 main" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 GDB 调试 setjmp 与 longjmp：三层调用栈直接跳回 main<br><a href="https://www.bilibili.com/video/BV1GHXCBkEZf/?t=3255" target="_blank" rel="noopener">回到原视频 (00:54:15)</a></p>
+</div>
+
+<hr />
+<h3 id="32">3.2 系统调用的封装</h3>
+<p><em>(参考时间: 00:55:46)</em></p>
+<p>跨出计算本身，程序需要和外部世界交互，这就进入了 <code>libc</code> 对操作系统系统调用的封装层。</p>
+<h4 id="standard-iostdioh">文件描述符与 Standard I/O（<code>&lt;stdio.h&gt;</code>）</h4>
+<p>你在学 C 语言基础时用过无数次的 <code>FILE *</code>（如 <code>fopen</code>、<code>fseek</code>、<code>ftell</code>、<code>feof</code>），其实与 UNIX 的文件描述符系统调用（<code>open</code>、<code>lseek</code>、<code>read</code>、<code>write</code>、<code>close</code>）有着几乎一一对应的关系——C 与 UNIX 的设计从一开始就是密不可分的。</p>
+<p>借助 <code>musl</code> 干净的源码，我们可以用 GDB 直接检查 <code>stdout</code> 或普通 <code>FILE *</code> 背后的结构体 <code>struct _IO_FILE</code>。剥去多余细节，其中最核心的正是它持有的操作系统内核对象句柄——整数成员 <code>fd</code>（文件描述符），以及关联管道进程时的 <code>pipe_pid</code>：</p>
+<ul>
+<li>一方面，它用这两个整数接入操作系统内核对象；</li>
+<li>另一方面，它在用户态维护了<strong>缓冲区指针</strong>（这也是 <code>stdio</code> 能减少系统调用次数、提升 I/O 吞吐的关键），并且用 C 语言实现了<strong>面向对象风格的函数指针表</strong>（<code>read</code>、<code>write</code>、<code>seek</code>、<code>close</code>）。</li>
+</ul>
+<p>这种面向对象设计的好处在于：<code>FILE *</code> 既可以对接操作系统里的真实文件或管道，也可以通过替换这组函数指针，对接一段纯内存里的字符串缓冲区——于是诸如 <code>sprintf</code> 这样的函数就能用同一套流式输出框架往内存里打印字符。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_57_05.avif" alt="musl libc 中 struct _IO_FILE 的源码实现（包含 fd、缓冲区与操作函数指针）" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 musl libc 中 struct _IO_FILE 的源码实现（包含 fd、缓冲区与操作函数指针）<br><a href="https://www.bilibili.com/video/BV1GHXCBkEZf/?t=3425" target="_blank" rel="noopener">回到原视频 (00:57:05)</a></p>
+</div>
+
+<h4 id="printf"><code>printf()</code> 家族的工程复用</h4>
+<p>顺着 <code>FILE *</code> 往下调试，你会发现整个 <code>printf</code> 家族（<code>printf</code>、<code>fprintf</code>、<code>sprintf</code>、<code>vprintf</code> 等）在工程上理应<strong>没有任何代码克隆（code clones）</strong>。无论你调用哪个入口，例如 <code>printf</code> 本质上就是把 <code>stdout</code> 传给 <code>vfprintf</code>：</p>
+<div class="highlight"><pre><span></span><code><span class="kt">int</span><span class="w"> </span><span class="nf">vfprintf</span><span class="p">(</span><span class="kt">FILE</span><span class="w"> </span><span class="o">*</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="p">,</span><span class="w"> </span><span class="kt">va_list</span><span class="p">);</span>
+</code></pre></div>
+
+<p>在 <code>musl</code> 源码中，它们最终都会汇聚到同一个核心实现（如 <code>printf_core</code>）：用一个状态机循环从左到右扫描格式化字符串（format string），解析出 <code>%d</code>、<code>%s</code> 等格式说明符，再结合 <code>&lt;stdarg.h&gt;</code> 提供的 <code>va_list</code> 依次取出参数并写入目标 <code>FILE *</code>。这种消除重复的设计让整个标准库的维护复杂度大幅降低。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_59_50.avif" alt="GDB 中追踪 printf 到 vfprintf 与 va_list 的调用链" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 GDB 中追踪 printf 到 vfprintf 与 va_list 的调用链<br><a href="https://www.bilibili.com/video/BV1GHXCBkEZf/?t=3590" target="_blank" rel="noopener">回到原视频 (00:59:50)</a></p>
+</div>
+
+<h4 id="_3">进程管理与进程协同</h4>
+<p>在进程生命周期管理与跨进程协作上，<code>libc</code> 封装了几个常用却常被忽略细节的 API：</p>
+<ol>
+<li><strong>进程退出管理</strong>：</li>
+<li><code>abort()</code>：并非“优雅退出”，而是向自己发送 <code>SIGABRT</code> 信号。我们熟悉的 <code>assert()</code> 断言失败时调用的就是 <code>abort()</code>，而非 <code>exit(1)</code>——因此在终端里观察被 <code>assert</code> 终止的进程返回值，看到的是被信号杀死的特殊状态码；如果系统配置允许，还会触发 <strong>core dump</strong>（核心转储，把进程内存保存到文件中以供调试；“core”一词正源自早期计算机的磁芯内存 Core Memory）。</li>
+<li><code>exit()</code>：执行正常退出流程，包括刷新（flush）所有 <code>stdio</code> 缓冲区，并依次执行通过 <code>atexit()</code> 注册的清理函数（exit handler）。很多同学做惯了 OJ 题，习惯“只管申请资源、从不管释放”，因为点下提交按钮后 OJ 会负责回收一切；但在真实系统里，如果你在 <code>/tmp</code> 下创建了大尺寸临时文件却不清理，工具被反复调用后很快就会占满磁盘空间，此时用 <code>atexit</code> 注册清理逻辑就是非常稳妥的实践。</li>
+<li><strong>与其他进程协同</strong>：</li>
+<li><code>system()</code>：背后会拉起一个 Shell 来执行你传入的命令字符串（比如急着清屏又懒得手写 ANSI escape code 时来一句 <code>system("clear")</code>）。它用起来很方便，但启动 Shell 的开销相对较重，且你无法直接精细截获命令的标准输出。</li>
+<li><code>popen()</code> / <code>pclose()</code>：启动子进程并通过管道与之通信，返回一个 <code>FILE *</code>。不过翻开手册就会看到这个 API 一个带历史包袱的明显缺陷：</li>
+</ol>
+<blockquote>
+<p>Since a pipe is by definition unidirectional, the type argument may specify only reading or writing, not both; the resulting stream is correspondingly read-only or write-only.</p>
+</blockquote>
+<p>因为底层的 <code>pipe</code> 返回一读一写两个文件描述符，而 C 语言的 <code>FILE *</code> 结构体里只设计了一个 <code>fd</code>，如果强行同时返回两个 <code>FILE *</code> 会让接口丑陋不堪，设计者最终妥协成了单向管道（只能选 <code>"r"</code> 或 <code>"w"</code>）。相比之下，后来 Python 的 <code>subprocess.Popen</code> 就从容得多，可以同时接管标准输入、标准输出与标准错误。</p>
+<h4 id="errno-perror">错误处理与国际化：<code>errno</code> 与 <code>perror</code></h4>
+<p><em>(参考时间: 01:06:16)</em></p>
+<p>所有系统调用都有可能失败。在每一个系统调用的 <code>man</code> 手册里，都有一个专门的 <code>ERRORS</code> 小节，详尽列出了失败时返回的错误码——比如 <code>fork</code> 可能返回 <code>EAGAIN</code>（暂时资源受限，稍后重试可能成功）或 <code>ENOMEM</code>（遇到 fork bomb 时内存不足）；而 <code>open</code> 的 <code>ERRORS</code> 列表则更长，包含 <code>EACCES</code>（权限拒绝）、<code>EEXIST</code>（配合 <code>O_CREAT</code> 时文件已存在）等几十种情况。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_06_35.avif" alt="man 手册中 fork 与 open 的 RETURN VALUE 及 ERRORS 错误码说明" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 man 手册中 fork 与 open 的 RETURN VALUE 及 ERRORS 错误码说明<br><a href="https://www.bilibili.com/video/BV1GHXCBkEZf/?t=3995" target="_blank" rel="noopener">回到原视频 (01:06:35)</a></p>
+</div>
+
+<p>做 OJ 题时往往默认输入与环境永远合法，错由评测机接管；但在真实世界里，用户随时可能敲错文件名：</p>
+<div class="highlight"><pre><span></span><code>$<span class="w"> </span>gcc<span class="w"> </span>nonexist.c
+gcc:<span class="w"> </span>error:<span class="w"> </span>nonexist.c:<span class="w"> </span>No<span class="w"> </span>such<span class="w"> </span>file<span class="w"> </span>or<span class="w"> </span>directory
+</code></pre></div>
+
+<p>再做一个有趣的小实验，分别用默认环境和指定中文语言环境运行同一条 <code>ls</code> 命令：</p>
+<div class="highlight"><pre><span></span><code>$<span class="w"> </span>ls<span class="w"> </span>nonexist
+ls:<span class="w"> </span>cannot<span class="w"> </span>access<span class="w"> </span><span class="s1">'nonexist'</span>:<span class="w"> </span>No<span class="w"> </span>such<span class="w"> </span>file<span class="w"> </span>or<span class="w"> </span>directory
+$<span class="w"> </span><span class="nv">LANGUAGE</span><span class="o">=</span>zh_CN<span class="w"> </span>ls<span class="w"> </span>nonexist
+ls:<span class="w"> </span>无法访问<span class="w"> </span><span class="s1">'nonexist'</span>:<span class="w"> </span>没有那个文件或目录
+</code></pre></div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_09_10.avif" alt="终端演示 LANGUAGE=zh_CN 环境变量改变 ls 的错误输出语言" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 终端演示 LANGUAGE=zh_CN 环境变量改变 ls 的错误输出语言<br><a href="https://www.bilibili.com/video/BV1GHXCBkEZf/?t=4150" target="_blank" rel="noopener">回到原视频 (01:09:10)</a></p>
+</div>
+
+<p>明明是同一个 <code>ls</code> 可执行文件，调用的是同一组底层系统调用（尝试 <code>open</code> 不存在的路径并失败），为什么输出提示语能自动切换中英文？<strong>答案就在 <code>libc</code> 中。</strong></p>
+<p>当系统调用失败返回 <code>-1</code> 时，底层会把具体错误原因存入线程局部的错误号 <code>errno</code>；随后工具程序调用 <code>libc</code> 提供的 <code>perror()</code>（以及同类函数 <code>err</code>/<code>error</code>）。<code>perror</code> 会先打印用户指定的前缀（如 <code>ls</code>），紧接着根据 <code>errno</code> 查表并读取当前进程的语言环境配置，输出本地化后的友好的系统错误信息。自己写命令行工具时养成检查返回值并调用 <code>perror</code> 的习惯，就能立刻“山寨”出同样专业且可移植的报错体验。</p>
+<hr />
+<h3 id="33-c-runtime">3.3 进程运行环境的封装（环境变量与 C Runtime）</h3>
+<p><em>(参考时间: 01:12:05)</em></p>
+<h4 id="environ">环境变量的继承与 <code>environ</code> 谜题</h4>
+<p>刚才的 <code>LANGUAGE=zh_CN</code> 演示引出了 <code>libc</code> 的第三层核心职责：封装进程运行环境。按照 <code>man 3 exec</code> 和 C 语言入口约定，一个程序的完整主函数签名其实是：</p>
+<div class="highlight"><pre><span></span><code><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">argc</span><span class="p">,</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">argv</span><span class="p">[],</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">envp</span><span class="p">[]);</span>
+</code></pre></div>
+
+<p>在最底层的 <code>execve</code> 系统调用里，调用者必须显式传入环境变量数组 <code>envp</code>；但在更高层的 <code>libc</code> 包装函数（如不带 <code>e</code> 后缀的 <code>execl</code>、<code>execvp</code>）中，UNIX 确立了一个影响深远的设计：<strong>子进程默认继承父进程的环境变量</strong>。只要用户在登录（<code>login</code>）时配置好了自己的语言环境变量，此后由 Shell 衍生出的整个进程树都会自动携带这份环境配置，所有工具自然呈现一致的语言行为——这也是 UNIX 在千锤百炼后收敛出的巧妙微设计（与进程树“托孤”机制一脉相承）。</p>
+<p>除了 <code>main</code> 的第三个参数，<code>man 7 environ</code> 还告诉我们，<code>libc</code> 提供了一个名为 <code>environ</code> 的全局变量符号（类型应为 <code>char **</code>），里面存放着当前进程 <code>KEY=VALUE</code> 形式的全部环境变量。因为链接时只依赖符号名，你甚至可以在自己的测试代码里故意用别的类型声明 <code>environ</code> 并打印其地址 <code>&amp;environ</code>（例如在某次运行中得到 <code>.bss</code> 段地址 <code>0x420108</code>）以及它的初始值。</p>
+<p>但紧接着一个关键问题浮现了：<strong><code>environ</code> 这个全局变量到底是谁赋值的？</strong></p>
+<p>我们来做一次严密的推理：</p>
+<ol>
+<li>根据 System V ABI，进程在 <code>execve</code> 加载后，命令行参数与环境变量字符串数组是由内核放在<strong>进程初始栈</strong>上的；</li>
+<li>由于存在地址空间随机化（ASLR）以及每次运行传入的参数/环境长度各异，内核把栈放在哪个虚拟地址上在编译链接期是完全不可知的；</li>
+<li>那么在进程刚启动的那一瞬间，处于静态数据区/BSS 段的 <code>environ</code> 变量里必然还是 <code>0</code>（<code>NULL</code>）——既然它不是编译器写死的，那在 <code>main()</code> 函数第一行执行之前偷偷把栈上 <code>envp</code> 地址填进 <code>environ</code> 的，<strong>一定就是 <code>libc</code>！</strong></li>
+</ol>
+<p>口说无凭，是时候请出我们的老朋友——GDB <strong>watchpoint</strong>（硬件观察点）来抓个现行。我们对 <code>&amp;environ</code> 打上写观察点并运行程序，GDB 立刻在 <code>environ</code> 被修改的那一行停了下来：现场正是 <code>musl</code> 源码的 <code>__init_libc</code> 函数第一行：</p>
+<div class="highlight"><pre><span></span><code><span class="n">__environ</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">envp</span><span class="p">;</span>
+</code></pre></div>
+
+<p>（虽然演示时源码路径小有波折，但调试信息清楚地指出了这个调用位置。）至此谜底彻底揭晓：计算机系统里依然没有任何魔法。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_19_20.avif" alt="使用 GDB watchpoint 捕获 musl 中 __init_libc 给 __environ 赋值的瞬间" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 使用 GDB watchpoint 捕获 musl 中 __init_libc 给 __environ 赋值的瞬间<br><a href="https://www.bilibili.com/video/BV1GHXCBkEZf/?t=4760" target="_blank" rel="noopener">回到原视频 (01:19:20)</a></p>
+</div>
+
+<h4 id="c-runtimecrt1o">C Runtime（<code>crt1.o</code>）与程序完整生命周期</h4>
+<p><em>(参考时间: 01:20:45)</em></p>
+<p>既然 <code>__init_libc</code> 是在 <code>main</code> 之前运行的，那么<strong>谁又调用了 <code>__init_libc</code>？</strong></p>
+<p>用 <code>readelf</code> 查看刚才静态编译出的 ELF 可执行文件头部，可以看到有一个 <code>Entry point address</code>（例如在演示的 ARM64 二进制上为 <code>0x400168</code>），这是链接器最终填入的程序真正入口。它指向的并不是 <code>main</code>，而是我们在第一节复习时提到的符号 <strong><code>_start</code></strong>。</p>
+<p><code>_start</code> 同样由 <code>libc</code> 提供，它就放在大家在编译链接日志里经常看到的 <strong><code>crt1.o</code></strong>（C Runtime，此外还有配合全局构造/析构的 <code>crtbegin.o</code>、<code>crtend.o</code>、<code>crtn.o</code>）中。翻开 <code>musl</code> 的 <code>crt1.c</code> 源码与汇编入口，整个程序从诞生到死亡的链路一览无余：</p>
+<ol>
+<li><strong>System V ABI “Initial Process Stack”</strong>：内核加载 ELF 并跳转到 <code>_start</code> 时，当时的栈指针 <code>sp</code>（<code>long *p</code>）正指向一片严格按 ABI 规范布局的初始栈内存：<code>p[0]</code> 是 <code>argc</code>，紧接着 <code>p + 1</code> 开始是 <code>argv</code> 指针数组（以 <code>NULL</code> 结尾），而再往后 <code>argv + argc + 1</code> 的位置正是环境变量数组 <code>envp</code>。</li>
+<li><strong><code>_start</code> 到 <code>__libc_start_main</code></strong>：一小段精简的汇编 <code>_start</code> 读取栈顶指针并对齐栈帧，调用 C 函数 <code>_start_c</code>，提取出 <code>argc</code>、<code>argv</code> 后转交控制权给 <code>__libc_start_main</code>。</li>
+<li><strong>环境初始化与 <code>main</code> 执行</strong>：<code>__libc_start_main</code> 调用 <code>__init_libc</code> 完成 <code>environ</code> 等运行时状态的初始化，随后在 <code>__libc_start_main_stage2</code> 中真正调用用户的 <code>main(argc, argv, envp)</code>。</li>
+<li><strong>收尾与系统调用退出</strong>：当 <code>main</code> 返回后，它的返回值直接被喂给 <code>exit(main(argc, argv, envp))</code>；<code>exit</code> 依次执行 <code>atexit</code> 注册的回调（<code>__funcs_on_exit</code>）、<code>__libc_exit_fini</code>、刷新 <code>stdio</code> 缓冲区，最后发起 <code>exit</code> / <code>exit_group</code> 系统调用，通知内核将当前进程彻底终结。</li>
+</ol>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_21_10.avif" alt="crt1.c 源码与 System V ABI Initial Process Stack 对照" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 crt1.c 源码与 System V ABI Initial Process Stack 对照<br><a href="https://www.bilibili.com/video/BV1GHXCBkEZf/?t=4870" target="_blank" rel="noopener">回到原视频 (01:21:10)</a></p>
+</div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_23_35.avif" alt="使用 readelf 查看 ELF 入口地址与 __libc_start_main_stage2 生命周期源码" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 使用 readelf 查看 ELF 入口地址与 __libc_start_main_stage2 生命周期源码<br><a href="https://www.bilibili.com/video/BV1GHXCBkEZf/?t=5015" target="_blank" rel="noopener">回到原视频 (01:23:35)</a></p>
+</div>
+
+<div class="highlight"><pre><span></span><code>sequenceDiagram
+    participant K as OS 内核 (execve)
+    participant S as _start (crt1.o)
+    participant L as __libc_start_main / __init_libc
+    participant M as 用户 main()
+    participant E as exit()
+    K-&gt;&gt;S: 按 System V ABI 布置初始栈 (argc, argv, envp) 并跳转至 ELF Entry
+    S-&gt;&gt;L: 提取 sp 指针定位 argc, argv，转交控制权
+    Note over L: 计算 envp = argv + argc + 1，执行 __environ = envp
+    L-&gt;&gt;M: 调用 main(argc, argv, envp)
+    M--&gt;&gt;E: main 返回 exit code，直接传入 exit()
+    Note over E: 运行 atexit 回调、__libc_exit_fini、flush stdio 缓冲区
+    E-&gt;&gt;K: 发起 exit / exit_group 系统调用，进程终止
+</code></pre></div>
+
+<hr />
+<h2 id="4-takeaways">4. 总结与核心洞见（Takeaways）</h2>
+<p><em>(参考时间: 01:23:58)</em></p>
+<p>从第一条指令 <code>_start</code> 到最后一条系统调用 <code>exit</code>，今天我们借由 <code>musl</code> libc 彻底拆穿了 C 语言程序在操作系统之上运行的“全部黑盒”。在硬件指令集、系统调用和语言 FFI 机制的基础之上，<code>libc</code> 通过三大支柱——<strong>Freestanding 体系结构抽象、系统调用封装、C Runtime 运行环境</strong>——为我们提供了开发跨平台应用程序的<strong>“第一级抽象”</strong>。</p>
+<p>正是在这第一级抽象之上，人类才逐步构建起了今天看到的大千软件世界：C++（扩充了 C 标准库）、Java、Python、浏览器世界，乃至现代人工智能应用与底层算子生态。尽管以今天的眼光来看，C 语言在应用层开发中存在着诸多局限与安全隐患，但它至今仍然为“系统软件的第一级抽象”提供了一个不可替代的经典范本。课后建议大家在 AI 的帮助下，亲自去编译并调试 <code>musl</code> libc 中你感兴趣的函数，亲眼看一看那些习以为常的库函数在底层究竟是如何运转的。</p>
+<hr />
+<h2 id="_4">附：官方参考与延伸阅读</h2>
+<p>以下资料整理自本讲官方讲义（<a href="https://jyywiki.cn/OS/2026/lect9.md">lect9.md</a>）与课堂阅读建议：</p>
+<ul>
+<li><strong>第 2 章 · Inline Assembly 与标准库选型</strong>：</li>
+<li>GCC Extended Asm 官方文档：<a href="https://gcc.gnu.org/onlinedocs/gcc/Extended-Asm.html">Extended Asm (Using the GNU Compiler Collection)</a></li>
+<li>轻量级现代 C 标准库实现：<a href="https://musl.libc.org">musl libc</a></li>
+<li>本讲课堂调试示例集：<a href="https://jyywiki.cn/OS/demos/virtualization/musl-demos">musl-demos</a></li>
+<li><strong>第 3.1 节 · Freestanding 环境与计算封装</strong>：</li>
+<li>Freestanding 与 Hosted 环境规范（cppreference）：<a href="https://en.cppreference.com/w/cpp/freestanding">Freestanding and hosted implementations</a></li>
+<li>平台与类型定义参考手册：<a href="https://cplusplus.com/reference/cstddef/"><code>&lt;stddef.h&gt;</code></a>、<a href="https://cplusplus.com/reference/cfloat/"><code>&lt;float.h&gt;</code></a>、<a href="https://cplusplus.com/reference/climits/"><code>&lt;limits.h&gt;</code></a>、<a href="https://cplusplus.com/reference/cinttypes/"><code>&lt;inttypes.h&gt;</code></a>、<a href="https://cplusplus.com/reference/cstdint/"><code>&lt;stdint.h&gt;</code></a></li>
+<li>变参数与基础计算库手册：<a href="https://cplusplus.com/reference/cstdarg/"><code>&lt;stdarg.h&gt;</code></a>、<a href="https://cplusplus.com/reference/cstring/"><code>&lt;string.h&gt;</code></a>、<a href="https://cplusplus.com/reference/cstdlib/"><code>&lt;stdlib.h&gt;</code></a>、<a href="https://cplusplus.com/reference/cmath/"><code>&lt;math.h&gt;</code></a></li>
+<li>浮点数与低精度数值表示延伸阅读：<a href="https://arxiv.org/pdf/2209.05433.pdf">FP8 Formats for Deep Learning (E4M3/E5M2)</a>、<a href="https://spectrum.ieee.org/number-representation">Quantization — Number Representation (IEEE Spectrum)</a></li>
+<li><strong>第 3.2 节 · 系统调用封装</strong>：</li>
+<li>标准 I/O 库手册：<a href="https://www.cplusplus.com/reference/cstdio/"><code>&lt;stdio.h&gt;</code></a></li>
+<li><strong>第 4 章 · C 语言本质反思与课后阅读</strong>：</li>
+<li>David Chisnall, <a href="https://dl.acm.org/doi/pdf/10.1145/3209212"><em>C Is Not a Low-level Language</em></a> (ACM Queue / Communications of the ACM, 2018)</li>
+<li>Aria Beingessner, <a href="https://gankra.github.io/blah/c-isnt-a-language/"><em>C Isn't A Programming Language Anymore</em></a></li>
+<li>课后实践：在 AI 的帮助下调试 <code>musl</code> libc 中你感兴趣的函数。</li>
+</ul>
+<hr />
+<p><em>本电子书由 <a href="https://github.com/Luke-Evan/videobook">videobook</a> 流水线生成。课程讲义与幻灯片版权归讲师所有，依 <a href="http://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a> 发布。</em></p>
+    </article>
+
+    <!-- Mermaid 图表引擎初始化 -->
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10.6.1/dist/mermaid.min.js"></script>
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            mermaid.initialize({ startOnLoad: false, theme: prefersDark ? 'dark' : 'default' });
+            
+            // 兼容普通代码块以及丢失 language-mermaid 类名的情况 (CodeHilite 干扰)
+            const codeNodes = document.querySelectorAll('pre code, .highlight code');
+            codeNodes.forEach(function(node) {
+                const text = node.textContent.trim();
+                // 匹配常见的 mermaid 图表前缀
+                if (text.startsWith('graph ') || text.startsWith('sequenceDiagram') || text.startsWith('gantt') || text.startsWith('pie') || text.startsWith('classDiagram') || text.startsWith('stateDiagram') || text.startsWith('mindmap')) {
+                    const tempDiv = document.createElement('div');
+                    tempDiv.className = 'mermaid';
+                    tempDiv.textContent = text;
+                    
+                    // 获取需要替换的最外层父节点 (比如 div.highlight 或者 pre)
+                    const wrapper = node.closest('.highlight') || node.parentNode;
+                    wrapper.replaceWith(tempDiv); 
+                }
+            });
+            
+            // 所有节点转换完成，统一进行图表动态绘制
+            mermaid.run();
+        });
+    </script>
+    <!-- Lightbox：截图点击放大 -->
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const lightbox = document.createElement('div');
+            lightbox.className = 'lightbox';
+            lightbox.innerHTML = '<img alt=""><div class="lightbox-caption"></div>';
+            document.body.appendChild(lightbox);
+            const lbImg = lightbox.querySelector('img');
+            const lbCap = lightbox.querySelector('.lightbox-caption');
+            function openLightbox(src, alt) {
+                lbImg.src = src; lbImg.alt = alt || '';
+                lbCap.textContent = alt || '';
+                lightbox.classList.add('open');
+                document.body.style.overflow = 'hidden';
+            }
+            function closeLightbox() {
+                lightbox.classList.remove('open');
+                lbImg.src = '';
+                document.body.style.overflow = '';
+            }
+            document.querySelectorAll('.screenshot-card img').forEach(function(img) {
+                img.addEventListener('click', function() { openLightbox(img.src, img.alt); });
+            });
+            lightbox.addEventListener('click', closeLightbox);
+            document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeLightbox(); });
+        });
+    </script>
+</body>
+</html>

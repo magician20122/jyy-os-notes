@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>11 - 链接和加载</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        /* ── 西文自托管字体：CaskaydiaCove Nerd Font Mono（中文无字形，自动回落到下面的 Noto Serif SC） ── */
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/caskaydia-nfm-regular.woff2') format('woff2'); }
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 600; font-display: swap; src: url('fonts/caskaydia-nfm-semibold.woff2') format('woff2'); }
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/caskaydia-nfm-bold.woff2') format('woff2'); }
+
+        /* ── 基础重置 ── */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            color-scheme: light dark;
+            --bg-primary: #f7f7f8;
+            --bg-secondary: #ffffff;
+            --bg-card: #eef0f3;
+            --bg-code: #f2f3f5;
+            --text-primary: #1f2328;
+            --text-strong: #0f172a;
+            --text-secondary: #57606a;
+            --text-muted: #6e7781;
+            --text-inverse: #f0f6fc;
+            --accent: #2563eb;
+            --accent-glow: rgba(37, 99, 235, 0.08);
+            --heading-gradient: linear-gradient(135deg, #2563eb 0%, #7c3aed 50%, #db2777 100%);
+            --code-text: #6d28d9;
+            --border: #d9dce1;
+            --border-subtle: #e7e9ec;
+            --radius: 12px;
+            --shadow: 0 4px 24px rgba(15, 23, 42, 0.08);
+            --shadow-hover: 0 8px 32px rgba(15, 23, 42, 0.12);
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg-primary: #0d1117;
+                --bg-secondary: #161b22;
+                --bg-card: #21262d;
+                --bg-code: #161b22;
+                --text-primary: #e6edf3;
+                --text-strong: #f0f6fc;
+                --text-secondary: #b1bac4;
+                --text-muted: #8b949e;
+                --accent: #58a6ff;
+                --accent-glow: rgba(88, 166, 255, 0.15);
+                --heading-gradient: linear-gradient(135deg, #60a5fa 0%, #a78bfa 50%, #f472b6 100%);
+                --code-text: #c4b5fd;
+                --border: #30363d;
+                --border-subtle: #21262d;
+                --shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+                --shadow-hover: 0 8px 32px rgba(0, 0, 0, 0.5);
+            }
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: 'CaskaydiaCove NFM', 'Inter', 'Noto Serif SC', -apple-system, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.8;
+            font-size: 16px;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ── 文章容器 ── */
+        .book-content {
+            max-width: 780px;
+            margin: 0 auto;
+            padding: 60px 32px 120px;
+        }
+
+        /* ── 标题 ── */
+        h1 {
+            font-size: 2.2em;
+            font-weight: 700;
+            margin: 0 0 12px;
+            background: var(--heading-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: -0.02em;
+        }
+
+        h2 {
+            font-size: 1.5em;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin: 56px 0 20px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        h3 {
+            font-size: 1.2em;
+            font-weight: 600;
+            color: var(--accent);
+            margin: 36px 0 12px;
+        }
+
+        /* ── 段落与文字 ── */
+        p {
+            margin: 0 0 16px;
+            color: var(--text-primary);
+        }
+
+        strong {
+            color: var(--text-strong);
+            font-weight: 600;
+        }
+
+        em {
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+
+        a {
+            color: var(--accent);
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: border-color 0.2s;
+        }
+        a:hover {
+            border-bottom-color: var(--accent);
+        }
+
+        /* ── 引用 ── */
+        blockquote {
+            margin: 24px 0;
+            padding: 16px 20px;
+            background: var(--bg-secondary);
+            border-left: 3px solid var(--accent);
+            border-radius: 0 var(--radius) var(--radius) 0;
+            color: var(--text-secondary);
+        }
+        blockquote p { margin: 0; }
+
+        /* ── 列表 ── */
+        ul, ol {
+            margin: 12px 0 20px 24px;
+            color: var(--text-primary);
+        }
+        li {
+            margin: 6px 0;
+        }
+
+        /* ── 分割线 ── */
+        hr {
+            border: none;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--border), transparent);
+            margin: 48px 0;
+        }
+
+        /* ── 表格 ── */
+        table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            margin: 24px 0;
+            border-radius: var(--radius);
+            overflow: hidden;
+            box-shadow: var(--shadow);
+        }
+        thead {
+            background: var(--bg-card);
+        }
+        th {
+            padding: 12px 16px;
+            font-weight: 600;
+            text-align: left;
+            color: var(--accent);
+            font-size: 0.9em;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        td {
+            padding: 12px 16px;
+            border-top: 1px solid var(--border-subtle);
+        }
+        tbody tr {
+            background: var(--bg-secondary);
+            transition: background 0.15s;
+        }
+        tbody tr:hover {
+            background: var(--bg-card);
+        }
+
+        /* ── 代码 ── */
+        code {
+            font-family: 'CaskaydiaCove NFM', 'JetBrains Mono', monospace;
+            background: var(--bg-code);
+            padding: 2px 7px;
+            border-radius: 5px;
+            font-size: 0.88em;
+            color: var(--code-text);
+        }
+
+        pre {
+            margin: 20px 0;
+            padding: 20px 24px;
+            background: var(--bg-code);
+            border-radius: var(--radius);
+            overflow-x: auto;
+            border: 1px solid var(--border);
+        }
+        pre code {
+            background: none;
+            padding: 0;
+            font-size: 0.9em;
+            color: var(--text-primary);
+        }
+
+        /* ── 视频嵌入卡片 ── */
+        .video-card {
+            margin: 32px 0;
+            border-radius: var(--radius);
+            overflow: hidden;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .video-card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-hover);
+        }
+
+        .video-wrapper {
+            position: relative;
+            padding-bottom: 56.25%; /* 16:9 */
+            height: 0;
+            overflow: hidden;
+        }
+        .video-wrapper iframe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .video-card img {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .video-caption {
+            padding: 12px 16px;
+            font-size: 0.88em;
+            color: var(--text-secondary);
+            text-align: center;
+            line-height: 1.6;
+            margin: 0;
+        }
+        .video-caption a {
+            color: var(--accent);
+        }
+
+        .video-card.fallback {
+            padding: 20px;
+            text-align: center;
+        }
+
+        /* ── Lightbox：截图点击放大 ── */
+        .screenshot-card img { cursor: zoom-in; transition: opacity 0.15s; }
+        .screenshot-card img:hover { opacity: 0.9; }
+        .lightbox {
+            position: fixed; inset: 0; z-index: 999;
+            display: none; align-items: center; justify-content: center;
+            background: rgba(5, 5, 8, 0.92); backdrop-filter: blur(4px);
+            cursor: zoom-out; padding: 24px;
+        }
+        .lightbox.open { display: flex; }
+        .lightbox img {
+            max-width: 96vw; max-height: 90vh;
+            border-radius: 8px; box-shadow: 0 12px 60px rgba(0,0,0,0.7);
+        }
+        .lightbox-caption {
+            position: absolute; bottom: 14px; left: 0; right: 0;
+            text-align: center; color: var(--text-inverse); font-size: 0.85em;
+        }
+
+        /* ── 顶部信息栏 ── */
+        .book-content > blockquote:first-of-type {
+            background: var(--accent-glow);
+            border-left-color: var(--accent);
+            border-radius: var(--radius);
+            margin-bottom: 32px;
+        }
+
+        /* ── 图表居中 ── */
+        .mermaid {
+            display: flex;
+            justify-content: center;
+            margin: 32px 0;
+            overflow-x: auto;
+        }
+
+        /* ── 滚动条 ── */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+        /* ── 响应式 ── */
+        @media (max-width: 640px) {
+            .book-content { padding: 32px 16px 80px; }
+            h1 { font-size: 1.7em; }
+            h2 { font-size: 1.3em; }
+        }
+    </style>
+</head>
+<body>
+    <article class="book-content">
+        <h1 id="11-">11 - 链接和加载</h1>
+<blockquote>
+<ul>
+<li><strong>课程</strong>：南京大学《操作系统原理》2026 春季学期</li>
+<li><strong>讲师</strong>：蒋炎岩 (jyy)</li>
+<li><strong>课程主页</strong>：<a href="https://jyywiki.cn/OS/2026/">https://jyywiki.cn/OS/2026/</a></li>
+<li><strong>官方讲义</strong>：<a href="https://jyywiki.cn/OS/2026/lect11.md">https://jyywiki.cn/OS/2026/lect11.md</a></li>
+<li><strong>原视频</strong>：<a href="https://www.bilibili.com/video/BV1CoDzB5Eey/">https://www.bilibili.com/video/BV1CoDzB5Eey/</a></li>
+<li><strong>版权声明</strong>：本讲内容基于课程讲义与课堂录像整理，遵循 <a href="http://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a> 许可协议，署名归南京大学蒋炎岩。</li>
+</ul>
+</blockquote>
+<h2 id="_1">目录</h2>
+<ol>
+<li><a href="#_2">引言：从系统调用到链接和加载</a></li>
+<li><a href="#1">静态链接和加载</a></li>
+<li><a href="#2">动态链接和加载</a></li>
+<li><a href="#_3">核心要点总结</a></li>
+<li><a href="#_4">附：官方参考与延伸阅读</a></li>
+</ol>
+<h2 id="_2">引言：从系统调用到链接和加载</h2>
+<p><em>(参考时间: 00:00:00)</em></p>
+<p>在过去几周的课程里，我们一直在讨论一个核心主线：操作系统如何通过<strong>系统调用（System Call）</strong>这一接口，在上面一层一层地构建出各种各样的应用程序。从最底层的 <code>libc</code> 到一个完整的用户态程序，我们最早从最小化的汇编程序 <code>minimal.S</code> 出发——直接写一段机器指令序列，通过系统调用访问操作系统；随后又学习了 <code>fork</code>、<code>execve</code>、<code>mmap</code> 等核心系统调用，并结合实验课探索如何在用户空间利用它们实现各式各样的功能。</p>
+<p>今天我们将把视角转向一个稍微不同、但同样完全建立在系统调用之上的核心机制——<strong>链接和加载（Linking and Loading）</strong>。（课堂上同时提到实验 M3 已经发布，大家可以在课程主页上查看。）</p>
+<h2 id="1">1. 静态链接和加载</h2>
+<h3 id="11">1.1 复习：什么是可执行文件？</h3>
+<p><em>(参考时间: 00:00:49)</em></p>
+<p>谈到链接和加载，我们首先面对的对象就是<strong>可执行文件（Executable File）</strong>。在终端里用 <code>file</code> 命令查看 <code>/bin/ls</code> 或自己编译出的 <code>a.out</code>，系统通常会告诉你：这是一个 ELF 64-bit 可执行文件（课堂演示环境为 ARM 架构，同学们的电脑大多是 x86-64）。</p>
+<p>到底什么是可执行文件？在学操作系统之前，大家对它的朴素认知大概是“那个双击就能弹出 Steam 或启动《原神》窗口的东西”。但学了操作系统之后，你对可执行文件的理解应该发生本质的变化：</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_01_20.avif" alt="可执行文件认知的转变" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 可执行文件认知的转变<br><a href="https://www.bilibili.com/video/BV1CoDzB5Eey/?t=80" target="_blank" rel="noopener">回到原视频 (00:01:20)</a></p>
+</div>
+
+<ol>
+<li><strong>它是操作系统里的一个普通对象（文件）</strong>：既然 <code>file</code> 能读取 <code>/bin/ls</code>，<code>cat /bin/ls</code> 也同样能把它的二进制内容直接输出到终端上。</li>
+<li><strong>它是一个字节序列</strong>：用 <code>hexdump</code> 查看 <code>/bin/ls</code>，你会看到文件头部写着 <code>7f 45 4c 46</code>——这就是 <code>\x7fELF</code> 的十六进制表示（小端序下字节序排列在显示时需要注意对应关系）。既然是普通文件，原则上你甚至可以用任何文本编辑器打开它，在乱码之中确实能看到 <code>ELF</code> 这三个字母。对人类而言直接手改二进制文件当然极其困难，但对大语言模型来说，操纵这类结构化字节其实已经力所能及。</li>
+<li><strong>更精确的定义：它是描述进程初始内存布局的数据结构</strong>。为什么“可执行文件”能够执行？真正执行的是进程。第一个进程 <code>init</code> 通过 <code>fork</code> 创建子进程，再通过 <code>execve(pathname, argv, envp)</code> 去执行另一个程序。<code>execve</code> 手册页面的标题就叫 <em>execute program</em>，它的第一个参数 <code>pathname</code> 就是可执行文件的路径。执行时，操作系统首先根据 System V ABI 构造好进程的初始栈（Initial Process Stack，由 <code>SP</code> 指向，包含 <code>argc</code>、<code>argv</code>、<code>envp</code> 等），而其余的初始状态——哪里是代码、哪里是数据、各自的访问权限是什么——全都由这个可执行文件来描述。</li>
+</ol>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_02_05.avif" alt="使用 hexdump 查看二进制文件头部的 ELF 魔数" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 使用 hexdump 查看二进制文件头部的 ELF 魔数<br><a href="https://www.bilibili.com/video/BV1CoDzB5Eey/?t=125" target="_blank" rel="noopener">回到原视频 (00:02:05)</a></p>
+</div>
+
+<h3 id="12-aout-elf">1.2 真正的可执行文件：从 <code>a.out</code> 到 ELF</h3>
+<p><em>(参考时间: 00:03:55)</em></p>
+<p>如果我们回溯历史，在学习《计算机系统基础》时大家最早接触的经典格式原型，往往类似于早期 UNIX 的 <strong><code>a.out</code></strong>（全称 <em>assembler output</em>，这里的 <code>a</code> 并非随意取自字母表，而是代表汇编器输出）。它的核心头部结构 <code>struct exec</code> 非常简洁：</p>
+<div class="highlight"><pre><span></span><code><span class="k">struct</span><span class="w"> </span><span class="nc">exec</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kt">uint32_t</span><span class="w">  </span><span class="n">a_midmag</span><span class="p">;</span><span class="w">  </span><span class="c1">// Machine ID &amp; Magic</span>
+<span class="w">    </span><span class="kt">uint32_t</span><span class="w">  </span><span class="n">a_text</span><span class="p">;</span><span class="w">    </span><span class="c1">// Text segment size</span>
+<span class="w">    </span><span class="kt">uint32_t</span><span class="w">  </span><span class="n">a_data</span><span class="p">;</span><span class="w">    </span><span class="c1">// Data segment size</span>
+<span class="w">    </span><span class="kt">uint32_t</span><span class="w">  </span><span class="n">a_bss</span><span class="p">;</span><span class="w">     </span><span class="c1">// BSS segment size</span>
+<span class="w">    </span><span class="kt">uint32_t</span><span class="w">  </span><span class="n">a_syms</span><span class="p">;</span><span class="w">    </span><span class="c1">// Symbol table size</span>
+<span class="w">    </span><span class="kt">uint32_t</span><span class="w">  </span><span class="n">a_entry</span><span class="p">;</span><span class="w">   </span><span class="c1">// Entry point</span>
+<span class="w">    </span><span class="kt">uint32_t</span><span class="w">  </span><span class="n">a_trsize</span><span class="p">;</span><span class="w">  </span><span class="c1">// Text reloc table size</span>
+<span class="w">    </span><span class="kt">uint32_t</span><span class="w">  </span><span class="n">a_drsize</span><span class="p">;</span><span class="w">  </span><span class="c1">// Data reloc table size</span>
+<span class="p">};</span>
+</code></pre></div>
+
+<p>如今面对这样一份英文手册，我们再也不用像过去那样对着长篇大论硬啃。我们可以直接把手册网页保存下来交给 AI 做摘要，并在此基础上持续追问。比如追问“这个格式是否支持链接（linking）？”，借助已经读入上下文的手册和字段定义（如 <code>a_syms</code> 符号表大小、<code>a_trsize</code> 代码重定位表大小、<code>a_drsize</code> 数据重定位表大小），大模型就能给出准确且几乎没有幻觉的回答：它明确支持静态链接。甚至让它顺手写一个 <code>a.out</code> 的链接器和加载器，也不过是一句话的事。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_05_35.avif" alt="UNIX a.out 的 struct exec 结构体与 AI 辅助查阅手册" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 UNIX a.out 的 struct exec 结构体与 AI 辅助查阅手册<br><a href="https://www.bilibili.com/video/BV1CoDzB5Eey/?t=335" target="_blank" rel="noopener">回到原视频 (00:05:35)</a></p>
+</div>
+
+<p>仔细观察 <code>struct exec</code> 就能体会到一个规律：<strong>所有人造物中，复杂的东西都是从简单演变过来的</strong>。在现代的 ELF 中，用 <code>readelf -a</code> 可以看到许多 <code>PT_LOAD</code> 程序头（Program Header），每个段都会明确写清楚要加载到内存的哪个偏移地址。但早期的 <code>a.out</code> 里甚至连 <code>offset</code> 字段都没有！它的 <code>.text</code> 代码段应该加载到内存的哪个位置，完全是由平台和 ABI 相关的常数硬编码在操作系统内核里的。正因为它太简单，不支持动态链接、调试信息、细粒度内存对齐、Thread-Local Storage（线程局部存储）等无穷无尽的新需求，人们才一步步演化出了今天的 <strong>ELF</strong> 格式。</p>
+<h3 id="13-elf">1.3 被《计算机系统基础》支配的恐惧：为什么 ELF 这么难？</h3>
+<p><em>(参考时间: 00:06:56)</em></p>
+<p>一提到 ELF，很多同学就会想起被《计算机系统基础》期末复习支配的恐惧。它的官方规范是 <strong>System V ABI</strong>：其中 Section 3.4 <em>Process Initialization</em> 规定了进程的初始状态（例如 Figure 3.9 展示的初始进程栈布局），Section 4 <em>Object Files</em> 则详细规定了目标文件格式。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_07_20.avif" alt="System V ABI 手册中的初始进程栈与目标文件规范" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 System V ABI 手册中的初始进程栈与目标文件规范<br><a href="https://www.bilibili.com/video/BV1CoDzB5Eey/?t=440" target="_blank" rel="noopener">回到原视频 (00:07:20)</a></p>
+</div>
+
+<p>这本手册极其难读，每一页都充斥着密密麻麻的细节，当年上课看上一眼就让人想关掉。期末复习时大家更是苦不堪言——课程组曾专门做过调研，同学普遍表示“吐了”，甚至觉得“连 CSAPP 这一章都讲得不怎么样”。其实不只是学生在吐血，任课老师也在吐血：老师 A 反馈“第一次打开 PPT 真的有点吐血的感觉”，老师 B 坦言“根本讲不完，估计听懂的人也不多”，而我自己现在的感受是：“太好了，再也不用教了。”</p>
+<p>大家在吐血的时候，有没有反过来问自己一个问题：<strong>为什么 ELF 学起来这么难？难道没有别的办法吗？</strong></p>
+<p>根本原因在于，<strong>ELF 是为机器效率设计的，而非为人类阅读设计的</strong>。它要高效、紧凑地描述进程初始状态以及链接、调试信息，结果导致整个文件结构充满了机器友好的设计：</p>
+<ol>
+<li><strong>信息“身首异处”与大量的偏移量（offset）</strong>：在课堂演示中，如果我们打开一个带符号表的可执行文件（例如自己编译的 <code>a.out</code>），可以看到里面确实存着 <code>_start</code>、<code>crt1.o</code>、<code>__libc_start_main</code> 等字符串。但在 ELF 文件里，引用一个符号名时并不会把字符串直接内联在旁边，而是只记录一个 <code>offset</code>（比如“在文件头偏移 4587 字节的位置”），然后通过这个偏移索引到字符串表里去找。用 <code>readelf -a</code> 查看时，满屏幕都是这样的 offset，而人脑是不擅长在脑子里做十六进制偏移量跳转的。讲着讲着什么 Program Header、什么 <code>PT_LOAD</code> 的 offset 是多少，学生的注意力很快就会涣散。</li>
+<li><strong>紧凑的位域（bitfield）与交叉引用</strong>：比如代码段“可读、可执行、不可写”，数据段“可读、可写、不可执行”，这些属性在文件里全部被编码成紧凑的 bitfield。机器处理起来只需要做个指针偏移和位运算，极为高效；但人类偏偏倾向于<strong>“信息立即可见”的平坦结构</strong>，必须经过一层翻译才能看懂。</li>
+</ol>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_11_30.avif" alt="使用 readelf -a 查看 ELF 文件中的大量偏移量与位域" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 使用 readelf -a 查看 ELF 文件中的大量偏移量与位域<br><a href="https://www.bilibili.com/video/BV1CoDzB5Eey/?t=690" target="_blank" rel="noopener">回到原视频 (00:11:30)</a></p>
+</div>
+
+<h3 id="14-funny-little-executable-fle">1.4 Funny Little Executable (FLE)</h3>
+<p><em>(参考时间: 00:12:40)</em></p>
+<p>基于上述痛点，我每年上课都会萌生一个“疯狂的想法”：</p>
+<blockquote>
+<p><strong>ELF 不过是一个“描述”</strong>——它记录了基本信息（版本、体系结构等）、内存布局（哪些部分是什么数据、权限如何）以及其他信息（调试信息、符号表、重定位条目）。而<strong>我们总是可以在等价的描述形式之间进行转换</strong>。</p>
+</blockquote>
+<p>这其实也是我在整门课程里一以贯之的方法论：当年讲递归与非递归汉诺塔时，我们可以把程序状态直接可视化成图形；讲管道时，可以通过读取 <code>/proc/[pid]/fd</code> 把文本形式的文件描述符关系转化为图形形式，让隐藏在黑盒里的状态对肉眼立即可见。</p>
+<p>而在今天，<strong>Intelligence is cheap（智能变得很便宜）</strong>。只要你知道等价转换这件事可行，AI 就能帮你把最繁琐的工具写出来：</p>
+<ol>
+<li><strong>Step 1</strong>：把难懂的 ELF 转成一种“容易阅读”的格式；</li>
+<li><strong>Step 2</strong>：实现一个加载器（甚至链接器）去处理这个可读格式——反正现在可以 Vibe Coding，麻烦的工程实现交给 AI 搞定就行。</li>
+</ol>
+<p>于是这几年我一直在改进一个叫 <strong>Funny Little Executable (FLE)</strong> 的项目。在 2025 年的版本中，我直接用 JSON（外加一点点 Emoji 提升视觉专注度）来定义可执行文件格式：不再需要什么 <code>\x7fELF</code> 魔数，而是明明白白写上这是一个 <code>.exe</code> 文件、有哪些导出符号（比如 <code>_start</code> 在第几个字节位置）、哪些位置需要改写、对应的机器指令字节是什么，并且我还配套实现了复用 <code>gcc</code>/<code>ld</code> 的编译器工具链、链接器和加载器，能够把 C 语言连同简版 <code>libc</code> 一起编译、链接成 FLE 并加载执行（由于当时是为 x86 设计的，课堂的 ARM 环境里直接展示代码与格式结构）。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_15_20.avif" alt="Funny Little Executable (FLE) 的 JSON 可读二进制格式" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Funny Little Executable (FLE) 的 JSON 可读二进制格式<br><a href="https://www.bilibili.com/video/BV1CoDzB5Eey/?t=920" target="_blank" rel="noopener">回到原视频 (00:15:20)</a></p>
+</div>
+
+<p>不过在做这个项目时，我心里既感到兴奋，又有一点怅然若失：我过去花了很多年心血、自以为很有创意的教学可视化努力，如今只需要向 AI 说清设计思路，给出一条像样的 Prompt，很快就能实现出来——<strong>“聪明”的努力似乎只值一句 Prompt</strong>。</p>
+<p>更进一步，如果让我今天重新做一次 <strong>Funny Little Executable 2.0</strong>，我甚至不用 JSON 了，我会选择 <strong>Markdown-based</strong> 的格式，把“人类可读”推向极致。课前我跟 AI 对话了一下，它很快给出了这样一个设计：</p>
+<div class="highlight"><pre><span></span><code># ELF [class=64 endian=le osabi=sysv machine=x86_64 type=ET_DYN pie=true entry=_start]
+## PT_LOAD [flags=R|X align=0x1000]
+### .text [type=PROGBITS flags=A|X align=16]
+_start:
+    48 c7 c0 01 00 00 00             # mov rax,1   ; sys_write
+    48 c7 c7 01 00 00 00             # mov rdi,1   ; fd=1
+    48 8d 35 {pcrel32: msg - . - 4}  # lea rsi,[rip+msg]
+    48 c7 c2 {u32: msg_end - msg}    # mov rdx,len
+    0f 05                            # syscall
+
+    48 c7 c0 3c 00 00 00             # mov rax,60  ; sys_exit
+    48 31 ff                         # xor rdi,rdi
+    0f 05                            # syscall
+## PT_LOAD [flags=R align=0x1000]
+### .rodata [type=PROGBITS flags=A|R align=16]
+_msg:
+    48 65 6c 6c 6f 2c 20 4d 44 21 0a # "Hello, MD!\n"
+</code></pre></div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_18_45.avif" alt="Funny Little Executable 2.0：基于 Markdown 的可读 ELF 格式设计" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Funny Little Executable 2.0：基于 Markdown 的可读 ELF 格式设计<br><a href="https://www.bilibili.com/video/BV1CoDzB5Eey/?t=1125" target="_blank" rel="noopener">回到原视频 (00:18:45)</a></p>
+</div>
+
+<p>你看，当把所有属性以扁平、内联的方式写出来之后，过去最让人头晕的“重定位（Relocation）”瞬间变得一目了然：</p>
+<ul>
+<li>过去背什么 <code>R_X86_64_PC32</code>，考完就忘；现在看到 <code>48 8d 35 {pcrel32: msg - . - 4}</code>，你立刻就知道：这条指令后面空出了 4 个字节（<code>00 00 00 00</code>），需要填一个 32 位小端序的相对偏移整数。在汇编与单独编译阶段（比如在 <code>main.c</code> 中调用外部声明的 <code>foo()</code>），编译器还不知道 <code>foo</code> 或 <code>msg</code> 最终会在哪里，于是先留出 4 个字节的零；</li>
+<li>等到<strong>链接</strong>阶段，所有符号都被安排好了具体位置，链接器只需算出 <code>msg - . - 4</code> 或 <code>msg_end - msg</code> 的具体数值，填进那 4 个字节的空位里（如果从头到尾都没找到某个符号的定义，链接器就会报错找不到 symbol）。这就是<strong>链接</strong>的本质；</li>
+<li>而所谓<strong>加载</strong>，也不过是按照字面意思，通过 <code>mmap</code> 系统调用把各个 <code>PT_LOAD</code> 段按指定的读写执行权限（<code>R|X</code>、<code>R</code> 等）搬到内存里，然后跳转执行。</li>
+</ul>
+<p>其实，这甚至不局限于 JSON 或 Markdown。如果你不喜欢文本，只喜欢图形，完全可以让 AI 把 <code>.o</code> 和 <code>a.out</code> 翻译成 <strong>SVG 矢量图</strong>，把两个画布拼起来完成链接，再用加载器把 SVG 映射进内存执行——只要你的思维足够开阔，描述形式可以千变万化。</p>
+<h3 id="15">1.5 教学反思与“我是人奸”</h3>
+<p><em>(参考时间: 00:23:44)</em></p>
+<p>这引出了一个更深层的反思：<strong>在这个时代，我们究竟应该怎么教《操作系统》（以及任何课程）？</strong></p>
+<p>过去我每年花大量精力为学生构造各种精巧的演示工具，如今这或许不再是教学的重心了。真正重要的是把<strong>知识网络、核心案例、设计动机和解决问题的思路</strong>呈现给大家。比如在链接这件事上，你至少要知道有 <code>readelf -a</code> 和 <code>objdump</code> 这样的工具，能看到目标文件 <code>a.o</code> 中的重定位表和指令里预留的零字节空位（例如在 ARM 64 指令中 <code>bl</code> 留出的 26 位立即数空位）：</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_24_35.avif" alt="使用 readelf -a 与 objdump 查看目标文件的重定位信息" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 使用 readelf -a 与 objdump 查看目标文件的重定位信息<br><a href="https://www.bilibili.com/video/BV1CoDzB5Eey/?t=1475" target="_blank" rel="noopener">回到原视频 (00:24:35)</a></p>
+</div>
+
+<p>前两天，发明“Vibe Coding”一词的 Andrej Karpathy 又提出了 <strong>LLM Wiki</strong> 的概念：用一段不算长的 Prompt 指导模型维护一个不断积累、消化事实（facts）的知识库。仔细想想，我从本科一路读完博士，很大程度上就是在“人肉”建立这些知识之间的关联；而现在，AI 已经可以承担大量这样的整理工作。</p>
+<p>对同学们而言，关键能力变成了：<strong>提出正确的问题、把握解决问题的方向，以及具备 Critical Thinking（批判性思维）去质疑并确认结论</strong>。理论上的推演可能会出错，但<strong>程序的运行结果不会骗你</strong>——当你生成了一段调用系统调用打印 <code>Hello</code> 的指令序列，真正通过自己或 AI 实现的链接器和加载器跑出 <code>Hello</code> 时，你就确凿地验证了自己的理解。</p>
+<p>讲到这里，我有时甚至戏称自己是“人奸”，因为我想到了一个有些令人毛骨悚然的模型。假设我们拿出一本英文字典（大家现在考四六级大概不怎么捧着词典背 <code>a, aa, abandon...</code> 了）：</p>
+<div class="highlight"><pre><span></span><code><span class="n">D</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"a"</span><span class="p">,</span> <span class="s2">"aa"</span><span class="p">,</span> <span class="s2">"abandon"</span><span class="p">,</span> <span class="o">...</span><span class="p">}</span>
+<span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="o">...</span><span class="p">,</span> <span class="n">MAX_K</span><span class="p">]:</span>
+    <span class="k">for</span> <span class="n">sentence</span> <span class="ow">in</span> <span class="n">D</span><span class="o">**</span><span class="n">k</span><span class="p">:</span>
+        <span class="n">do_research</span><span class="p">(</span><span class="n">sentence</span><span class="p">)</span>
+</code></pre></div>
+
+<p>就像今天我随口说出的那句话：“我们总可以在等价的描述形式之间转换。能不能用 Markdown / SVG / Emoji 来写一种可执行文件格式？”这句话也许有那么一点创意，但接下来去验证它、写代码、跑通测试、总结规律的 <code>do_research</code> 过程，已经完全可以交给拥有手脚（工具调用能力）的 AI Agent 去完成。如果把所有长度不超过上限的句子枚举一遍并交给 Agent 研究，岂不是几乎能穷尽人类所有的知识？大学未来究竟还要教什么、学什么，我也还在思考，但可以确定的是，教法与学法很快就会发生根本性的巨变。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_27_45.avif" alt="“我是人奸”：字典枚举与 Agent 自动化研究的思考" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 “我是人奸”：字典枚举与 Agent 自动化研究的思考<br><a href="https://www.bilibili.com/video/BV1CoDzB5Eey/?t=1665" target="_blank" rel="noopener">回到原视频 (00:27:45)</a></p>
+</div>
+
+<h3 id="16-aside-linux">1.6 Aside: Linux 内核里的加载器</h3>
+<p><em>(参考时间: 00:28:58)</em></p>
+<p>回到正题：进程启动时，<code>execve(path, argv, envp)</code> 究竟在操作系统内部做了什么？<strong>加载器其实是操作系统内核实现的一部分。</strong></p>
+<p>在 Linux 内核源码中（整个代码库多达 9 万个文件），ELF 加载器的核心代码就在 <code>fs/binfmt_elf.c</code> 中。过去如果让你直接去读一个 2185 行、嵌套在 9 万个文件里的内核源文件，点开一秒钟就会被劝退；但今天，我们可以直接让 Coding Agent 打开 Linux 内核仓库去分析它。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_31_00.avif" alt="Coding Agent 在 Linux 内核源码中分析 fs/binfmt_elf.c" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Coding Agent 在 Linux 内核源码中分析 fs/binfmt_elf.c<br><a href="https://www.bilibili.com/video/BV1CoDzB5Eey/?t=1860" target="_blank" rel="noopener">回到原视频 (00:31:00)</a></p>
+</div>
+
+<p>看着 Agent 每次分段读取 400 行代码，消耗了约 63K 上下文，它很快就把 <code>binfmt_elf.c</code> 的关键流程梳理得清清楚楚：
+1. 校验 ELF 头与数据结构的合法性；
+2. 读取 Program Headers，并把所有 <code>PT_LOAD</code> 段映射进进程地址空间；
+3. 调用 <code>create_elf_tables</code> 在栈上布置好我们在 System V ABI 里见过的 Initial Process Stack：<code>argc</code>、<code>argv</code>、<code>envp</code> 以及 <strong>Auxiliary Vector（辅助向量，<code>auxv</code>）</strong>。</p>
+<p>其中，<code>auxv</code> 对很多同学来说一直非常神秘。还记得之前调试 <strong>vDSO</strong>（不进入内核即可完成的快速系统调用，由内核直接映射一段只读可执行代码到进程地址空间）时吗？程序怎么知道 vDSO 在内存的哪个地址？答案就写在 <code>auxv</code> 里的 <code>AT_SYSINFO_EHDR</code> 项中。当我们追问 Agent 这个宏是在哪里填入的，它甚至能直接跨文件在 9 万个内核文件中搜出 <code>ARCH_DLINFO</code> 宏以及 x86 架构下将 <code>current-&gt;mm-&gt;context.vdso</code> 写入 <code>auxv</code> 的具体代码行！</p>
+<p>顺便一提，只要有代码的地方就会有 Bug——即便是内核加载器也不例外（例如讲义中提到的内核漏洞 CVE-2024-46826）。而 Coding Agent 之所以在 Linux 内核这样庞大而复杂的项目上表现得又快又好，甚至比我当年从 Linux 2.6.30 开始人肉啃源码时知道得更细、解释得更清楚，很大程度上是因为人类工程师长期严格维护了代码库的一致性（consistency），使 AI 能够高效地进行 In-Context Learning（上下文学习）。</p>
+<h4 id="shebang">Shebang (<code>#!</code>) 运行程序</h4>
+<p><em>(参考时间: 00:35:20)</em></p>
+<p>Linux 内核加载器里还有一个非常有趣的特性（也可以说是 UNIX 对注释符号的巧妙“滥用”）：<strong>Shebang（<code>#!</code>）</strong>。</p>
+<p>平时大家写一个 Bash 或 Python 脚本（例如 <code>a.sh</code>），在第一行写上 <code>#!/bin/bash</code>，再执行 <code>chmod +x a.sh</code>，之后就能直接 <code>./a.sh</code> 运行。但 <code>a.sh</code> 明明是一个纯文本文件，为什么它能像二进制程序一样被直接执行？如果把文件名改成 <code>a.txt</code>（同样带有 <code>+x</code> 权限和 <code>#!</code> 头），它照样能执行；而用 <code>strace ./a.sh</code> 追踪，你会发现 Shell 确实直接对 <code>./a.sh</code> 发起了 <code>execve</code> 系统调用，没有任何魔法！换言之，你在自己的 C 程序里直接 <code>execve("./a.sh", ...)</code> 或 <code>execve("./a.py", ...)</code> 也是完全合法的。</p>
+<p>这个机制 100% 硬编码在内核加载器 <strong><code>fs/binfmt_script.c</code></strong> 里。内核在尝试执行一个文件时，会先读入文件头部的若干字节来判断魔数：如果不是 <code>\x7fELF</code>，而是 <code>#!</code>（<code>bprm-&gt;buf[0] == '#' &amp;&amp; bprm-&gt;buf[1] == '!'</code>），内核就会把它当作脚本交给解释器处理：</p>
+<div class="highlight"><pre><span></span><code><span class="cm">/* Not ours to exec if we don't start with "#!". */</span>
+<span class="k">if</span><span class="w"> </span><span class="p">((</span><span class="n">bprm</span><span class="o">-&gt;</span><span class="n">buf</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="sc">'#'</span><span class="p">)</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="p">(</span><span class="n">bprm</span><span class="o">-&gt;</span><span class="n">buf</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="sc">'!'</span><span class="p">))</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="o">-</span><span class="n">ENOEXEC</span><span class="p">;</span>
+<span class="p">...</span>
+<span class="n">file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">open_exec</span><span class="p">(</span><span class="n">i_name</span><span class="p">);</span>
+</code></pre></div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_38_10.avif" alt="Linux 内核 fs/binfmt_script.c 中的 #! 魔数检查" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Linux 内核 fs/binfmt_script.c 中的 #! 魔数检查<br><a href="https://www.bilibili.com/video/BV1CoDzB5Eey/?t=2290" target="_blank" rel="noopener">回到原视频 (00:38:10)</a></p>
+</div>
+
+<p>它具体是如何传递参数的呢？我们来做一个小实验：先写一个 C 程序 <code>a.c</code>，编译成打印所有 <code>argv</code> 参数的可执行文件 <code>A</code>（回顾一下：<code>argv[0]</code> 通常是命令行上调用的程序路径名，用引号括起来的串会作为一个整体参数，否则按空格拆分成多个参数）。接着创建一个脚本文件 <code>S</code>（赋予可执行权限），第一行写上：</p>
+<div class="highlight"><pre><span></span><code>#!./A B C
+</code></pre></div>
+
+<p>此时执行 <code>./S 123</code>，观察输出会发现一个精妙的参数重组规则：</p>
+<ul>
+<li><code>Path("S").read_text() == "#!A B C"</code></li>
+<li>执行 <code>./S x y</code> $\longrightarrow$ 在 Linux 上等价于内核发起 <code>execve("./A", ["./A", "B C", "./S", "x", "y"], envp)</code></li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_40_25.avif" alt="Shebang 脚本参数传递实验" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Shebang 脚本参数传递实验<br><a href="https://www.bilibili.com/video/BV1CoDzB5Eey/?t=2425" target="_blank" rel="noopener">回到原视频 (00:40:25)</a></p>
+</div>
+
+<p>也就是说，内核把第一行 <code>#!</code> 后面的解释器路径作为新程序执行，把解释器后面的<strong>所有剩余文本</strong>原封不动地当作 <code>argv[1]</code>，再把<strong>脚本文件自身的路径（如 <code>./S</code>）</strong>放在后面，最后接上用户原本传入的命令行参数 <code>x</code>、<code>y</code>，这样 <code>bash</code> 或 <code>python</code> 才能知道自己要读哪个脚本文件。</p>
+<p>这里还有一个 UNIX 历史留下的小彩蛋：POSIX 标准漏掉了对 <code>#!</code> 行内多个参数如何拆分的规定。因此 <strong>Linux 会把 <code>"B C"</code> 合并成一个参数</strong>传给解释器；但如果你在 <strong>macOS (BSD)</strong> 上运行完全相同的实验，<code>argv[1]</code> 会是 <code>"B"</code>、<code>argv[2]</code> 会是 <code>"C"</code>，被拆成了两个参数。此外，如果 <code>#!</code> 后面写的是一个目录（如 <code>#!..</code>）或者一个不存在的路径（如 <code>#!nonexist</code>），内核加载器依然会老老实实地把它们当成路径去尝试 <code>open_exec</code>，并最终返回错误（如指出解释器是一个目录或找不到可执行文件）。</p>
+<div class="highlight"><pre><span></span><code>graph TD
+    A["用户态调用 execve(path, argv, envp)"] --&gt; B["内核读取文件头部缓冲 bprm-&gt;buf"]
+    B --&gt; C{"检查文件魔数"}
+    C -- "0x7f E L F" --&gt; D["binfmt_elf.c: 解析 Program Headers"]
+    D --&gt; E["映射 PT_LOAD 段到内存并构建初始栈 (argc/argv/envp/auxv)"]
+    C -- "#! (Shebang)" --&gt; F["binfmt_script.c: 解析第一行解释器路径 A 与参数选项"]
+    F --&gt; G["重组参数为 [A, opts, path, argv[1..]] 并递归 open_exec(A)"]
+    C -- "其他无效格式" --&gt; H["返回 -ENOEXEC 错误"]
+</code></pre></div>
+
+<hr />
+<h2 id="2">2. 动态链接和加载</h2>
+<p><em>(参考时间: 00:43:42)</em></p>
+<p>讲完了静态链接与内核加载，接下来思考一个现实问题。在早期的 <code>a.out</code> 时代，所有程序都是静态链接的——这意味着每个可执行文件都要把 <code>libc</code> 等库函数的代码完整复制一份塞进自己的文件里。当 <code>libc</code> 只有几 KB 时这还能接受；但如今的 <code>libc</code> 动辄几 MB，我的系统里仅仅 <code>/usr/bin</code> 目录下就有 2100 多个可执行文件，<code>/usr/lib</code> 下更是存放着海量如 <code>libdbus</code>、<code>libXrender</code>、<code>libmenu</code> 等公共库。如果每个程序都静态塞一份副本，会立刻带来几个严重问题：</p>
+<h3 id="21">2.1 为什么需要动态链接？</h3>
+<ol>
+<li><strong>磁盘与内存空间的巨大浪费</strong>：上万个程序如果各带一份 <code>libc</code>，磁盘空间被大量重复占用。如果把应用程序“拆解”成程序自身的代码和独立的共享库（Shared Object，如 <code>libc.so</code>、<code>libm.so</code>），整个系统只需保留一份副本。</li>
+<li><strong>独立升级与安全补丁</strong>：假设今天 <code>libc</code> 被发现了一个高危安全漏洞，明天官方发布了补丁。如果系统里有一万个静态链接的程序，你得把一万个程序全部重新编译分发一遍；而使用动态链接，只要接口保持兼容（遵循语义化版本控制 Semantic Versioning，当然这也可能引发“Dependency Hell 依赖地狱”），只需独立升级系统里那一份 <code>libc.so</code> 即可。</li>
+<li><strong>大型项目的模块化分解</strong>：像 Java 虚拟机 <code>libjvm.so</code>、Android 运行时 <code>libart.so</code> 都是通过动态库拆分的典型例子。包括大家在实验课上做的处理器模拟器 <strong>NEMU</strong>，我们一直建议把 NEMU 编译成 <code>libnemu.so</code>——就像把一块 CPU 芯片插上主板一样，将你的 CPU 模拟逻辑动态加载进外设框架中运行，还能随时把你的 CPU 和参考实现一起加载对比，实现 <strong>Differential Testing（差分测试）</strong>。</li>
+</ol>
+<p>如果用 <code>pmap</code> 查看当前终端 Shell（如 <code>fish</code>）的地址空间，可以清晰地看到它的内存里确实映射了 <code>libc.so</code>、<code>libm.so</code>、<code>libgcc_s.so</code>、<code>libpcre2</code> 等一系列共享库的代码段（<code>r-x</code>）和数据段（<code>rw-</code>）。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_47_48.avif" alt="使用 pmap 查看进程地址空间中的动态链接库映射" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 使用 pmap 查看进程地址空间中的动态链接库映射<br><a href="https://www.bilibili.com/video/BV1CoDzB5Eey/?t=2868" target="_blank" rel="noopener">回到原视频 (00:47:48)</a></p>
+</div>
+
+<h3 id="22-libbloatso">2.2 探索动态链接的行为：<code>libbloat.so</code> 共享实验</h3>
+<p><em>(参考时间: 00:48:22)</em></p>
+<p>依靠虚拟内存和 <code>mmap</code> 机制，动态链接还带来一个惊人的好处：<strong>不仅磁盘上只有一份副本，在物理内存中，无论多少个进程同时加载它，那些只读的代码与数据段也同样只有一份物理内存副本！</strong></p>
+<p>光听老师讲可能不够直观，我们可以用程序亲自验证这一点。课堂上我用 Vibe Coding 准备了一个名为 <code>bloat</code> 的实验：</p>
+<ol>
+<li>编译一个动态库 <code>libbloat.so</code>，里面包含一个由内联汇编生成的巨大函数 <code>bloat()</code>——整整 10M 条 <code>nop</code> 指令。在 ARM64 架构下每条 <code>nop</code> 占 4 字节（x86 上 <code>0x90</code> 占 1 字节），因此这个共享库的代码体积高达 <strong>40 MB</strong>。</li>
+<li>编写测试程序 <code>sample.c</code>，通过 <code>dlopen</code> 动态加载 <code>libbloat.so</code>，调用 <code>bloat()</code> 并用 <code>%p</code> 打印出该函数在进程地址空间中的虚拟地址。</li>
+</ol>
+<p>多次在后台运行 <code>sample</code>，你会发现每次打印出的 <code>bloat()</code> 地址都在不断变化（虽然都在 <code>0xffff...</code> 高位区间附近）。这是 <strong>ASLR（Address Space Layout Randomization，地址空间布局随机化）</strong> 的作用：<code>mmap</code> 在未指定固定映射地址时，会随机挑选虚拟地址位置。这也同时证明了动态链接库必须是<strong>位置无关代码（Position Independent Code, PIC）</strong>——无论它被映射到进程虚拟地址空间的哪个随机地址，都能正确运行。</p>
+<p>接下来是见证奇迹的时刻：我让 AI Agent 直接帮我在后台启动 <strong>1,000 个</strong> <code>sample</code> 进程。如果每个进程都在物理内存中独占一份 40 MB 的 <code>libbloat.so</code>，那么 1,000 个进程总共需要消耗 <strong>40 GB</strong> 内存——而我这台演示机器总共只有 <strong>8 GB</strong> 内存，系统早该彻底卡死甚至崩溃了。但运行 <code>free</code> 命令查看内存状态，系统依然只用了 4.7 GB（其中还包含开着 VS Code、Claude Code 以及 Buffer/Page Cache），丝毫没有卡顿！</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_52_20.avif" alt="后台运行 1000 个 sample 进程后使用 free 查看内存占用" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 后台运行 1000 个 sample 进程后使用 free 查看内存占用<br><a href="https://www.bilibili.com/video/BV1CoDzB5Eey/?t=3140" target="_blank" rel="noopener">回到原视频 (00:52:20)</a></p>
+</div>
+
+<p>紧接着我们还可以用之前在管道可视化实验中用过多次的 <code>/proc/[pid]/fd</code> 和 <code>/proc/[pid]/maps</code> 来进一步探究：随机挑选一个 <code>sample</code> 进程查看它的 <code>maps</code>，确实映射了 <code>libbloat.so</code>。那么，有没有工具能直接查出全系统到底有多少个进程引用了 <code>libbloat.so</code>？问一下 AI，它会告诉你 <strong><code>lsof</code>（List Open Files）</strong>。执行 <code>lsof libbloat.so</code>，屏幕上立刻列出了 1,001 个引用（1,000 个 <code>sample</code> 进程，外加正在执行查询的 <code>lsof</code> 进程自身）。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_54_45.avif" alt="使用 lsof 查看系统中所有引用 libbloat.so 的进程" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 使用 lsof 查看系统中所有引用 libbloat.so 的进程<br><a href="https://www.bilibili.com/video/BV1CoDzB5Eey/?t=3285" target="_blank" rel="noopener">回到原视频 (00:54:45)</a></p>
+</div>
+
+<p>再追问一步：<code>lsof</code> 又是怎么实现找到这些引用的？用 <code>strace -e openat lsof libbloat.so</code>（过滤 <code>open</code> 相关系统调用）就能立刻看穿它的本质——和大家之前写的 <code>pstree</code> 实验完全一样，<strong><code>lsof</code> 也是通过遍历整个 <code>/proc</code> 文件系统（procfs），扫描所有进程的描述符和 <code>maps</code> 文件来实现的</strong>。当你把实验课上投入心血做过的知识点与课堂上这些神奇工具联系在一起时，整个操作系统的图景就彻底贯通了。</p>
+<h3 id="23">2.3 动态链接程序的加载：先有鸡还是先有蛋？</h3>
+<p><em>(参考时间: 00:57:20)</em></p>
+<p>接下来我们要探讨一个“细思恐极”的问题：<strong>先有鸡还是先有蛋？</strong></p>
+<p>回顾之前调试 <code>musl-gcc -static</code> 编译出的静态链接程序时，我们知道入口符号 <code>_start</code> 位于 <code>crt1.o</code> 中，它会调用 <code>__libc_start_main</code>，最终再跳转到用户的 <code>main()</code>。现在考虑一个<strong>动态链接</strong>的 <code>a.out</code>：
+- <code>_start</code> 所在的 <code>crt1.o</code> 依然静态链接在 <code>a.out</code> 自身里；
+- 但 <code>__libc_start_main</code> 属于 <code>libc</code> 库函数，为了节省空间，它应当放在动态库 <code>libc.so</code> 里！</p>
+<p>那么问题来了：<strong>当内核执行 <code>execve</code> 把动态链接的 <code>a.out</code> 映射进内存后，<code>libc.so</code> 还没有被加载，究竟是谁负责把 <code>libc.so</code>（以及 <code>__libc_start_main</code>）加载进内存的？</strong></p>
+<p>计算机世界里没有魔法。如果在期末考试里问：“动态链接的 <code>a.out</code> 启动后执行的第一条指令在哪里？”我敢说至少一半同学会答错成 <code>_start</code>。让我们分别用 <code>musl-gcc</code> 和 <code>gcc</code> 编译同一个程序，再用 <code>file</code> 和 <code>readelf -a</code> 查看它们的 ELF 头和 Program Header，真相就在其中：<strong>动态链接的 ELF 文件里多了一个名为 <code>INTERP</code>（或 <code>PT_INTERP</code>）的段，写明了一个“程序解释器（Program Interpreter）”的路径</strong>：</p>
+<ul>
+<li>用 <code>musl-gcc</code> 编译时，它的 interpreter 是 <code>/lib/ld-musl-aarch64.so.1</code>（符号链接直接指向 <code>musl</code> 的 <code>libc.so</code>）；</li>
+<li>用 <code>gcc</code> 编译时，它的 interpreter 是 GNU glibc 的 <code>/lib/ld-linux-aarch64.so.1</code>（x86-64 上则是 <code>/lib64/ld-linux-x86-64.so.2</code>）。</li>
+</ul>
+<p>这个 <code>ld.so</code> / <code>ld-linux.so</code>，就是所有动态链接程序的统一加载器入口！</p>
+<p>为了亲眼验证，我们在 GDB 中用 <code>starti</code> 启动动态链接程序，并执行 <code>info proc mappings</code>：</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_02_10.avif" alt="GDB starti 调试动态链接程序，停在动态加载器入口" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 GDB starti 调试动态链接程序，停在动态加载器入口<br><a href="https://www.bilibili.com/video/BV1CoDzB5Eey/?t=3730" target="_blank" rel="noopener">回到原视频 (01:02:10)</a></p>
+</div>
+
+<p>可以看到，<strong>在进程执行第一条指令的那一刻</strong>：
+1. 进程地址空间里只有 <code>a.out</code> 自身、内核映射的 <code>vDSO</code>，以及内核根据 <code>PT_INTERP</code> 字段顺手加载进来的解释器 <code>ld-linux.so</code>（或 <code>ld-musl</code>）——<strong>此时 GNU <code>libc.so</code> 根本还没有被加载进来！</strong>
+2. CPU 的初始 <code>PC</code> 指针并不指向 <code>a.out</code> 的 <code>_start</code>，而是指向解释器 <code>ld.so</code> 内部的入口（例如 <code>musl</code> 中的 <code>_dlstart</code> 跳板汇编与 <code>_dlstart_c</code> 函数）。此时栈指针 <code>SP</code> 依然指向内核准备好的 Initial Process Stack（<code>argc</code>、<code>argv</code>、<code>envp</code>、<code>auxv</code>）。
+3. 随后，用户态的动态加载器 <code>ld.so</code> 开始运行，通过 <code>mmap</code> 系统调用把 <code>libc.so</code> 等程序依赖的所有动态链接库逐一加载到内存并完成符号重定位。
+4. 只有当全部动态库都就绪后，控制权才会跳转回 <code>a.out</code> 自身的 <code>_start</code>（即 <code>crt1.o</code>），此时在 <code>_start</code> 处打断点并查看 <code>info proc mappings</code>，就能看到 <code>libc.so</code> 已经稳稳地出现在地址空间中了。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_06_45.avif" alt="对比 starti 与停在 _start 时的进程地址空间映射" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 对比 starti 与停在 _start 时的进程地址空间映射<br><a href="https://www.bilibili.com/video/BV1CoDzB5Eey/?t=4005" target="_blank" rel="noopener">回到原视频 (01:06:45)</a></p>
+</div>
+
+<p>甚至，这个“解释器”真的没有任何神秘之处——它就是 <code>a.out</code> 文件里的一段普通字符串。课堂上我直接用编辑器打开编译好的二进制文件，强行把路径字符串里的 <code>64</code> 改成了 <code>65</code>（变成 <code>ld-musl-aarch65.so.1</code>）。再运行 <code>./a.out</code> 时，内核按图索骥找不到这个文件，直接报错拒绝加载；而只要我创建一个指向原文件的符号链接补上这个名字，<code>a.out</code> 就立刻又能正常运行了！这意味着，你完全可以自己 Vibe Coding 写出一个自定义的动态加载器，把任何 ELF 的 <code>INTERP</code> 改成你的加载器路径，它就真的能接管整个程序的启动。</p>
+<div class="highlight"><pre><span></span><code>sequenceDiagram
+participant Kernel as "Linux 内核 (execve)"
+participant LD as "动态加载器 (ld-linux.so)"
+participant App as "应用程序 (a.out: _start)"
+participant Libc as "共享库 (libc.so)"
+
+Kernel-&gt;&gt;Kernel: 读取 a.out 的 PT_LOAD 与 PT_INTERP
+Kernel-&gt;&gt;LD: 将 ld-linux.so 映射至内存，准备初始栈 (argv/envp/auxv)
+Note over Kernel,LD: 进程第一条指令 PC 指向 ld-linux.so 入口 (_dlstart)
+LD-&gt;&gt;LD: 解析环境变量 (LD_LIBRARY_PATH / LD_PRELOAD 等)
+LD-&gt;&gt;Libc: 通过 mmap 系统调用加载 libc.so 及其他依赖库
+LD-&gt;&gt;LD: 完成符号解析与重定位 (GOT/PLT)
+LD-&gt;&gt;App: 跳转到 a.out 的 _start (crt1.o)
+App-&gt;&gt;Libc: 调用 __libc_start_main()
+Libc-&gt;&gt;App: 调用用户编写的 main()
+</code></pre></div>
+
+<h3 id="24-aside-ldso">2.4 Aside: 阅读 <code>ld.so</code> 手册</h3>
+<p><em>(参考时间: 01:09:44)</em></p>
+<p>其实关于动态链接器和加载器的海量底层细节，课堂上不可能事无巨细地全部讲完（甚至我自己平时也记不全，都是需要时查手册）。但今天我必须给大家指明一座“打开系统世界大门的金矿”——<strong><code>man 8 ld.so</code></strong>。</p>
+<p>哪怕今天这节课你只记住执行一句 <code>man -P cat ld.so | claude "Summarize"</code>，就已经值回票价了。这份手册记录了 GNU glibc 动态加载器几乎所有强大而有趣的行为，包括环境变量控制和相关工具（以及手册末尾往往藏着宝藏的 <code>SEE ALSO</code> 小节）：</p>
+<ul>
+<li><strong><code>LD_LIBRARY_PATH</code></strong>：类似 <code>PATH</code>，告诉解释器去哪些目录寻找 <code>.so</code> 动态库。当年在《计算机系统基础》里自己编译动态库默认加载不到，就是因为没设置这个变量——现在你知道了，并没有什么魔法，纯粹是 <code>ld-linux.so</code> 在启动时会读取这个环境变量。</li>
+<li><strong><code>LD_DEBUG=libs ls</code></strong> 与 <strong><code>ldd</code></strong>：<code>LD_DEBUG=libs</code> 可以实时打印加载器在启动时搜索和加载了哪些共享库（试着用它启动一下 VS Code，你会看到一长串令人震撼的依赖加载日志）。而 <code>ldd</code>（例如 <code>ldd /bin/ls</code> 或 <code>ldd $(which gcc)</code>）则相当于“假装启动加载器”，递归解析出可执行文件依赖的所有共享库路径。</li>
+<li><strong><code>LD_BIND_NOW=1</code></strong>：关闭延迟绑定（Lazy Binding），要求加载器在程序启动时就一次性解析完所有符号，非常适合用于调试或覆盖边缘测试分支。</li>
+<li><strong><code>LD_SHOW_AUXV=1 ls</code></strong>：让动态加载器直接打印出内核通过初始栈传递给运行时的全部辅助向量（<code>auxv</code>）。多次运行 <code>LD_SHOW_AUXV=1 ls</code>，你会亲眼看到 <code>AT_SYSINFO_EHDR</code>（即 vDSO 入口地址）和 <code>AT_RANDOM</code>（栈上随机数地址，用于 ASLR 和栈保护 Canary）每次都在发生变化。拿不准某个字段含义时，直接把输出管道给 AI Agent，它立刻就能给你逐条解释清楚（如硬件平台 <code>aarch64</code>、CPU 能力位、<code>vDSO</code> 地址等）。</li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_14_35.avif" alt="LD_SHOW_AUXV=1 打印内核传递给运行时的辅助向量" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 LD_SHOW_AUXV=1 打印内核传递给运行时的辅助向量<br><a href="https://www.bilibili.com/video/BV1CoDzB5Eey/?t=4475" target="_blank" rel="noopener">回到原视频 (01:14:35)</a></p>
+</div>
+
+<h4 id="ld_preload"><code>LD_PRELOAD</code> 与“变速齿轮”</h4>
+<p><em>(参考时间: 01:16:04)</em></p>
+<p><code>ld.so</code> 手册里还藏着一个极其好玩的大彩蛋：<strong><code>LD_PRELOAD</code></strong>。</p>
+<p>动态链接器在解析符号时，默认遵循一种<strong>“先到先得（占坑）”</strong>的机制：谁先被加载并首次满足了某个未定义符号（例如 <code>printf</code> 或 <code>malloc</code>），后续所有调用就全部绑定到它身上。因此，只要我们通过 <code>LD_PRELOAD</code> 环境变量在任何系统库加载<strong>之前</strong>强行预加载一个自定义的 <code>.so</code>，就可以把程序原本要调用的任意动态库函数“Hook（勾住）”并覆盖掉——既可以完全替换它的行为，也可以在调用原函数前后插入自己的逻辑（比如非侵入式地记录每一次 <code>malloc</code>/<code>free</code> 日志，用来排查 Use-After-Free 等内存错误）。</p>
+<p>于是，我只对 AI 说了一句话：“帮我通过 <code>LD_PRELOAD</code> 覆盖所有和时间相关的函数（time-related functions），实现一个<strong>变速齿轮</strong>。”AI 很快就交出了 <code>libwheel.so</code>：它 Hook 了 <code>gettimeofday</code>、<code>clock_gettime</code>、<code>usleep</code>、<code>alarm</code>，甚至还贴心地考虑到了图形界面和终端程序常用的 <code>select</code> / <code>poll</code> 超时等待参数，在程序启动时记录基准时间并按 10 倍速率维护虚拟时间流逝。</p>
+<p>课堂上，我们用正常速度和 <code>LD_PRELOAD=./libwheel.so</code> 分别运行了终端贪吃蛇游戏 <code>nsnake</code>、《黑客帝国》字符雨 <code>cmatrix</code> 以及普通的 <code>sleep 1</code> 命令：原本慢悠悠的贪吃蛇和字符雨瞬间开启了 10 倍狂飙模式（快到把终端模拟器都刷卡了），而 <code>sleep 1</code> 也仅用 0.1 秒就干脆利落地返回了！</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_19_50.avif" alt="使用 LD_PRELOAD=./libwheel.so 开启 10 倍“变速齿轮”" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 使用 LD_PRELOAD=./libwheel.so 开启 10 倍“变速齿轮”<br><a href="https://www.bilibili.com/video/BV1CoDzB5Eey/?t=4790" target="_blank" rel="noopener">回到原视频 (01:19:50)</a></p>
+</div>
+
+<p>顺着这个思路，AI 还知道许多 <code>LD_PRELOAD</code> 可以玩的“花活”：
+- 覆盖图形库接口 <code>glXSwapBuffers</code>（如修改深度测试或线框渲染状态），实现游戏“透视外挂”；
+- 劫持 <code>rand()</code> 和随机数种子函数——这也提醒我们，在迎新晚会抽奖程序里，即便代码开源，只要运行环境存在劫持，随机结果也是不可信的；
+- 像 <code>strace</code> 那样实现非侵入式的 <code>malloc</code>/<code>free</code> 内存分配追踪日志。</p>
+<h3 id="25-aside-plt-got">2.5 Aside: 实现动态链接（PLT 与 GOT）</h3>
+<p><em>(参考时间: 01:22:17)</em></p>
+<p>最后，用一点时间快速窥探一下<strong>动态链接在机器指令层面是如何实现的</strong>（这部分细节不要求大家死记硬背，建立直觉即可）。</p>
+<p>以大家更熟悉的 x86-64 为例，假设 <code>main()</code> 里同时调用了两个函数：一个是同在 <code>a.out</code> 内部（位于 <code>foo.c</code>）的 <code>foo()</code>，另一个是动态库里的 <code>printf()</code>。编译器在单独编译 <code>main.c</code> 时其实一视同仁——它并不知道两者究竟在哪里，于是统一生成一条留空 4 字节偏移的 <code>call 0x00000000</code> 指令，并附带一条 <code>PC-relative 32</code> 重定位信息。</p>
+<p>等到静态链接生成 <code>a.out</code> 时：
+- 对于 <code>foo()</code>，它和 <code>main()</code> 都在同一个可执行文件内，相对偏移量已经确定且通常就在附近，链接器直接把偏移算出来填进那 4 个字节即可；
+- 但对于 <code>printf()</code>，它在 <strong>64 位地址空间</strong>（目前通常有效位数为 48 位）的任意随机位置，甚至在链接 <code>a.out</code> 时根本不知道它将来会被 <code>ld.so</code> 映射到哪里！而且无论在 ARM64 还是 x86-64 上，直接跳转指令的立即数范围都非常有限（<strong>aarch64 <code>bl</code> 指令只有 26 位立即数，寻址范围 $\pm 128\text{ MB}$；x86-64 <code>call</code> 指令只有 32 位立即数，寻址范围 $\pm 2\text{ GB}$</strong>），根本不可能一条相对跳转指令就跨过整个 64 位地址空间跳到 <code>printf</code>！</p>
+<p>怎么破局？计算机科学大师 Butler Lampson 有一句名言：</p>
+<blockquote>
+<p><strong>All problems in computer science can be solved by another level of indirection.</strong>
+（计算机科学中的所有问题，都可以通过增加一层间接层来解决。）</p>
+</blockquote>
+<p>于是编译器和链接器使出了一个非常聪明的技巧：如果函数在同一个二进制文件内（<code>same_binary()</code>），就直接相对跳转；如果不在，就跳转到 <code>a.out</code> 自己内部预先生成的一小段跳板代码（Trampoline Code）——<strong><code>printf@PLT</code>（Procedure Linkage Table，过程链接表）</strong>。这段 PLT 离 <code>main</code> 很近，一条相对 <code>call</code> 指令稳稳跳得过去；而在 PLT 内部，只需要再去查一张由动态加载器 <code>ld.so</code> 在启动时填好真实 64 位地址的表格——<strong>GOT（Global Offset Table，全局偏移表）</strong>，执行一条 <code>call *GOT[printf]</code> 的间接跳转，就准确到达 <code>libc.so</code> 里的 <code>printf</code> 了！</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_26_05.avif" alt="动态链接中的 PLT 与 GOT 两级跳转示意" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 动态链接中的 PLT 与 GOT 两级跳转示意<br><a href="https://www.bilibili.com/video/BV1CoDzB5Eey/?t=5165" target="_blank" rel="noopener">回到原视频 (01:26:05)</a></p>
+</div>
+
+<div class="highlight"><pre><span></span><code>graph LR
+    Main["main() 调用指令: call printf@PLT (相对偏移)"] --&gt; PLT["PLT 跳板区 (.plt): printf@PLT"]
+    PLT --&gt;|"间接查表 jmp *GOT[printf]"| GOT["GOT 表 (.got.plt): 存放 ld.so 填充的 64 位真实地址"]
+    GOT --&gt;|"跳转至随机化的高地址空间"| Libc["libc.so 中的真实 printf() 实现"]
+</code></pre></div>
+
+<h4 id="plt">PLT 没能解决数据的问题</h4>
+<p><em>(参考时间: 01:27:25)</em></p>
+<p>然而，PLT 这套两级跳转只能解决<strong>代码调用</strong>的间接层问题，<strong>它没能解决外部全局数据的访问问题</strong>：</p>
+<div class="highlight"><pre><span></span><code><span class="k">extern</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="p">;</span>
+<span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+</code></pre></div>
+
+<p>当你写下 <code>x = 1;</code> 时，编译单元同样不知道 <code>x</code> 究竟在当前这个 <code>.so</code>/可执行文件里，还是在另一个动态链接库里！</p>
+<ul>
+<li>如果编译时指定 <code>-fno-PIC</code>（非位置无关代码，编译器假设变量就在本地），编译出的就是一条极其高效、直接按 RIP 相对寻址存储的指令（例如 <code>movl $1, x(%rip)</code>）；</li>
+<li>但如果要编译动态库或位置无关代码（使用 <strong><code>-fPIC</code></strong>），编译器就不得不做最坏的打算：对所有 <code>extern</code> 全局数据默认增加一层通过 GOT 的间接访存（先从 <code>GOT[x]</code> 取出 64 位地址放到寄存器，再向该地址写入 <code>1</code>，例如 <code>mov GOT[x], %rdi; mov $1, (%rdi)</code>）。</li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_28_40.avif" alt="对比 -fno-PIC 与 -fPIC 编译 extern 数据访问的指令差异" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 对比 -fno-PIC 与 -fPIC 编译 extern 数据访问的指令差异<br><a href="https://www.bilibili.com/video/BV1CoDzB5Eey/?t=5320" target="_blank" rel="noopener">回到原视频 (01:28:40)</a></p>
+</div>
+
+<p>这也解释了一个令人颇感无奈的性能差异：主程序 <code>main</code> 访问全局流 <code>stdout</code> 时可以很高效，但动态库（如 <code>libwheel.so</code>）访问 <code>stdout</code> 就必须多走一次 GOT 查表，相对低效。为了消除不必要的开销，工程上往往需要用一些“hack”去手动提示编译器——比如在确认符号仅限本动态库内部使用时，为其加上 <strong><code>__attribute__((visibility("hidden")))</code></strong>，告诉编译器不必为它走这层多余的间接访问。</p>
+<hr />
+<h2 id="_3">核心要点总结</h2>
+<p>可执行文件本质上是“进程初始状态的描述”。ELF 格式虽然强大且紧凑，但对人类极不友好；一旦抓住链接（符号解析与重定位）和加载（内存映射与初始栈构造）的核心概念，我们不仅能借助 AI 理解内核加载器（<code>binfmt_elf.c</code>、<code>binfmt_script.c</code>）乃至设计更可读的格式（如 FLE），还能用好动态链接通过 PLT/GOT 带来的内存共享、热更新与 <code>LD_PRELOAD</code> 等现代操作系统核心机制。</p>
+<hr />
+<h2 id="_4">附：官方参考与延伸阅读</h2>
+<ol>
+<li><strong>课程资料与讲义</strong></li>
+<li>课程主页：<a href="https://jyywiki.cn/OS/2026/">南京大学《操作系统原理》2026 春季学期</a></li>
+<li>本讲官方讲义：<a href="https://jyywiki.cn/OS/2026/lect11.md">lect11.md</a></li>
+<li><strong>标准规范与手册（第 1 节：静态链接和加载）</strong></li>
+<li>UNIX <code>a.out(5)</code> 格式手册：<a href="https://man.freebsd.org/cgi/man.cgi?a.out(5)">FreeBSD Manual: a.out(5)</a></li>
+<li>System V ABI 规范（Section 3.4 <em>Process Initialization</em>，Section 4 <em>Object Files</em>）：<a href="https://jyywiki.cn/OS/manuals/sysv-abi.pdf">sysv-abi.pdf</a></li>
+<li><strong>教学思想与实验演示（第 1.4 – 1.6 节）</strong></li>
+<li>Funny Little Executable (FLE) 演示项目：<a href="https://jyywiki.cn/OS/demos/virtualization/fle">jyywiki.cn/OS/demos/virtualization/fle</a></li>
+<li>Andrej Karpathy 的知识库方法论：<a href="https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f">Andrej Karpathy’s LLM Wiki</a></li>
+<li>Linux 内核 ELF 加载器源码：<a href="https://elixir.bootlin.com/linux/latest/source/fs/binfmt_elf.c">fs/binfmt_elf.c</a></li>
+<li>Linux 内核加载器漏洞示例：<a href="https://cvefeed.io/vuln/detail/CVE-2024-46826">CVE-2024-46826</a></li>
+<li>Linux 内核 Shebang 脚本加载器源码：<a href="https://elixir.bootlin.com/linux/latest/source/fs/binfmt_script.c">fs/binfmt_script.c</a></li>
+<li>Shebang 参数传递演示项目：<a href="https://jyywiki.cn/OS/demos/virtualization/shebang">jyywiki.cn/OS/demos/virtualization/shebang</a></li>
+<li><strong>动态链接实验与标准（第 2 节：动态链接和加载）</strong></li>
+<li>语义化版本控制（独立升级参考）：<a href="https://semver.org">semver.org</a></li>
+<li>动态链接库内存共享实验（<code>libbloat.so</code>）：<a href="https://jyywiki.cn/OS/demos/virtualization/bloat">jyywiki.cn/OS/demos/virtualization/bloat</a></li>
+<li><code>LD_PRELOAD</code> 变速齿轮实验（<code>libwheel.so</code>）：<a href="https://jyywiki.cn/OS/demos/virtualization/wheel">jyywiki.cn/OS/demos/virtualization/wheel</a></li>
+<li><strong>推荐教材阅读（<em>Operating Systems: Three Easy Pieces</em>）</strong></li>
+<li>第 17 章 - <em>Free Space Management</em></li>
+<li>以下为选读（考试不涉及）：第 18 章 - <em>Introduction to Paging</em>、第 19 章 - <em>Translation Lookaside Buffers</em>、第 20 章 - <em>Advanced Page Tables</em>、第 21 章 - <em>Swapping: Mechanisms</em>、第 22 章 - <em>Swapping: Policies</em>、第 23 章 - <em>Complete VM Systems</em></li>
+</ol>
+<hr />
+<p><em>本电子书由 <a href="https://github.com/Luke-Evan/videobook">videobook</a> 流水线生成。课程讲义与幻灯片版权归讲师所有，依 <a href="http://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a> 发布。</em></p>
+    </article>
+
+    <!-- Mermaid 图表引擎初始化 -->
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10.6.1/dist/mermaid.min.js"></script>
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            mermaid.initialize({ startOnLoad: false, theme: prefersDark ? 'dark' : 'default' });
+            
+            // 兼容普通代码块以及丢失 language-mermaid 类名的情况 (CodeHilite 干扰)
+            const codeNodes = document.querySelectorAll('pre code, .highlight code');
+            codeNodes.forEach(function(node) {
+                const text = node.textContent.trim();
+                // 匹配常见的 mermaid 图表前缀
+                if (text.startsWith('graph ') || text.startsWith('sequenceDiagram') || text.startsWith('gantt') || text.startsWith('pie') || text.startsWith('classDiagram') || text.startsWith('stateDiagram') || text.startsWith('mindmap')) {
+                    const tempDiv = document.createElement('div');
+                    tempDiv.className = 'mermaid';
+                    tempDiv.textContent = text;
+                    
+                    // 获取需要替换的最外层父节点 (比如 div.highlight 或者 pre)
+                    const wrapper = node.closest('.highlight') || node.parentNode;
+                    wrapper.replaceWith(tempDiv); 
+                }
+            });
+            
+            // 所有节点转换完成，统一进行图表动态绘制
+            mermaid.run();
+        });
+    </script>
+    <!-- Lightbox：截图点击放大 -->
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const lightbox = document.createElement('div');
+            lightbox.className = 'lightbox';
+            lightbox.innerHTML = '<img alt=""><div class="lightbox-caption"></div>';
+            document.body.appendChild(lightbox);
+            const lbImg = lightbox.querySelector('img');
+            const lbCap = lightbox.querySelector('.lightbox-caption');
+            function openLightbox(src, alt) {
+                lbImg.src = src; lbImg.alt = alt || '';
+                lbCap.textContent = alt || '';
+                lightbox.classList.add('open');
+                document.body.style.overflow = 'hidden';
+            }
+            function closeLightbox() {
+                lightbox.classList.remove('open');
+                lbImg.src = '';
+                document.body.style.overflow = '';
+            }
+            document.querySelectorAll('.screenshot-card img').forEach(function(img) {
+                img.addEventListener('click', function() { openLightbox(img.src, img.alt); });
+            });
+            lightbox.addEventListener('click', closeLightbox);
+            document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeLightbox(); });
+        });
+    </script>
+</body>
+</html>
