@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>15 - 并发控制：条件变量和万能同步方法</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        /* ── 西文自托管字体：CaskaydiaCove Nerd Font Mono（中文无字形，自动回落到下面的 Noto Serif SC） ── */
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/caskaydia-nfm-regular.woff2') format('woff2'); }
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 600; font-display: swap; src: url('fonts/caskaydia-nfm-semibold.woff2') format('woff2'); }
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/caskaydia-nfm-bold.woff2') format('woff2'); }
+
+        /* ── 基础重置 ── */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            color-scheme: light dark;
+            --bg-primary: #f7f7f8;
+            --bg-secondary: #ffffff;
+            --bg-card: #eef0f3;
+            --bg-code: #f2f3f5;
+            --text-primary: #1f2328;
+            --text-strong: #0f172a;
+            --text-secondary: #57606a;
+            --text-muted: #6e7781;
+            --text-inverse: #f0f6fc;
+            --accent: #2563eb;
+            --accent-glow: rgba(37, 99, 235, 0.08);
+            --heading-gradient: linear-gradient(135deg, #2563eb 0%, #7c3aed 50%, #db2777 100%);
+            --code-text: #6d28d9;
+            --border: #d9dce1;
+            --border-subtle: #e7e9ec;
+            --radius: 12px;
+            --shadow: 0 4px 24px rgba(15, 23, 42, 0.08);
+            --shadow-hover: 0 8px 32px rgba(15, 23, 42, 0.12);
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg-primary: #0d1117;
+                --bg-secondary: #161b22;
+                --bg-card: #21262d;
+                --bg-code: #161b22;
+                --text-primary: #e6edf3;
+                --text-strong: #f0f6fc;
+                --text-secondary: #b1bac4;
+                --text-muted: #8b949e;
+                --accent: #58a6ff;
+                --accent-glow: rgba(88, 166, 255, 0.15);
+                --heading-gradient: linear-gradient(135deg, #60a5fa 0%, #a78bfa 50%, #f472b6 100%);
+                --code-text: #c4b5fd;
+                --border: #30363d;
+                --border-subtle: #21262d;
+                --shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+                --shadow-hover: 0 8px 32px rgba(0, 0, 0, 0.5);
+            }
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: 'CaskaydiaCove NFM', 'Inter', 'Noto Serif SC', -apple-system, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.8;
+            font-size: 16px;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ── 文章容器 ── */
+        .book-content {
+            max-width: 780px;
+            margin: 0 auto;
+            padding: 60px 32px 120px;
+        }
+
+        /* ── 标题 ── */
+        h1 {
+            font-size: 2.2em;
+            font-weight: 700;
+            margin: 0 0 12px;
+            background: var(--heading-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: -0.02em;
+        }
+
+        h2 {
+            font-size: 1.5em;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin: 56px 0 20px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        h3 {
+            font-size: 1.2em;
+            font-weight: 600;
+            color: var(--accent);
+            margin: 36px 0 12px;
+        }
+
+        /* ── 段落与文字 ── */
+        p {
+            margin: 0 0 16px;
+            color: var(--text-primary);
+        }
+
+        strong {
+            color: var(--text-strong);
+            font-weight: 600;
+        }
+
+        em {
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+
+        a {
+            color: var(--accent);
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: border-color 0.2s;
+        }
+        a:hover {
+            border-bottom-color: var(--accent);
+        }
+
+        /* ── 引用 ── */
+        blockquote {
+            margin: 24px 0;
+            padding: 16px 20px;
+            background: var(--bg-secondary);
+            border-left: 3px solid var(--accent);
+            border-radius: 0 var(--radius) var(--radius) 0;
+            color: var(--text-secondary);
+        }
+        blockquote p { margin: 0; }
+
+        /* ── 列表 ── */
+        ul, ol {
+            margin: 12px 0 20px 24px;
+            color: var(--text-primary);
+        }
+        li {
+            margin: 6px 0;
+        }
+
+        /* ── 分割线 ── */
+        hr {
+            border: none;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--border), transparent);
+            margin: 48px 0;
+        }
+
+        /* ── 表格 ── */
+        table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            margin: 24px 0;
+            border-radius: var(--radius);
+            overflow: hidden;
+            box-shadow: var(--shadow);
+        }
+        thead {
+            background: var(--bg-card);
+        }
+        th {
+            padding: 12px 16px;
+            font-weight: 600;
+            text-align: left;
+            color: var(--accent);
+            font-size: 0.9em;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        td {
+            padding: 12px 16px;
+            border-top: 1px solid var(--border-subtle);
+        }
+        tbody tr {
+            background: var(--bg-secondary);
+            transition: background 0.15s;
+        }
+        tbody tr:hover {
+            background: var(--bg-card);
+        }
+
+        /* ── 代码 ── */
+        code {
+            font-family: 'CaskaydiaCove NFM', 'JetBrains Mono', monospace;
+            background: var(--bg-code);
+            padding: 2px 7px;
+            border-radius: 5px;
+            font-size: 0.88em;
+            color: var(--code-text);
+        }
+
+        pre {
+            margin: 20px 0;
+            padding: 20px 24px;
+            background: var(--bg-code);
+            border-radius: var(--radius);
+            overflow-x: auto;
+            border: 1px solid var(--border);
+        }
+        pre code {
+            background: none;
+            padding: 0;
+            font-size: 0.9em;
+            color: var(--text-primary);
+        }
+
+        /* ── 视频嵌入卡片 ── */
+        .video-card {
+            margin: 32px 0;
+            border-radius: var(--radius);
+            overflow: hidden;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .video-card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-hover);
+        }
+
+        .video-wrapper {
+            position: relative;
+            padding-bottom: 56.25%; /* 16:9 */
+            height: 0;
+            overflow: hidden;
+        }
+        .video-wrapper iframe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .video-card img {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .video-caption {
+            padding: 12px 16px;
+            font-size: 0.88em;
+            color: var(--text-secondary);
+            text-align: center;
+            line-height: 1.6;
+            margin: 0;
+        }
+        .video-caption a {
+            color: var(--accent);
+        }
+
+        .video-card.fallback {
+            padding: 20px;
+            text-align: center;
+        }
+
+        /* ── Lightbox：截图点击放大 ── */
+        .screenshot-card img { cursor: zoom-in; transition: opacity 0.15s; }
+        .screenshot-card img:hover { opacity: 0.9; }
+        .lightbox {
+            position: fixed; inset: 0; z-index: 999;
+            display: none; align-items: center; justify-content: center;
+            background: rgba(5, 5, 8, 0.92); backdrop-filter: blur(4px);
+            cursor: zoom-out; padding: 24px;
+        }
+        .lightbox.open { display: flex; }
+        .lightbox img {
+            max-width: 96vw; max-height: 90vh;
+            border-radius: 8px; box-shadow: 0 12px 60px rgba(0,0,0,0.7);
+        }
+        .lightbox-caption {
+            position: absolute; bottom: 14px; left: 0; right: 0;
+            text-align: center; color: var(--text-inverse); font-size: 0.85em;
+        }
+
+        /* ── 顶部信息栏 ── */
+        .book-content > blockquote:first-of-type {
+            background: var(--accent-glow);
+            border-left-color: var(--accent);
+            border-radius: var(--radius);
+            margin-bottom: 32px;
+        }
+
+        /* ── 图表居中 ── */
+        .mermaid {
+            display: flex;
+            justify-content: center;
+            margin: 32px 0;
+            overflow-x: auto;
+        }
+
+        /* ── 滚动条 ── */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+        /* ── 响应式 ── */
+        @media (max-width: 640px) {
+            .book-content { padding: 32px 16px 80px; }
+            h1 { font-size: 1.7em; }
+            h2 { font-size: 1.3em; }
+        }
+    </style>
+</head>
+<body>
+    <article class="book-content">
+        <h1 id="15-">15 - 并发控制：条件变量和万能同步方法</h1>
+<ul>
+<li><strong>课程</strong>：南京大学《操作系统原理》2026 春季学期</li>
+<li><strong>讲师</strong>：蒋炎岩 (jyy)</li>
+<li><strong>课程主页</strong>：<a href="https://jyywiki.cn/OS/2026/">https://jyywiki.cn/OS/2026/</a></li>
+<li><strong>官方讲义</strong>：<a href="https://jyywiki.cn/OS/2026/lect15.md">https://jyywiki.cn/OS/2026/lect15.md</a></li>
+<li><strong>原视频</strong>：<a href="https://www.bilibili.com/video/BV1t3dQBAEzd/">https://www.bilibili.com/video/BV1t3dQBAEzd/</a></li>
+<li><strong>版权声明</strong>：本文基于课程录像与官方讲义重构，遵循 <a href="http://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a> 许可协议，署名归南京大学蒋炎岩。</li>
+</ul>
+<h2 id="_1">目录</h2>
+<ol>
+<li><a href="#1">回顾与引入：从互斥到同步</a></li>
+<li><a href="#2-synchronization">同步的本质（Synchronization）</a></li>
+<li><a href="#3">发明条件变量与万能同步方法</a></li>
+<li><a href="#4">使用条件变量解决同步问题</a></li>
+<li><a href="#5-dag">实现有向无环计算图（DAG）</a></li>
+<li><a href="#6">核心要点总结</a></li>
+<li><a href="#_6">附：官方参考与延伸阅读</a></li>
+</ol>
+<hr />
+<h2 id="1">1. 回顾与引入：从互斥到同步</h2>
+<p><em>(参考时间: 00:00:00)</em></p>
+<p>在进入今天的核心主题之前，先同步一下课程安排：下周四将有一次随堂测验（期中测验）。如果届时有出行安排不便参加，可以直接缺席，用期末考试成绩来替代，不必过度紧张。本次测验的考察范围覆盖第 1 周至第 7 周的内容，重点在于检验对基本概念的理解程度——只要能够读懂课堂上展示的所有示例代码，并在 AI 的辅助下写出这些程序、明白其中每一步到底发生了什么，就完全无需担心测验。同时，如果前面几周的实验尚未完成，也建议大家在不违反课程 AIGC Policy 的前提下补齐，这无论对期中还是期末考试都会有很大帮助。</p>
+<p>回顾上周开启的并发编程之旅，我们已经掌握了两个最基础的工具：</p>
+<ol>
+<li><strong>线程库（<code>thread.h</code>）</strong>：通过 <code>spawn(fn)</code> 创建多线程，通过 <code>join()</code> 等待线程结束。但在没有并发控制的情况下，多个线程同时执行甚至连 <code>1 + 1</code>（即 <code>sum++</code>）都会算错，可谓“并发编程：从入门到放弃”。</li>
+<li><strong>互斥锁（Mutex）</strong>：通过 <code>lock</code>/<code>acquire</code> 和 <code>unlock</code>/<code>release</code>，终于把 <code>1 + 1</code> 算对了。互斥锁就像桌上放着一把唯一的钥匙：谁拿到钥匙谁才能进入临界区；进入后只有把钥匙放回桌上，另一个线程才能再去拿。借助这把“钥匙”，我们可以保护各种加锁数据结构（locked data structures），例如并发链表、并发二叉树，以及第 5 个实验作业中要实现的多处理器上的 <code>malloc</code> 和 <code>free</code>。</li>
+</ol>
+<p>然而，<strong>互斥并没有解决并发中的所有问题</strong>。</p>
+<p>假设程序里有两段代码 $A$ 和 $B$。互斥锁所实现的本质上是“<strong>不并发</strong>”——要么先执行 $A$ 再执行 $B$（$A \to B$），要么先执行 $B$ 再执行 $A$（$B \to A$）。但是，如果我们明确要求<strong>必须先 $A$ 后 $B$</strong>（只能 $A \to B$），仅仅依靠互斥锁是办不到的。因为两个线程是同时向前推进的，谁先跑到临界区门口，谁就会把桌上的钥匙拿走，调度顺序是不确定的。</p>
+<p>一个最典型的“只能 $A \to B$”的场景，就是线程库里的 <code>join()</code>：我们 <code>spawn</code> 了一批线程 $T_1, T_2, \dots, T_n$，主线程必须等到所有子线程全部执行完毕后，<code>join()</code> 才能返回，接着再去打印最终的 <code>sum</code>。目前我们只是直接调用了现成的 <code>join()</code> API，但从操作系统和并发编程的原理上讲，<code>join()</code> 本身也应当由我们自己能够实现出来。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_02_15.avif" alt="并发编程回顾与互斥的局限" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 并发编程回顾与互斥的局限<br><a href="https://www.bilibili.com/video/BV1t3dQBAEzd/?t=135" target="_blank" rel="noopener">回到原视频 (00:02:15)</a></p>
+</div>
+
+<p>这就是本讲要探讨的主题——<strong>同步（Synchronization）</strong>。同步是并发控制中最核心、也是历来大家掌握起来觉得有一定难度的内容。但只要理解了背后的本质规律，学会了今天的方法，现实世界中 99% 需要利用多处理器解决的复杂并行计算问题，你都能从这里找到答案；配合 AI 的辅助，几乎可以写出任何正确的并发程序。</p>
+<hr />
+<h2 id="2-synchronization">2. 同步的本质（Synchronization）</h2>
+<p><em>(参考时间: 00:03:41)</em></p>
+<h3 id="21">2.1 异步的世界与物理同步</h3>
+<p><strong>同步（Synchronous）与异步（Asynchronous）是相对的</strong>。如果我们把人类比作线程，把物理空间比作共享内存，那么我们人类天生就是<strong>异步</strong>的——“各管各的”。每个人都是一个封闭的独立实体，拥有自己的私有内存（private memory）。平时大家各自独立行动，没有任何机制能强迫“我一定比你先到教室”或者“你一定比我先到”。</p>
+<p>不过，日常生活中也处处存在着同步。比如点一份外卖，下单之后你便不再管它，不知道骑手具体什么时候到；但当外卖送达时，你的手机会收到一条通知，提醒你下楼取餐——在某种意义上，这就是一次同步。</p>
+<p>更严谨地讲，同步的定义是：<strong>“两个或两个以上随时间变化的量在变化过程中保持一定的相对关系”</strong>。听起来有些抽象，但其实物理世界中到处都有同步的例子：</p>
+<ul>
+<li><strong>同步电机</strong>：通过磁场的锁定，使转子与旋转磁场保持步调一致。</li>
+<li><strong>同步电路</strong>：由时钟信号驱动。在时钟上升沿到来时，触发器（flip-flop / 寄存器）将当前输入的值锁存；在接下来的整个时钟周期内，组合逻辑电路开始计算并最终达到稳态，把输出送到下一级触发器的输入端；触发器不会立即更新，而是等待下一个时钟上升沿到来时才再次锁存。</li>
+<li><strong>人类约定的挂钟时间（Wall-clock time）</strong>：例如我们约定早上 10:10 上课，到了 10:10 准时打铃。人类之所以能用“挂钟时间”和“时分秒、年月日”这套历法（甚至还出现过中国也实行过的反人类的夏时制 Daylight Saving Time）来同步，是因为相比于计算机，人类是一种“慢得像蜗牛一样”的生物。</li>
+</ul>
+<blockquote>
+<p><strong>编者说明</strong>：讲义中亦将人类使用的天体力学周期与计算机需要的高精度原子振动做了对比——时间尺度决定了同步机制的选择。</p>
+</blockquote>
+<p>在计算机世界里，挂钟时间（Wall-clock time）却往往不是一个好用的同步手段：第一，线程模型本身并没有内置全局同步的物理时钟约定；第二，一分钟甚至短短几十毫秒，对计算机而言已经极其漫长，靠等时间会白白浪费海量的 CPU 周期。</p>
+<h3 id="22">2.2 从交响乐团到硬件双缓冲：毫秒尺度的启示</h3>
+<p><em>(参考时间: 00:07:05)</em></p>
+<p>在现实世界中，人们也常常期望某些事情能够“同时发生”。以南大交响乐团的排练为例：去年听新年音乐会时，就能隐约听出小提琴声部拉得有些不齐。不过这其实也不能太怪演奏员——只要对于节奏感较强的音乐，各声部之间的偏差超过 <strong>20～30 毫秒（ms）</strong>，人耳就能明显察觉到“不齐”。如果把每一位拉小提琴的演奏员看作一个线程（$T_1, T_2, T_3, \dots$），指挥（吕指导）挥下一拍就是同步信号：大家在长期排练中形成默契，看到指挥的手落到特定位置就同时拉响音符。即便人类经过极其刻苦的训练，也很难把误差稳定控制在 20～30ms 以内。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_07_05.avif" alt="交响乐团与现实世界中的同步" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 交响乐团与现实世界中的同步<br><a href="https://www.bilibili.com/video/BV1t3dQBAEzd/?t=425" target="_blank" rel="noopener">回到原视频 (00:07:05)</a></p>
+</div>
+
+<p>然而，<strong>20～30ms 对计算机来说已经是极其漫长的时间尺度——足以执行上亿条指令</strong>！</p>
+<p>那为什么我们平时用电脑看电影、听音乐时，声音却从来不会断断续续呢？要知道，机器可能只有一个或几个 CPU，操作系统还在不停地在成百上千个线程之间切换，延迟总是客观存在的。原因在于，人耳对 20～30ms 以内的音频延迟基本没有感知（对语音画音不同步的感知阈值甚至在一两百毫秒）。计算机系统利用了这一点：在声卡硬件上设置双缓冲区（double buffer），先把未来 20～30ms 的音频数据填入第一个 buffer 再开始播放，相当于人为延迟了 20ms；在硬件电路实时播放这 20ms 音频的同时，操作系统只要能调度线程把下一个 20ms 的数据填进第二个 buffer，播放就能做到完全无缝、不间断。</p>
+<h3 id="23">2.3 用代码表示直觉的同步</h3>
+<p><em>(参考时间: 00:10:02)</em></p>
+<p>回到计算机的线程模型中，如果我们把上述现实和电路里的同步行为直接翻译成代码，会发现它们惊人地相似：</p>
+<ol>
+<li>
+<p><strong>同步电路</strong>：不断等待时钟上升沿到来，随后锁存数据：
+   <code>c
+   while (!posedge(clk)) ;  // await posedge(clk)
+   ff_out = ff_in;</code>
+   就像用 Logisim 实现一个并行的数字电路模拟器时，每个逻辑门并行工作，而触发器必须一直等到上升沿 <code>posedge(clk)</code> 成立后，才能花几条指令的时间完成状态更新。</p>
+</li>
+<li>
+<p><strong>线程 <code>join()</code></strong>：主线程派生出一组线程后，一直等到所有线程结束（实质上是等待最后一个线程结束）才继续往下走：
+   <code>c
+   spawn(T_1); spawn(T_2); ... spawn(T_n);
+   while (!all_threads_done()) ;  // await all_threads_done()</code></p>
+</li>
+<li>
+<p><strong>“今晚 23:59:59 大活门口，不见不散！”</strong>：假如你和室友约定在操作系统实验截止（23:59:59）前一秒，去大学生活动中心门口碰面。你不能真等到 23:59:59 才出门（那样肯定来不及），而是学到 23:50 定个闹钟出门；但由于走路快慢、有没有扫上共享单车等不确定因素，你和室友谁先到、谁迟到都是未知的。“不见不散”意味着先到的人必须等待对方到达：
+   <code>c
+   study_until(23, 50, 00); goto("大活门口");
+   while (!freak_guy_arrived()) ; // await freak_guy_arrived()</code></p>
+</li>
+</ol>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_12_08.avif" alt="用代码表示直觉同步的三个案例" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 用代码表示直觉同步的三个案例<br><a href="https://www.bilibili.com/video/BV1t3dQBAEzd/?t=728" target="_blank" rel="noopener">回到原视频 (00:12:08)</a></p>
+</div>
+
+<h3 id="24-happens-before">2.4 同步的共性：握手、同步点与 Happens-Before</h3>
+<p><em>(参考时间: 00:13:25)</em></p>
+<p>观察以上三个案例，它们拥有完全一致的物理过程与共性：<strong>实现“握手”（Handshake）</strong>。</p>
+<div class="highlight"><pre><span></span><code>graph TD
+    A["线程 T1 异步执行"] --&gt; C{"同步条件是否达成?"}
+    B["线程 T2 异步执行"] --&gt; C
+    C -- "否: 先到者等待" --&gt; C
+    C -- "是: 达成全局同步点 (Happens-before)" --&gt; D["T1 继续分叉执行"]
+    C -- "是: 达成全局同步点 (Happens-before)" --&gt; E["T2 继续分叉执行"]
+</code></pre></div>
+
+<ul>
+<li>线程原本各自异步运行（一团散沙），但它们需要<strong>等到某一个条件发生，然后再继续分叉执行</strong>。</li>
+<li>一开始该条件通常不成立，但只要当前条件没有发生，系统中一定存在另一个操作会最终促使它发生。</li>
+<li>当条件满足的那一瞬间，程序就进入了一个<strong>“全局同步”的状态（同步点）</strong>——在这个时间点上，全局状态是确定的、容易理解的，甚至可以用 <code>assert</code> 断言该条件必然成立。</li>
+<li><strong>同步确立了严格的 <code>happens-before</code> 关系</strong>：</li>
+<li>时钟上升沿到来 $\to$ <code>posedge(clk)</code> 之后的电路模拟（<code>happens-after</code>）；</li>
+<li>最后一个子线程结束 $\to$ <code>await all_threads_done()</code> 之后的代码；</li>
+<li>迟到的同学到达大活门口 $\to$ <code>await freak_guy_arrived()</code> 之后的碰面（甚至“可能开始打架”）。</li>
+</ul>
+<h3 id="25">2.5 实践案例：用代码指挥一个同步乐团</h3>
+<p><em>(参考时间: 00:16:44)</em></p>
+<p>带着“等待同步条件达成”的直觉，jyy 替吕指导写了一个“同步乐团”程序（<a href="https://jyywiki.cn/OS/demos/concurrency/orchestra">orchestra</a>）。现在有专门写音乐的领域特定语言（DSL），如 <a href="https://strudel.cc/">Strudel</a>、<a href="https://www.hacklily.org/">Hacklily</a>、LilyPond 等——一切皆代码（Content as Code），Coding Agent 理论上可以生产世间万物。演示中，jyy 甚至直接让 AI 通过合成波形 <em>vibe code</em> 了一批音频文件（例如 <code>C4</code>、<code>C7</code> 等音符的音频文件；虽然高频音听起来不太像真实乐器，倒很有电子乐的味道）。</p>
+<p>在乐团程序中：
+- <strong>指挥线程（<code>main</code>）</strong>：打印提示符并等待人类按下回车键，随后调用 <code>release_beat()</code> 发出下一拍的信号。
+- <strong>乐手线程（若干 <code>T_player</code>）</strong>：各自负责不同声部，循环等待当前这一拍到来（<code>wait_for_beat()</code>），一旦拍子落下，就通过 <code>system("ffplay ...")</code> 启动 <code>ffplay</code> 进程（源自 <code>ffmpeg</code> 工具集）播放一个音符。（<em>课堂提醒：在实际生产代码中不应这样直接调用 <code>system()</code>，使用 Python 或 JavaScript 等语言的进程封装接口能更安全地处理输出与错误。</em>）</p>
+<p>在实现 <code>wait_for_beat()</code> 和 <code>release_beat()</code> 时，<strong>切记用同一把互斥锁保护共享变量</strong>！还记得被 <code>sum++</code> 支配的恐惧吗？如果不加锁，多个线程读写同一个共享节拍变量就会出错。更重要的是，上一讲强调过：<strong>前一次解锁的 <code>release</code> 与下一次上锁的 <code>acquire</code> 之间存在 <code>happens-before</code> 关系</strong>。只要在锁内修改了共享内存（例如向链表插入节点或递增 <code>beat</code> 计数），释放锁之后，下一个拿到同一把锁的线程就能百分百看到这些更新。</p>
+<p>因此，基于“自旋检查 + 互斥锁”的等待模板可以写成：</p>
+<div class="highlight"><pre><span></span><code><span class="k">do</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">mutex_lock</span><span class="p">(</span><span class="o">&amp;</span><span class="n">lk</span><span class="p">);</span>
+<span class="w">    </span><span class="n">can_proceed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">check_condition</span><span class="p">();</span>
+<span class="w">    </span><span class="n">mutex_unlock</span><span class="p">(</span><span class="o">&amp;</span><span class="n">lk</span><span class="p">);</span>
+<span class="p">}</span><span class="w"> </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">can_proceed</span><span class="p">);</span>
+<span class="n">assert</span><span class="p">(</span><span class="n">can_proceed</span><span class="p">);</span>
+</code></pre></div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_19_45.avif" alt="同步乐团代码与演示" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 同步乐团代码与演示<br><a href="https://www.bilibili.com/video/BV1t3dQBAEzd/?t=1185" target="_blank" rel="noopener">回到原视频 (00:19:45)</a></p>
+</div>
+
+<p>现场运行演示时，如果不按回车释放节拍，所有乐手线程都静默盯着指挥等待；每按一次回车，各声部便同时奏响一拍。由于演示运行在树莓派上，算力有限且处理器核心较少，调度延迟导致仍能隐约听出一点“不齐”；而在核心更多、速度更快的桌面 PC 上，人耳几乎就感觉不到这种延迟了。</p>
+<hr />
+<h2 id="3">3. 发明条件变量与万能同步方法</h2>
+<p><em>(参考时间: 00:23:54)</em></p>
+<h3 id="31">3.1 告别忙等：为什么需要条件变量</h3>
+<p>仔细审视上面那个乐团程序：它虽然功能正确，却并不是我们想要的工程实现。因为乐手线程为了等待指挥挥下这一拍，在 <code>do ... while</code> 循环里不停地上锁、读条件、解锁——这是典型的<strong>忙等（Busy Waiting / Spin）</strong>。</p>
+<p>如果同步条件需要等待几秒、甚至几天才能达成，忙等线程就会把整颗 CPU 核心白白占满、空转耗电，而本该使用 CPU 的其他任务（比如你的 VS Code 或浏览器）却得不到计算资源。</p>
+<p>既然同步电路、线程 <code>join</code>、大活碰面、乐团演奏全都是同一个“等待条件满足”的循环模式，我们自然会想：能不能请操作系统或并发库（底层如 Linux 的 <code>futex</code> 系统调用）帮个忙，提供一个内置 API——当条件不满足时让线程<strong>主动进入睡眠状态</strong>，让出 CPU；当条件可能满足时再<strong>唤醒它</strong>？</p>
+<p>于是，我们就发明了<strong>条件变量（Condition Variable）</strong>。</p>
+<h3 id="32-cond_wait">3.2 <code>cond_wait</code> 的精妙设计：为什么必须绑定一把锁</h3>
+<p><em>(参考时间: 00:26:11)</em></p>
+<p>条件变量的等待接口通常写作 <code>cond_wait(&amp;cv, &amp;lk)</code>，它接收两个参数：一个条件变量 <code>cv</code> 和一把互斥锁 <code>lk</code>。标准用法如下：</p>
+<div class="highlight"><pre><span></span><code><span class="n">mutex_lock</span><span class="p">(</span><span class="o">&amp;</span><span class="n">lk</span><span class="p">);</span>
+<span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">check_condition</span><span class="p">())</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">cond_wait</span><span class="p">(</span><span class="o">&amp;</span><span class="n">cv</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">lk</span><span class="p">);</span>
+<span class="p">}</span>
+<span class="n">mutex_unlock</span><span class="p">(</span><span class="o">&amp;</span><span class="n">lk</span><span class="p">);</span>
+</code></pre></div>
+
+<p>为什么条件变量一定要绑定一把互斥锁？回忆此前讲过的“支付宝账户余额检查”案例：如果你检查条件时不加锁，或者刚检查完“账户有钱”并释放锁、还没来得及扣款或休眠，另一个线程就可能把钱扣光或把状态改掉，导致判断失效（甚至造成“唤醒丢失”：在你释放锁后、正准备去睡觉的那一刹那，别人已经发出了唤醒信号，结果你睡下去就再也醒不过来了）。</p>
+<p>因此，进入 <code>cond_wait(&amp;cv, &amp;lk)</code> 时，当前线程<strong>必须正持有互斥锁 <code>lk</code></strong>。此时由于锁在自己手里，其他任何线程都无法修改与 <code>check_condition()</code> 相关的共享状态。<code>cond_wait</code> 由操作系统/库函数保证<strong>原子地（atomic，瞬间且不可被打断地）</strong>同时完成两件事：</p>
+<ol>
+<li><strong>释放互斥锁 <code>lk</code></strong>（让其他线程有机会拿到锁并去修改共享状态、使条件达成）；</li>
+<li><strong>立即将当前线程挂起，放入条件变量 <code>cv</code> 的睡眠队列中</strong>，卡在这一行等待唤醒。</li>
+</ol>
+<h3 id="33-cond_signalcond_broadcast-while">3.3 <code>cond_signal</code>、<code>cond_broadcast</code> 与 <code>while</code> 循环的铁律</h3>
+<p><em>(参考时间: 00:29:23)</em></p>
+<p>当另一个线程持有锁 <code>lk</code> 并修改了共享状态（例如 <code>conductor_beat++</code>），使得等待者的条件<strong>有可能</strong>被满足时，它可以调用唤醒原语：</p>
+<ul>
+<li><strong><code>cond_signal(&amp;cv)</code></strong>：从 <code>cv</code> 上睡眠的线程中唤醒<strong>一个</strong>线程；</li>
+<li><strong><code>cond_broadcast(&amp;cv)</code></strong>：唤醒<strong>所有</strong>正在 <code>cv</code> 上睡眠的线程。</li>
+</ul>
+<p>需要注意的是，线程被唤醒后<strong>并不能立刻从 <code>cond_wait</code> 返回执行后续代码</strong>。因为唤醒它的线程此时甚至可能还拿着锁 <code>lk</code>。被唤醒的线程会重新去尝试 <code>acquire</code> 互斥锁 <code>lk</code>，直到成功重新获得这把锁，<code>cond_wait</code> 才会返回。</p>
+<div class="highlight"><pre><span></span><code>sequenceDiagram
+    participant T2 as 等待线程 T2
+    participant Lock as 互斥锁 lk
+    participant CV as 条件变量 cv
+    participant T1 as 通知线程 T1
+
+    T2-&gt;&gt;Lock: mutex_lock(&amp;lk)
+    T2-&gt;&gt;T2: 检查 !sync_cond() 为真
+    T2-&gt;&gt;CV: 调用 cond_wait(&amp;cv, &amp;lk)
+    Note over Lock,CV: 原子操作: 释放 lk 并进入 cv 睡眠队列
+    T1-&gt;&gt;Lock: mutex_lock(&amp;lk)
+    T1-&gt;&gt;T1: 修改共享状态使 sync_cond() 可能成立
+    T1-&gt;&gt;CV: cond_broadcast(&amp;cv)
+    CV--&gt;&gt;T2: 唤醒 T2 (T2 阻塞等待重新获取 lk)
+    T1-&gt;&gt;Lock: mutex_unlock(&amp;lk)
+    Lock--&gt;&gt;T2: T2 重新获得 lk，cond_wait 返回
+    T2-&gt;&gt;T2: 回到 while 循环再次检查 sync_cond()
+    Note over T2: 条件成立且持有 lk，安全执行后续操作
+    T2-&gt;&gt;Lock: mutex_unlock(&amp;lk)
+</code></pre></div>
+
+<p>紧接着，为什么外层必须是 <strong><code>while (!check_condition())</code></strong> 而不是 <strong><code>if (!check_condition())</code></strong>？</p>
+<p>原因有两个：
+1. 可能是被一个无关的 <code>broadcast</code> 顺带唤醒的，此时自己等待的条件根本还没有满足；
+2. 即使刚才条件确实满足了（比如“桌上有苹果”），但如果有两个线程同时在等苹果，另一个线程抢先拿到了锁并把苹果取走，轮到你拿到锁醒来时，桌上又没苹果了。</p>
+<p>因此，回到 <code>while</code> 循环重新检查一次条件是绝对必须的。当线程终于走出 <code>while</code> 循环时，条件变量为我们提供了一条黄金保证：<strong>此时同步条件必然成立，并且当前线程正牢牢持有互斥锁 <code>lk</code></strong>！整个临界区给程序员提供了一种“仿佛全部都在原子锁保护下完成”的清晰幻觉，再也不需要担心中间被打断。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_28_30.avif" alt="条件变量原理与代码模板" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 条件变量原理与代码模板<br><a href="https://www.bilibili.com/video/BV1t3dQBAEzd/?t=1710" target="_blank" rel="noopener">回到原视频 (00:28:30)</a></p>
+</div>
+
+<h3 id="34">3.4 万能同步方法的通用模板</h3>
+<p><em>(参考时间: 00:32:00)</em></p>
+<p>jyy 特别强调，下面这段结构极其简洁的代码模板是并发编程中的“万能同步方法”（在期末考试中简直值 20 分）：</p>
+<div class="highlight"><pre><span></span><code><span class="c1">// 线程 1（改变状态并通知）</span>
+<span class="n">mutex_lock</span><span class="p">(</span><span class="o">&amp;</span><span class="n">lk</span><span class="p">);</span>
+<span class="c1">// 修改可能使 sync_cond() 成立的共享状态</span>
+<span class="n">cond_broadcast</span><span class="p">(</span><span class="o">&amp;</span><span class="n">cv</span><span class="p">);</span><span class="w">    </span><span class="c1">// 唤醒所有等待的线程</span>
+<span class="n">mutex_unlock</span><span class="p">(</span><span class="o">&amp;</span><span class="n">lk</span><span class="p">);</span><span class="w">      </span><span class="c1">// Release</span>
+
+<span class="c1">// 线程 2（等待条件达成）</span>
+<span class="n">mutex_lock</span><span class="p">(</span><span class="o">&amp;</span><span class="n">lk</span><span class="p">);</span><span class="w">        </span><span class="c1">// Acquire</span>
+<span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">sync_cond</span><span class="p">())</span><span class="w"> </span><span class="p">{</span><span class="w">  </span><span class="c1">// 条件不成立时进入等待</span>
+<span class="w">    </span><span class="n">cond_wait</span><span class="p">(</span><span class="o">&amp;</span><span class="n">cv</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">lk</span><span class="p">);</span><span class="w"> </span><span class="c1">// 等待并自动释放 lk，被唤醒时重新获得 lk</span>
+<span class="p">}</span>
+<span class="c1">// 此时 sync_cond() 必然成立，且持有锁 lk</span>
+<span class="c1">// ... 执行后续操作</span>
+<span class="n">mutex_unlock</span><span class="p">(</span><span class="o">&amp;</span><span class="n">lk</span><span class="p">);</span>
+</code></pre></div>
+
+<p>使用这套模板解决任何同步问题只需两步：
+1. <strong>想清楚继续执行的同步条件 <code>sync_cond()</code> 是什么</strong>；
+2. <strong>老老实实套用模板</strong>：等待方用 <code>while (!sync_cond()) cond_wait(&amp;cv, &amp;lk);</code>，通知方只要<strong>但凡有一点可能</strong>让别人的同步条件达成，就在持锁的情况下直接调用 <code>cond_broadcast(&amp;cv)</code>。</p>
+<p><code>cond_broadcast</code> 确实可能会唤醒一些条件尚未满足的线程，让它们多绕一圈 <code>while</code> 检查后再睡回去，但这点开销在绝大多数情况下微不足道。先写出<strong>绝对正确</strong>的代码，远远比过早追求一点微小的性能更重要。</p>
+<p>回看前面几个例子，套用万能模板简直如出一辙：
+- <strong>同步电路</strong>：<code>sync_cond()</code> 即上升沿到来；
+- <strong>线程 <code>join()</code></strong>：维护一个未结束线程的计数器 <code>count</code>（每派生一个加一，每次退出加锁减一），主线程等待 <code>count == 0</code>；
+- <strong>大活门口碰面</strong>：共享变量记录自己和室友是否到达，状态置为 <code>true</code> 后广播唤醒；
+- <strong>同步乐团</strong>：在 <code>while</code> 循环前后加上 <code>assert</code> 断言重新编译运行，不按回车时不占 CPU 静默等待，按下回车所有断言全部通过、同步精准触发。</p>
+<hr />
+<h2 id="4">4. 使用条件变量解决同步问题</h2>
+<p><em>(参考时间: 00:38:01)</em></p>
+<h3 id="41-">4.1 经典同步问题：生产者-消费者问题</h3>
+<p><em>(参考时间: 00:38:01)</em></p>
+<p><strong>生产者-消费者问题（Producer-Consumer Problem）</strong>是并发编程中最经典的问题——毫不夸张地说，学会它你就赢了，因为现实工程中 <strong>99% 的并发问题</strong>都可以用它来建模和解决。它也常被称为 Master-Slave 模式，或者如今更常用的 <strong>Scheduler-Worker 模式</strong>（一个调度者分配任务，多个工作线程领走任务去执行）。</p>
+<p>在这个模型中，有两类线程共享一个有界缓冲区（capacity 为 $n$ 的“桌子”）：
+- <strong>生产者（Producer）</strong>：生产数据（可以想象成把一张写着任务指令的字条贴在苹果上，放上桌子）。如果桌子还有空位，就放入；否则等待。
+- <strong>消费者（Consumer）</strong>：消费数据（从桌上拿走一个苹果，照字条执行比如“从 1 数到 10000”的任务）。如果桌上有苹果，就取走；否则等待。</p>
+<div class="highlight"><pre><span></span><code><span class="kt">void</span><span class="w"> </span><span class="nf">produce</span><span class="p">(</span><span class="n">Object</span><span class="w"> </span><span class="n">obj</span><span class="p">);</span>
+<span class="n">Object</span><span class="w"> </span><span class="nf">consume</span><span class="p">();</span>
+</code></pre></div>
+
+<p>生活里无处不在它的身影。例如学校的教务选课系统（HTTP 服务器）：每当网页请求到达，前端网关（Gateway）就相当于往“桌子”上放了一个苹果；后端工作线程取走苹果后，去查数据库处理选课或查课表这种耗时更长的操作。</p>
+<p>这里包含两重约束：第一，同一个对象的生产必须 <code>happens-before</code> 消费（不能凭空从空桌上拿苹果）；第二，桌子容量有限（比如 $n = 2$），即使有 1 万个生产者线程同时变出了苹果，桌上最多也只能放 2 个，其余生产者必须等待消费者拿走苹果腾出空位。</p>
+<h4 id="_2">等价简化：并发括号匹配</h4>
+<p>为了方便上机实践与正确性检验，我们可以把生产者和消费者简化为打印单个字符的线程：
+- <code>T_producer()</code> 打印左括号 <code>(</code>（等价于往栈/缓冲区 push 一个元素）；
+- <code>T_consumer()</code> 打印右括号 <code>)</code>（等价于从栈/缓冲区 pop 一个元素）。</p>
+<p>要求在 <code>printf</code> 前后加上同步代码，使得多核并发打印出的任意前缀都满足：
+1. 不能输出错误的括号序列（不能右括号多于左括号，即不能从空缓冲区消费）；
+2. 括号嵌套的深度（即当前缓冲区内元素数量 <code>depth</code>）任何时候都不超过容量 $n$。</p>
+<p>例如当 $n = 3$ 时：
+- <code>((())())(((</code> 是合法的（嵌套深度从未超过 3，虽然末尾尚未闭合，但未来可以闭合）；
+- <code>(((())))</code>（深度达到 4）和 <code>(()))</code>（出现了负深度）均非法。</p>
+<h4 id="_3">套用万能模板与自动化检验</h4>
+<p><em>(参考时间: 00:43:25)</em></p>
+<p>想清楚同步条件，剩下的就是抄模板：
+- 什么时候可以生产？<strong>当前嵌套深度 <code>depth &lt; n</code></strong>；
+- 什么时候可以消费？<strong>当前嵌套深度 <code>depth &gt; 0</code></strong>。</p>
+<p>写出生产者线程的代码（消费者同理，将条件替换为 <code>depth &gt; 0</code>、<code>depth--</code> 和 <code>printf(")")</code>）：</p>
+<div class="highlight"><pre><span></span><code><span class="kt">void</span><span class="w"> </span><span class="nf">T_producer</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">mutex_lock</span><span class="p">(</span><span class="o">&amp;</span><span class="n">lk</span><span class="p">);</span>
+<span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="p">(</span><span class="n">depth</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">cond_wait</span><span class="p">(</span><span class="o">&amp;</span><span class="n">cv</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">lk</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="n">assert</span><span class="p">(</span><span class="n">depth</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">);</span>
+<span class="w">    </span><span class="n">depth</span><span class="o">++</span><span class="p">;</span>
+<span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"("</span><span class="p">);</span><span class="w"> </span><span class="c1">// put object to queue</span>
+
+<span class="w">    </span><span class="n">cond_broadcast</span><span class="p">(</span><span class="o">&amp;</span><span class="n">cv</span><span class="p">);</span>
+<span class="w">    </span><span class="n">mutex_unlock</span><span class="p">(</span><span class="o">&amp;</span><span class="n">lk</span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>注意，修改 <code>depth</code> 和执行 <code>printf</code> 打印字符时都应当持有互斥锁 <code>lk</code>，否则输出顺序和共享状态就可能错乱。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_46_40.avif" alt="生产者-消费者括号问题演示" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 生产者-消费者括号问题演示<br><a href="https://www.bilibili.com/video/BV1t3dQBAEzd/?t=2800" target="_blank" rel="noopener">回到原视频 (00:46:40)</a></p>
+</div>
+
+<p>在演示命令行工具中，可以指定缓冲区深度 $n$ 以及成对创建的生产者和消费者线程数。例如运行参数 <code>1 2</code>（$n=1$）时，输出严格呈现 <code>()()()...</code> 的交替；运行 $n=2$ 时，会出现 <code>(())()...</code> 这样最多嵌套两层的序列。</p>
+<p>但对于并发编程，jyy 给出了一个重要的忠告：<strong>“不要相信你的眼睛”</strong>（做过 <code>malloc</code> 实验的同学一定深有体会，多把锁时肉眼极难发现并发 Bug）。对于这种能输出日志的程序，我们应该再写一个独立脚本 <code>check.py</code> 做自动化检查：从标准输入不断读取括号字符，遇到 <code>(</code> 加一、遇到 <code>)</code> 减一，实时断言计数始终落在 $[0, n]$ 区间内。让程序在管道里跑上很长时间都不报错，才算具备了基本的正确性信心；反之若把检测上限故意设小（如用 <code>check.py 1</code> 去查 $n=2$ 的输出），脚本就会立刻报错拦截。</p>
+<h4 id="caveat-cond_broadcast-cond_signal">Caveat：把 <code>cond_broadcast</code> 改成 <code>cond_signal</code> 的危险</h4>
+<p><em>(参考时间: 00:48:56)</em></p>
+<p>很多同学看到 <code>cond_broadcast</code> 会觉得：“唤醒所有线程太浪费了，我只放了一个苹果，用 <code>cond_signal</code> 唤醒一个不就行了吗？”</p>
+<p><strong>大错特错！“看起来正确”的并发代码往往极其危险。</strong></p>
+<div class="highlight"><pre><span></span><code><span class="kt">void</span><span class="w"> </span><span class="nf">T_producer</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">mutex_lock</span><span class="p">(</span><span class="o">&amp;</span><span class="n">lk</span><span class="p">);</span>
+<span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="p">(</span><span class="n">depth</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">cond_wait</span><span class="p">(</span><span class="o">&amp;</span><span class="n">cv</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">lk</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="n">assert</span><span class="p">(</span><span class="n">depth</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">n</span><span class="p">);</span>
+<span class="w">    </span><span class="n">depth</span><span class="o">++</span><span class="p">;</span>
+<span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"("</span><span class="p">);</span><span class="w"> </span><span class="c1">// put object to queue</span>
+
+<span class="w">    </span><span class="n">cond_signal</span><span class="p">(</span><span class="o">&amp;</span><span class="n">cv</span><span class="p">);</span><span class="w">  </span><span class="c1">// ⚠️ 极其危险！</span>
+<span class="w">    </span><span class="n">mutex_unlock</span><span class="p">(</span><span class="o">&amp;</span><span class="n">lk</span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>假设当前 $n = 2$，桌上已经放了 2 个苹果，消费者和另一个生产者都在同一个条件变量 <code>cv</code> 上睡眠。如果某个生产者放入苹果后调用了 <code>cond_signal(&amp;cv)</code>，操作系统<strong>有可能会恰好唤醒另一个等待中的生产者</strong>；那个生产者醒来后一看 <code>depth == n</code>，只好再次进入 <code>cond_wait</code> 睡眠——结果真正能消费苹果的消费者根本没被唤醒，所有线程全部睡死（死锁）！演示中，如果再不小心把 <code>while</code> 改写成 <code>if</code>，甚至在 1 对 1 线程时看似能正常来回运行，一旦改成 $n=2$、2 对 2 线程，输出立刻出错。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_50_10.avif" alt="cond_signal 替换导致的并发问题" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 cond_signal 替换导致的并发问题<br><a href="https://www.bilibili.com/video/BV1t3dQBAEzd/?t=3010" target="_blank" rel="noopener">回到原视频 (00:50:10)</a></p>
+</div>
+
+<p>人脑去推演（reason about）多核并发交错执行是极其困难的（甚至如同 NP-complete 问题般令人抓狂）。因此，请坚定地使用 <strong><code>while</code> 循环 + <code>cond_broadcast</code></strong> 的万能组合，不要为了子虚乌有的性能去自己挖坑。</p>
+<hr />
+<h3 id="42-h2o">4.2 奇怪的同步问题：<code>H2O</code> 与“打印小鱼”</h3>
+<p><em>(参考时间: 00:51:33)</em></p>
+<p>之所以强力推荐条件变量的万能方法，是因为现实中还会冒出各种各样“奇怪”的同步需求。</p>
+<p>例如，一道曾经出在期中测验里的 LeetCode 原题（Building H2O）：系统中有产生氢原子（<code>H</code>）的线程和产生氧原子（<code>O</code>）的线程，要求把它们同步起来组成水分子。你可以按 <code>HHO</code>、<code>OHH</code> 或 <code>HOH</code> 的顺序输出，但绝不能在已经凑出两个 <code>H</code> 时再挤进第三个 <code>H</code>。换个等价比喻：桌上放苹果和香蕉，每次凑齐 2 个苹果和 1 个香蕉就取走。只要记录桌上的苹果数和香蕉数作为判断条件，这依然只是生产者-消费者的直接变体。</p>
+<p>但下面这个“<strong>打印小鱼（Fish）</strong>”的问题（<a href="https://jyywiki.cn/OS/demos/concurrency/fish">fish</a>）就更加刁钻了：</p>
+<p>系统中有三类线程，各自死循环打印一个 ASCII 字符：
+- 若干 <code>T_a</code> 线程：只打印 <code>&lt;</code>；
+- 若干 <code>T_b</code> 线程：只打印 <code>&gt;</code>；
+- 若干 <code>T_c</code> 线程：只打印 <code>_</code>。</p>
+<p>任务要求：同步这三类线程，使屏幕上永远只打印出头朝左的鱼 <code>&lt;&gt;&lt;_</code> 和头朝右的鱼 <code>&gt;&lt;&gt;_</code> 的任意组合。</p>
+<p>如果用信号量（下节课将会介绍的经典机制）来解这种人造的怪题，会非常别扭；但如果使用条件变量，我们只需在脑海中画出一个<strong>全局状态机</strong>，一切便迎刃而解：</p>
+<div class="highlight"><pre><span></span><code>stateDiagram-v2
+    [*] --&gt; A
+    A --&gt; B: 打印 "&lt;"
+    B --&gt; C: 打印 "&gt;"
+    C --&gt; D: 打印 "&lt;"
+    A --&gt; E: 打印 "&gt;"
+    E --&gt; F: 打印 "&lt;"
+    F --&gt; D: 打印 "&gt;"
+    D --&gt; A: 打印 "_"
+</code></pre></div>
+
+<ul>
+<li>从初始状态 <code>A</code> 出发，当前可以打印 <code>&lt;</code>（进入状态 <code>B</code>，决定打印一条朝左的鱼）或打印 <code>&gt;</code>（进入状态 <code>E</code>，决定打印一条朝右的鱼），由操作系统调度随机选择二分之一的朝向；</li>
+<li>一旦进入 <code>B</code>，接下来就只能依次打印 <code>&gt;</code>（到 <code>C</code>）和 <code>&lt;</code>（到 <code>D</code>）；一旦进入 <code>E</code>，就只能依次打印 <code>&lt;</code>（到 <code>F</code>）和 <code>&gt;</code>（到 <code>D</code>）；</li>
+<li>到达 <code>D</code> 后，唯一合法的输出是下划线 <code>_</code>，打印完成后回到初始状态 <code>A</code>。</li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_55_45.avif" alt="小鱼同步问题的状态机与输出演示" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 小鱼同步问题的状态机与输出演示<br><a href="https://www.bilibili.com/video/BV1t3dQBAEzd/?t=3345" target="_blank" rel="noopener">回到原视频 (00:55:45)</a></p>
+</div>
+
+<p>在程序实现中，我们只需维护当前状态机所处的状态，并配合一个互斥打印标记（例如课堂演示中初始值为 1 的 <code>quota</code>——进入打印前需 <code>quota == 1</code> 且当前字符符合状态机转移条件，打印前 <code>quota--</code> 以确保同一时刻只有一个线程在打印；打印完在 <code>fish_after</code> 中更新状态转移 <code>current = next(ch)</code>、恢复 <code>quota</code> 并调用 <code>cond_broadcast</code>）。</p>
+<blockquote>
+<p><strong>编者说明</strong>：以上 <code>quota</code> 与 <code>fish_before</code> / <code>fish_after</code> 状态更新流程根据课堂口述还原，具体完整源码可参阅文末官方示例链接。</p>
+</blockquote>
+<p>只要能把“我作为这个线程，什么时候才能继续”的条件借助状态机表达出来，剩下的就只是无脑套用条件变量模板。运行演示 <code>1000</code> 步，屏幕上便源源不断地游出了整齐的 <code>&lt;&gt;&lt;_&gt;&lt;&gt;_...</code> 小鱼序列。</p>
+<hr />
+<h2 id="5-dag">5. 实现有向无环计算图（DAG）</h2>
+<p><em>(参考时间: 00:58:24)</em></p>
+<h3 id="51">5.1 计算图模型与现实应用</h3>
+<p><em>(参考时间: 00:58:24)</em></p>
+<p>当然，我们在课堂上讲条件变量，绝不是为了让大家专门去刷“打印小鱼”这种无厘头面试题。在真实的并行计算工程中，除了生产者-消费者之外，最核心、最通用的框架就是<strong>有向无环图（DAG, Directed Acyclic Graph）计算模型</strong>。</p>
+<p>在计算图 $G(V, E)$ 中：
+- <strong>节点 $v \in V$</strong> 代表一个计算任务（所有任务都可以读写共享内存）；
+- <strong>有向边 $(u, v) \in E$</strong> 表示节点 $v$ 的计算需要用到节点 $u$ 产生的结果，因此边 $(u, v)$ 直接定义了一个 <strong><code>happens-before</code> 依赖关系</strong>——当 $v$ 开始执行时，它必须能看到 $u$ 对共享内存做出的全部修改。</p>
+<p>只要每个节点的独立计算耗时足够长（例如几秒钟），那么对整个包含几百上千个节点的计算图做拓扑排序与调度管理（耗时仅需几微秒）的开销几乎可以忽略不计，整个计算图就能被高效地并行化。更妙的是，计算图还可以是<strong>动态的</strong>——一边计算，一边根据新到来的请求在共享内存里动态生成新的节点。</p>
+<p>计算图在计算机世界里可谓无处不在：</p>
+<ol>
+<li><strong>神经网络计算图</strong>：如 PyTorch 的 <code>autograd</code> 与 <code>fxgraph</code>，每一层推理（或反向传播）都依赖上一层算出的激活值，天然构成了一张支持大规模并行的有向无环图。</li>
+<li><strong>Makefile 与并行编译</strong>：<code>a.out</code> 依赖于多个中间目标文件，中间目标文件又分别依赖各自的 <code>.c</code> 源文件（<code>Makefile</code> 严禁依赖成环，否则会报错拒绝编译）。通过拓扑排序，<code>make</code> 能够识别出所有彼此独立的编译 recipe 并行执行——这就是为什么加上 <code>-j4</code> 或 <code>-j16</code> 能大幅加速工程编译的原因。</li>
+<li><strong>动态规划（以最长公共子序列 LCS 为例）</strong>：给定两个字符串（如 <code>AAA...</code> 与 <code>ABAC...</code>），求最多能配对多少个相同字符。它可以建模成一张二维网格图：当 $A[i] == B[j]$ 时可以斜着走一步并得 1 分，否则向右或向下跳过一个字符。每个格子的结果依赖于其左、上、左上三个前驱节点；如果用一条斜线（反对角线）去切这张网格图，就会发现明显的层次关系——同一斜线上的节点互不依赖，可以逐层并行推进。<em>(Caveat：切忌为每一个 <code>dp[i][j]</code> 都创建一个线程，粒度过细会得不偿失，通常需要按块划分任务。)</em></li>
+<li><strong>数字电路仿真</strong>：诸如 Verilator 这样的硬件仿真器，也会把大型数字电路切分（partition）成多个计算图子块，只要块与块之间没有当前步依赖，就可以充分并行仿真。</li>
+</ol>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_03_50.avif" alt="PyTorch 计算图与 LCS/电路并行示例" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 PyTorch 计算图与 LCS/电路并行示例<br><a href="https://www.bilibili.com/video/BV1t3dQBAEzd/?t=3830" target="_blank" rel="noopener">回到原视频 (01:03:50)</a></p>
+</div>
+
+<h3 id="52">5.2 实现任意计算图的两种方法</h3>
+<p><em>(参考时间: 01:06:47)</em></p>
+<p>给定任意一张有向无环计算图，如何用条件变量将其并行执行起来？讲义与课堂给出了两种典型方案：</p>
+<div class="highlight"><pre><span></span><code>graph TD
+    subgraph M1["方法一: 每节点一线程"]
+        N0["线程 T_0"] --&gt; N1["线程 T_1 (等 T_0)"]
+        N0 --&gt; N2["线程 T_2 (等 T_0)"]
+        N1 --&gt; N4["线程 T_4 (等 T_1, T_2)"]
+        N2 --&gt; N4
+    end
+    subgraph M2["方法二: Executor Pool (线程池)"]
+        Q["就绪任务队列 (生产者-消费者缓冲区)"] --&gt; W1["Worker 1"]
+        Q --&gt; W2["Worker 2"]
+        W1 --&gt;|"完成任务并激活后继"| S["调度/入队新就绪任务"]
+        W2 --&gt;|"完成任务并激活后继"| S
+        S --&gt; Q
+    end
+</code></pre></div>
+
+<h4 id="_4">方法一：为每个计算节点分配一个线程和条件变量</h4>
+<p>最直观的做法是为图中的每一个节点设置一个工作线程和专属的条件变量 <code>v-&gt;cv</code>（也可以用布尔数组记录每条入边是否 <code>done</code>，或者更简洁地维护一个已完成前驱计数器 <code>v-&gt;n_done</code>）。</p>
+<p>节点 $v$ 能够开始计算的同步条件是：<strong>所有前驱节点全部执行完毕</strong>，即 <code>v-&gt;n_done == v-&gt;n_predecessors</code>。而对于任意一条边 $u \to v$，$T_u$ 在完成自身计算后，为 $T_v$“生产”一份完成计数并唤醒它：</p>
+<div class="highlight"><pre><span></span><code><span class="kt">void</span><span class="w"> </span><span class="nf">T_u</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w">  </span><span class="c1">// u -&gt; v</span>
+<span class="w">    </span><span class="p">...</span><span class="w"> </span><span class="c1">// u 的计算（无需持有全局锁）</span>
+<span class="w">    </span><span class="n">mutex_lock</span><span class="p">(</span><span class="n">v</span><span class="o">-&gt;</span><span class="n">lock</span><span class="p">);</span>
+<span class="w">    </span><span class="n">v</span><span class="o">-&gt;</span><span class="n">n_done</span><span class="o">++</span><span class="p">;</span>
+<span class="w">    </span><span class="n">cond_signal</span><span class="p">(</span><span class="n">v</span><span class="o">-&gt;</span><span class="n">cv</span><span class="p">);</span><span class="w">  </span><span class="c1">// 这里一对一通知特定节点 v，是可以 signal 的</span>
+<span class="w">    </span><span class="n">mutex_unlock</span><span class="p">(</span><span class="n">v</span><span class="o">-&gt;</span><span class="n">lock</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="kt">void</span><span class="w"> </span><span class="nf">T_v</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">mutex_lock</span><span class="p">(</span><span class="n">v</span><span class="o">-&gt;</span><span class="n">lock</span><span class="p">);</span>
+<span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="p">(</span><span class="n">v</span><span class="o">-&gt;</span><span class="n">n_done</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">v</span><span class="o">-&gt;</span><span class="n">n_predecessors</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">cond_wait</span><span class="p">(</span><span class="n">v</span><span class="o">-&gt;</span><span class="n">cv</span><span class="p">,</span><span class="w"> </span><span class="n">v</span><span class="o">-&gt;</span><span class="n">lock</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="n">mutex_unlock</span><span class="p">(</span><span class="n">v</span><span class="o">-&gt;</span><span class="n">lock</span><span class="p">);</span>
+<span class="w">    </span><span class="p">...</span><span class="w"> </span><span class="c1">// v 的计算</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>这里有一个非常关键的工程要点：<strong>节点自身的计算逻辑（<code>... // v 的计算</code>）处于解锁状态</strong>！只要明确了这段计算只访问属于自己的数据（或只读已完成前驱写好的共享内存），绝不触发并发修改，就可以放心地把锁去掉，只用极短的临界区来读取任务或更新依赖计数。这样才能真正享受到多核并行带来的性能提升。</p>
+<p>课堂现场演示了一个 6 节点的计算图程序（<code>0</code> 必须在 <code>1, 2, 3</code> 之前执行，<code>1</code> 和 <code>2</code> 在 <code>4</code> 之前，<code>4</code> 在 <code>5</code> 之前），每个节点模拟耗时 1 秒并配合条件变量做等待与广播。运行输出清晰地表明：<code>node 0</code> 率先完成，随后 <code>1, 2, 3</code> 几乎同时并发执行（前后两次运行的完成顺序分别是 <code>2, 1, 3</code> 和 <code>1, 2, 3</code>，体现了真实的并发调度不确定性），最终 <code>4</code> 和 <code>5</code> 依次收尾。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_14_50.avif" alt="计算图多线程执行演示" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 计算图多线程执行演示<br><a href="https://www.bilibili.com/video/BV1t3dQBAEzd/?t=4490" target="_blank" rel="noopener">回到原视频 (01:14:50)</a></p>
+</div>
+
+<h4 id="executor-pool-">方法二：Executor Pool（调度器-工作线程模式）</h4>
+<p>如果计算图拥有上百万个节点，而你的机器只有 4 个 CPU，为每个节点创建一个线程显然会产生难以承受的线程创建与调度开销。此时，应该回归<strong>生产者-消费者模型</strong>，构建一个<strong>线程池 / 执行器池（Executor Pool）</strong>：
+- 只创建与 CPU 核数相当的固定数量工作线程（例如 4 个 <code>T_worker</code>）；
+- 维护一个共享的就绪任务队列（由互斥锁与条件变量保护）。调度器（<code>T_scheduler</code>）把入度为 0 的就绪任务放进队列（生产 <code>job</code>）；
+- 工作线程既扮演消费者（队列不空或 <code>all_done</code> 时醒来取任务执行），完成后又向调度器报告就绪信号（生产 <code>ready</code>），触发后续依赖满足的新节点入队：</p>
+<div class="highlight"><pre><span></span><code><span class="n">mutex_lock</span><span class="p">(</span><span class="o">&amp;</span><span class="n">lk</span><span class="p">);</span>
+<span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="p">(</span><span class="n">all_done</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">has_job</span><span class="p">(</span><span class="n">tid</span><span class="p">)))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">cond_wait</span><span class="p">(</span><span class="o">&amp;</span><span class="n">worker_cv</span><span class="p">[</span><span class="n">tid</span><span class="p">],</span><span class="w"> </span><span class="o">&amp;</span><span class="n">lk</span><span class="p">);</span>
+<span class="p">}</span>
+<span class="n">mutex_unlock</span><span class="p">(</span><span class="o">&amp;</span><span class="n">lk</span><span class="p">);</span>
+
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">all_done</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">break</span><span class="p">;</span>
+<span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">process_job</span><span class="p">(</span><span class="n">tid</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="n">cond_signal</span><span class="p">(</span><span class="o">&amp;</span><span class="n">sched_cv</span><span class="p">);</span>
+</code></pre></div>
+
+<p>无论是“每节点一线程”还是“Executor Pool”，本质上都是生产者-消费者思想的延伸——用“生产 <code>happens-before</code> 消费”的同步关系，精准拿捏整张计算图的并发执行秩序。</p>
+<h4 id="_5">反面教材：不要用互斥锁跨线程强行实现计算图</h4>
+<p>在讲义附带的另一个示例 <a href="https://jyywiki.cn/OS/demos/concurrency/cgraph-mutex">cgraph-mutex</a> 中，展示了一种看似聪明的写法：为图中的每一条边 <code>u -&gt; v</code> 分配一把互斥锁，程序启动时先由 <code>main</code> 函数把所有边锁都 <code>acquire</code> 住，然后让节点 <code>u</code> 算完后去 <code>release</code> 这把锁、节点 <code>v</code> 在开始前去 <code>acquire</code> 这把锁，从而强行卡住顺序。</p>
+<p><strong>请务必注意</strong>：虽然这个程序在特定平台上可能侥幸正常运行，但在 POSIX 线程规范（<code>pthread mutex</code>）中，<strong>在一个线程里加锁、却在另一个线程里解锁属于明确不允许的未定义行为（Undefined Behavior）</strong>。实现同步应当老老实实使用条件变量，切勿滥用互斥锁。</p>
+<hr />
+<h2 id="6">6. 核心要点总结</h2>
+<p><em>(参考时间: 01:15:15)</em></p>
+<ul>
+<li><strong>同步的本质</strong>：互斥解决的是“不并发”（要么 $A \to B$，要么 $B \to A$），而同步解决的是控制事件发生的确定先后顺序（<code>happens-before</code>）。同步让原本一团散沙的异步线程在条件达成时到达一个全局确定的“同步点”，随后再分叉各自执行。</li>
+<li><strong>条件变量与万能模板</strong>：条件变量（<code>cond_wait</code> / <code>cond_signal</code> / <code>cond_broadcast</code>）必须与互斥锁配合使用。<code>cond_wait(&amp;cv, &amp;lk)</code> 会原子地释放锁并进入睡眠，被唤醒后重新夺回锁再返回。坚持使用 <strong><code>while (!sync_cond()) cond_wait(&amp;cv, &amp;lk);</code></strong> 与持锁调用 <strong><code>cond_broadcast(&amp;cv)</code></strong> 的万能模板，就能确保走出循环时“条件必成立且锁在手”，从容应对从同步电路、线程 <code>join</code> 到“打印小鱼”等任意复杂的同步需求。</li>
+<li><strong>生产者-消费者模型</strong>：掌握共享有界缓冲区上的生产者-消费者（Scheduler-Worker）模型，就足以解决 99% 的工程并发问题；验证并发程序时切勿只靠肉眼，应配合脚本或断言做自动化校验，并警惕盲目将 <code>broadcast</code> 替换为 <code>signal</code> 带来的死锁陷阱。</li>
+<li><strong>计算图并行框架</strong>：有向无环图（DAG）是理解并行计算的通用模型，广泛存在于深度学习框架、并行构建工具（<code>Makefile</code>）、动态规划和硬件仿真中。通过为每个节点配置条件变量，或采用固定工作线程的 Executor Pool 模式，就能安全、充分地压榨多核处理器的并行算力。</li>
+</ul>
+<hr />
+<h2 id="_6">附：官方参考与延伸阅读</h2>
+<ul>
+<li><strong>课程实验代码与在线演示</strong>：</li>
+<li><a href="https://jyywiki.cn/OS/demos/concurrency/orchestra">实现乐团同步 (orchestra)</a>（对应第 2 章）</li>
+<li><a href="https://jyywiki.cn/OS/demos/concurrency/producer-consumer">生产者-消费者问题 (producer-consumer)</a>（对应第 4.1 节）</li>
+<li><a href="https://jyywiki.cn/OS/demos/concurrency/fish">奇怪的同步问题 (fish)</a>（对应第 4.2 节）</li>
+<li><a href="https://jyywiki.cn/OS/demos/concurrency/cgraph-mutex">使用互斥锁实现计算图 (cgraph-mutex)</a>（对应第 5.2 节）</li>
+<li><strong>音乐编码 DSL 工具</strong>（对应第 2 章）：</li>
+<li><a href="https://strudel.cc/">Strudel</a></li>
+<li><a href="https://www.hacklily.org/">Hacklily</a></li>
+<li><strong>推荐教材阅读</strong>（对应全章）：</li>
+<li><em>Operating Systems: Three Easy Pieces</em> (OSTEP)：第 30 章 - Condition Variables</li>
+<li><strong>课程主页与版权信息</strong>：</li>
+<li>南京大学《操作系统原理》2026 春季学期讲义：<a href="https://jyywiki.cn/OS/2026/lect15.md">https://jyywiki.cn/OS/2026/lect15.md</a></li>
+<li>课程官方许可：<a href="http://creativecommons.org/licenses/by-nc/4.0/">Creative Commons License: BY-NC 4.0</a></li>
+</ul>
+<hr />
+<p><em>本电子书由 <a href="https://github.com/Luke-Evan/videobook">videobook</a> 流水线生成。课程讲义与幻灯片版权归讲师所有，依 <a href="http://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a> 发布。</em></p>
+    </article>
+
+    <!-- Mermaid 图表引擎初始化 -->
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10.6.1/dist/mermaid.min.js"></script>
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            mermaid.initialize({ startOnLoad: false, theme: prefersDark ? 'dark' : 'default' });
+            
+            // 兼容普通代码块以及丢失 language-mermaid 类名的情况 (CodeHilite 干扰)
+            const codeNodes = document.querySelectorAll('pre code, .highlight code');
+            codeNodes.forEach(function(node) {
+                const text = node.textContent.trim();
+                // 匹配常见的 mermaid 图表前缀
+                if (text.startsWith('graph ') || text.startsWith('sequenceDiagram') || text.startsWith('gantt') || text.startsWith('pie') || text.startsWith('classDiagram') || text.startsWith('stateDiagram') || text.startsWith('mindmap')) {
+                    const tempDiv = document.createElement('div');
+                    tempDiv.className = 'mermaid';
+                    tempDiv.textContent = text;
+                    
+                    // 获取需要替换的最外层父节点 (比如 div.highlight 或者 pre)
+                    const wrapper = node.closest('.highlight') || node.parentNode;
+                    wrapper.replaceWith(tempDiv); 
+                }
+            });
+            
+            // 所有节点转换完成，统一进行图表动态绘制
+            mermaid.run();
+        });
+    </script>
+    <!-- Lightbox：截图点击放大 -->
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const lightbox = document.createElement('div');
+            lightbox.className = 'lightbox';
+            lightbox.innerHTML = '<img alt=""><div class="lightbox-caption"></div>';
+            document.body.appendChild(lightbox);
+            const lbImg = lightbox.querySelector('img');
+            const lbCap = lightbox.querySelector('.lightbox-caption');
+            function openLightbox(src, alt) {
+                lbImg.src = src; lbImg.alt = alt || '';
+                lbCap.textContent = alt || '';
+                lightbox.classList.add('open');
+                document.body.style.overflow = 'hidden';
+            }
+            function closeLightbox() {
+                lightbox.classList.remove('open');
+                lbImg.src = '';
+                document.body.style.overflow = '';
+            }
+            document.querySelectorAll('.screenshot-card img').forEach(function(img) {
+                img.addEventListener('click', function() { openLightbox(img.src, img.alt); });
+            });
+            lightbox.addEventListener('click', closeLightbox);
+            document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeLightbox(); });
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>16 - 并发控制：信号量</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        /* ── 西文自托管字体：CaskaydiaCove Nerd Font Mono（中文无字形，自动回落到下面的 Noto Serif SC） ── */
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/caskaydia-nfm-regular.woff2') format('woff2'); }
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 600; font-display: swap; src: url('fonts/caskaydia-nfm-semibold.woff2') format('woff2'); }
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/caskaydia-nfm-bold.woff2') format('woff2'); }
+
+        /* ── 基础重置 ── */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            color-scheme: light dark;
+            --bg-primary: #f7f7f8;
+            --bg-secondary: #ffffff;
+            --bg-card: #eef0f3;
+            --bg-code: #f2f3f5;
+            --text-primary: #1f2328;
+            --text-strong: #0f172a;
+            --text-secondary: #57606a;
+            --text-muted: #6e7781;
+            --text-inverse: #f0f6fc;
+            --accent: #2563eb;
+            --accent-glow: rgba(37, 99, 235, 0.08);
+            --heading-gradient: linear-gradient(135deg, #2563eb 0%, #7c3aed 50%, #db2777 100%);
+            --code-text: #6d28d9;
+            --border: #d9dce1;
+            --border-subtle: #e7e9ec;
+            --radius: 12px;
+            --shadow: 0 4px 24px rgba(15, 23, 42, 0.08);
+            --shadow-hover: 0 8px 32px rgba(15, 23, 42, 0.12);
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg-primary: #0d1117;
+                --bg-secondary: #161b22;
+                --bg-card: #21262d;
+                --bg-code: #161b22;
+                --text-primary: #e6edf3;
+                --text-strong: #f0f6fc;
+                --text-secondary: #b1bac4;
+                --text-muted: #8b949e;
+                --accent: #58a6ff;
+                --accent-glow: rgba(88, 166, 255, 0.15);
+                --heading-gradient: linear-gradient(135deg, #60a5fa 0%, #a78bfa 50%, #f472b6 100%);
+                --code-text: #c4b5fd;
+                --border: #30363d;
+                --border-subtle: #21262d;
+                --shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+                --shadow-hover: 0 8px 32px rgba(0, 0, 0, 0.5);
+            }
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: 'CaskaydiaCove NFM', 'Inter', 'Noto Serif SC', -apple-system, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.8;
+            font-size: 16px;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ── 文章容器 ── */
+        .book-content {
+            max-width: 780px;
+            margin: 0 auto;
+            padding: 60px 32px 120px;
+        }
+
+        /* ── 标题 ── */
+        h1 {
+            font-size: 2.2em;
+            font-weight: 700;
+            margin: 0 0 12px;
+            background: var(--heading-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: -0.02em;
+        }
+
+        h2 {
+            font-size: 1.5em;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin: 56px 0 20px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        h3 {
+            font-size: 1.2em;
+            font-weight: 600;
+            color: var(--accent);
+            margin: 36px 0 12px;
+        }
+
+        /* ── 段落与文字 ── */
+        p {
+            margin: 0 0 16px;
+            color: var(--text-primary);
+        }
+
+        strong {
+            color: var(--text-strong);
+            font-weight: 600;
+        }
+
+        em {
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+
+        a {
+            color: var(--accent);
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: border-color 0.2s;
+        }
+        a:hover {
+            border-bottom-color: var(--accent);
+        }
+
+        /* ── 引用 ── */
+        blockquote {
+            margin: 24px 0;
+            padding: 16px 20px;
+            background: var(--bg-secondary);
+            border-left: 3px solid var(--accent);
+            border-radius: 0 var(--radius) var(--radius) 0;
+            color: var(--text-secondary);
+        }
+        blockquote p { margin: 0; }
+
+        /* ── 列表 ── */
+        ul, ol {
+            margin: 12px 0 20px 24px;
+            color: var(--text-primary);
+        }
+        li {
+            margin: 6px 0;
+        }
+
+        /* ── 分割线 ── */
+        hr {
+            border: none;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--border), transparent);
+            margin: 48px 0;
+        }
+
+        /* ── 表格 ── */
+        table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            margin: 24px 0;
+            border-radius: var(--radius);
+            overflow: hidden;
+            box-shadow: var(--shadow);
+        }
+        thead {
+            background: var(--bg-card);
+        }
+        th {
+            padding: 12px 16px;
+            font-weight: 600;
+            text-align: left;
+            color: var(--accent);
+            font-size: 0.9em;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        td {
+            padding: 12px 16px;
+            border-top: 1px solid var(--border-subtle);
+        }
+        tbody tr {
+            background: var(--bg-secondary);
+            transition: background 0.15s;
+        }
+        tbody tr:hover {
+            background: var(--bg-card);
+        }
+
+        /* ── 代码 ── */
+        code {
+            font-family: 'CaskaydiaCove NFM', 'JetBrains Mono', monospace;
+            background: var(--bg-code);
+            padding: 2px 7px;
+            border-radius: 5px;
+            font-size: 0.88em;
+            color: var(--code-text);
+        }
+
+        pre {
+            margin: 20px 0;
+            padding: 20px 24px;
+            background: var(--bg-code);
+            border-radius: var(--radius);
+            overflow-x: auto;
+            border: 1px solid var(--border);
+        }
+        pre code {
+            background: none;
+            padding: 0;
+            font-size: 0.9em;
+            color: var(--text-primary);
+        }
+
+        /* ── 视频嵌入卡片 ── */
+        .video-card {
+            margin: 32px 0;
+            border-radius: var(--radius);
+            overflow: hidden;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .video-card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-hover);
+        }
+
+        .video-wrapper {
+            position: relative;
+            padding-bottom: 56.25%; /* 16:9 */
+            height: 0;
+            overflow: hidden;
+        }
+        .video-wrapper iframe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .video-card img {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .video-caption {
+            padding: 12px 16px;
+            font-size: 0.88em;
+            color: var(--text-secondary);
+            text-align: center;
+            line-height: 1.6;
+            margin: 0;
+        }
+        .video-caption a {
+            color: var(--accent);
+        }
+
+        .video-card.fallback {
+            padding: 20px;
+            text-align: center;
+        }
+
+        /* ── Lightbox：截图点击放大 ── */
+        .screenshot-card img { cursor: zoom-in; transition: opacity 0.15s; }
+        .screenshot-card img:hover { opacity: 0.9; }
+        .lightbox {
+            position: fixed; inset: 0; z-index: 999;
+            display: none; align-items: center; justify-content: center;
+            background: rgba(5, 5, 8, 0.92); backdrop-filter: blur(4px);
+            cursor: zoom-out; padding: 24px;
+        }
+        .lightbox.open { display: flex; }
+        .lightbox img {
+            max-width: 96vw; max-height: 90vh;
+            border-radius: 8px; box-shadow: 0 12px 60px rgba(0,0,0,0.7);
+        }
+        .lightbox-caption {
+            position: absolute; bottom: 14px; left: 0; right: 0;
+            text-align: center; color: var(--text-inverse); font-size: 0.85em;
+        }
+
+        /* ── 顶部信息栏 ── */
+        .book-content > blockquote:first-of-type {
+            background: var(--accent-glow);
+            border-left-color: var(--accent);
+            border-radius: var(--radius);
+            margin-bottom: 32px;
+        }
+
+        /* ── 图表居中 ── */
+        .mermaid {
+            display: flex;
+            justify-content: center;
+            margin: 32px 0;
+            overflow-x: auto;
+        }
+
+        /* ── 滚动条 ── */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+        /* ── 响应式 ── */
+        @media (max-width: 640px) {
+            .book-content { padding: 32px 16px 80px; }
+            h1 { font-size: 1.7em; }
+            h2 { font-size: 1.3em; }
+        }
+    </style>
+</head>
+<body>
+    <article class="book-content">
+        <h1 id="16-">16 - 并发控制：信号量</h1>
+<ul>
+<li><strong>课程</strong>：南京大学《操作系统原理》2026 春季学期</li>
+<li><strong>讲师</strong>：蒋炎岩（jyy）</li>
+<li><strong>课程主页</strong>：https://jyywiki.cn/OS/2026/</li>
+<li><strong>官方讲义</strong>：https://jyywiki.cn/OS/2026/lect16.md</li>
+<li><strong>原视频</strong>：https://www.bilibili.com/video/BV1yQogB2Esf/</li>
+<li><strong>版权声明</strong>：CC BY-NC 4.0，署名归南京大学蒋炎岩</li>
+</ul>
+<h2 id="_1">目录</h2>
+<ol>
+<li><a href="#1">回顾与引子：从同步到互斥锁的“越界”用法</a></li>
+<li><a href="#2">信号量实现同步</a></li>
+<li><a href="#3-vs">信号量 v.s. 条件变量：能力边界与工程权衡</a></li>
+<li><a href="#_4">附：官方参考与延伸阅读</a></li>
+</ol>
+<h2 id="1">1. 回顾与引子：从同步到互斥锁的“越界”用法</h2>
+<p><em>(参考时间: 00:00:00)</em></p>
+<h3 id="11">1.1 同步的本质与万能条件变量模板</h3>
+<p>在上一讲中，我们引入了并发编程里非常核心的一个概念——<strong>同步（Synchronization）</strong>。很多同学刚接触并发时会困惑：到底什么叫同步？</p>
+<p>其实同步的直觉非常简单：当你觉得两个异步执行的线程彼此交错、难以理解时，你希望它们能够共同达到一个<strong>全局确定的状态</strong>，也就是所谓的<strong>同步点（Synchronization Point）</strong>。每个同步点都对应着一个针对共享世界全局状态的<strong>同步条件</strong>：在同步条件达成之前，等待该条件的线程不能继续推进；一旦同步条件达成，它们才能越过这个瞬间继续往下执行。这样一来，同步点就在整个并发执行中促成了一组明确的 <strong>happens-before</strong> 关系——所有“条件达成前”的事件都 happens-before 所有“条件达成后”的事件。</p>
+<p>课堂上我们已经见过不少具体的例子：</p>
+<ul>
+<li><strong>时钟上升沿同步</strong>：<code>while (!posedge(clk)) ;</code>。就像乐队指挥一样，指挥棒这一拍落下之前，所有乐手都只能屏息等待；直到上升沿到来的那一瞬间，大家才同时奏响各自的音符。在那一刻，你知道所有线程都在等待同一个信号，没有任何线程能抢跑。</li>
+<li><strong>线程的 drain / join</strong>：<code>while (!all_threads_done()) ;</code>。在最后一个工作线程执行结束的那一瞬间，同步条件达成。在此之前，可能有的线程还在运行、有的已经结束；但只有越过这个同步点之后，调用 <code>join</code> 的线程才能确保所有工作都已完成并继续执行。</li>
+<li><strong>双向约定</strong>：<code>while (!freak_guy_arrived()) ;</code>。不仅是一个线程等另一个线程，两个同学也可以约定“晚上 11:59:59 在大活不见不散”——你等我、我等你，彼此互相等待同一个同步条件。</li>
+<li><strong>生产者-消费者问题</strong>：<code>while (!CAN_PRODUCE) ;</code>。在打印左括号 <code>(</code> 和右括号 <code>)</code> 的例子中，生产者有生产者的同步条件，消费者有消费者的同步条件。</li>
+</ul>
+<p>无论同步条件长什么样，只要你能把条件想清楚，就可以直接套用上一讲总结出来的<strong>万能条件变量模板</strong>：</p>
+<div class="highlight"><pre><span></span><code><span class="c1">// 等待条件满足</span>
+<span class="n">mutex_lock</span><span class="p">(</span><span class="o">&amp;</span><span class="n">lk</span><span class="p">);</span>
+<span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">cond</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">cond_wait</span><span class="p">(</span><span class="o">&amp;</span><span class="n">cv</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">lk</span><span class="p">);</span>
+<span class="p">}</span>
+<span class="c1">// 此时必定持有互斥锁，且断言 cond 为真</span>
+<span class="n">unlock</span><span class="p">(</span><span class="o">&amp;</span><span class="n">lk</span><span class="p">);</span>
+
+<span class="c1">// 当同步条件可能发生改变时</span>
+<span class="n">broadcast</span><span class="p">(</span><span class="o">&amp;</span><span class="n">cv</span><span class="p">);</span>
+</code></pre></div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_01_55.avif" alt="条件变量万能同步模板回顾" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 条件变量万能同步模板回顾<br><a href="https://www.bilibili.com/video/BV1yQogB2Esf/?t=115" target="_blank" rel="noopener">回到原视频 (00:01:55)</a></p>
+</div>
+
+<p>使用这个模板时，我们首先获取互斥锁 <code>lk</code>，然后在一个 <code>while</code> 循环里检查同步条件 <code>cond</code>。只要条件不满足，就调用 <code>cond_wait</code> 释放锁并进入睡眠；一旦被唤醒，线程会重新试图获取这把互斥锁，并再次检查条件。只要你的加锁逻辑正确，无论代码运行到临界区内的哪个位置，或者刚跳出 <code>while</code> 循环准备执行后续操作，这把互斥锁始终是上着的，世界上不可能有其他线程能悄悄篡改你刚刚检查过的共享状态——跳出循环的那一刻，<code>cond</code> 一定为真；如果还在循环体里等待，那 <code>cond</code> 一定为假。而在任何可能让条件发生变化的时刻，只需执行一次 <code>broadcast</code> 唤醒所有等待线程即可。</p>
+<p>上一讲在课堂演示 <code>if</code> 配合 <code>signal</code> 时曾经“翻过车”，教科书（OSTEP）中也详细剖析了那个经典反例。并不是说 <code>if</code> 和 <code>signal</code> 在任何时候都写不对，只是现阶段大家完全没有必要去冒那个险。如果你确实想体验那种不用 <code>while</code> 循环和 <code>broadcast</code> 就能干净利落完成同步的快感，今天我们将引入一个全新的并发控制原语——<strong>信号量（Semaphore）</strong>。接下来，我们从一个非常聪明的想法出发，带着大家从零开始“发明”信号量。</p>
+<h3 id="12">1.2 计算图与一个奇妙的想法：用互斥锁实现同步</h3>
+<p><em>(参考时间: 00:03:34)</em></p>
+<p>上一讲我们讨论过一个非常重要的计算模型——<strong>计算图（Computation Graph）</strong>。它本质上是一个有向无环图（DAG）：每个节点代表一段计算任务，节点之间带有方向的有向边 $u \to v$ 代表依赖关系，即 $u$ 的计算必须 <strong>happens-before</strong> $v$ 的计算。只要没有依赖关系的节点（例如 $x$ 和 $y$），彼此就可以并行执行。这种模型在现实系统中随处可见：程序里的数据流依赖、或是你在 <code>Makefile</code> 里写下 <code>.o</code> 文件依赖 <code>.c</code> 文件、可执行文件又依赖 <code>.o</code> 文件，本质上都是一张计算图。原则上，只要按照拓扑排序的顺序推进计算，整个图就能得到正确的结果。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_03_40.avif" alt="有向无环图与计算图依赖关系" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 有向无环图与计算图依赖关系<br><a href="https://www.bilibili.com/video/BV1yQogB2Esf/?t=220" target="_blank" rel="noopener">回到原视频 (00:03:40)</a></p>
+</div>
+
+<p>用条件变量来实现计算图的同步时，我们的思路是：对于节点 $v$ 的每一条入边 $e_1, e_2, \dots$（即所有指向 $v$ 的前驱节点 $u$），各自设置一个完成条件并等待：</p>
+<div class="highlight"><pre><span></span><code><span class="c1">// 写法一：逐条边等待</span>
+<span class="n">foreach</span><span class="w"> </span><span class="p">(</span><span class="n">u</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">v</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">u_done</span><span class="p">)</span><span class="w"> </span><span class="p">;</span><span class="w"> </span><span class="c1">// 实际需配合 mutex 和 cond_wait</span>
+<span class="p">}</span>
+
+<span class="c1">// 写法二：计数器简化</span>
+<span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">pred_done</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">n_pred</span><span class="p">)</span><span class="w"> </span><span class="p">;</span><span class="w"> </span><span class="c1">// 实际需配合 mutex 和 cond_wait</span>
+</code></pre></div>
+
+<p>为了避免写一长串循环，我们还可以用一个计数器 <code>pred_done</code> 记录已经完成的前驱节点数量：每当一个前驱完成，就把计数器加一，只要 <code>pred_done != n_pred</code>，当前节点就继续等待。</p>
+<div class="highlight"><pre><span></span><code>graph LR
+    A["节点 A (无入边)"] --&gt;|e1| X["节点 X"]
+    B["节点 B (无入边)"] --&gt;|e2| X
+    X --&gt;|e3| Y["节点 Y"]
+</code></pre></div>
+
+<p>但这时，有聪明的同学就会想到一个非常奇妙的主意：既然边 $e: u \to v$ 的核心诉求只是让“$u$ 的结束” happens-before “$v$ 的开始”，那能不能<strong>直接给每条边配一把互斥锁</strong>呢？</p>
+<p>回想一下我们在讲述互斥锁时打过的比方：互斥锁就像桌子上放着的一把钥匙（或者课堂上讲师顺手拿来当道具的这个 Claude Code 小玩具）。想继续执行，就必须拿到桌上的钥匙；做完事情，再把钥匙放回桌上。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_07_53.avif" alt="讲师以桌上小玩具演示互斥锁的“钥匙”隐喻" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 讲师以桌上小玩具演示互斥锁的“钥匙”隐喻<br><a href="https://www.bilibili.com/video/BV1yQogB2Esf/?t=473" target="_blank" rel="noopener">回到原视频 (00:07:53)</a></p>
+</div>
+
+<p>顺着这个“钥匙”模型，这个奇妙的构想是这样运作的：</p>
+<ol>
+<li><strong>主线程（<code>T_main</code>）先没收所有钥匙</strong>：在创建任何工作线程之前，主线程先把计算图里每一条边 $e$ 对应的互斥锁全部 <code>lock(e)</code> 一遍。主线程执行很快，相当于“管理员”在开局前把桌上的所有小玩具统统没收了，桌上空空如也。</li>
+<li><strong>前驱线程（<code>T_u</code>）做完任务放回钥匙</strong>：当节点 $u$ 完成计算后，它对着自己所有的出边 $e$ 执行 <code>unlock(e)</code>（release）。虽然这把锁当初是主线程上的，但现在由 $u$ 把它放回桌上。</li>
+<li><strong>后继线程（<code>T_v</code>）需要钥匙才能开始</strong>：节点 $v$ 在开始自己的 <code>work(v)</code> 之前，会遍历所有指向自己的入边 $e$ 并尝试 <code>lock(e)</code>（acquire）。如果 $u$ 还没算完，钥匙还在 $u$（或管理员）手里，$v$ 就拿不到锁，只能阻塞等待；一旦 $u$ 算完并 <code>unlock(e)</code> 把小玩具放回桌上，$v$ 就能立刻拿到它并开始计算。</li>
+</ol>
+<p>上一讲我们曾强调过“互斥锁不能用来实现同步”，但那有一个隐含前提：<strong>互斥锁的 <code>lock</code> 和 <code>unlock</code> 在同一线程内配对使用</strong>。如果打破这个限制，允许在一个线程 <code>unlock</code>（release），在另一个线程 <code>lock</code>（acquire），那么 <strong>Release-Acquire 天然就构成了一对 happens-before 关系</strong>！</p>
+<p>我们甚至可以直接写出对应的 C 代码（<a href="https://jyywiki.cn/OS/demos/concurrency/cgraph-mutex">使用互斥锁实现计算图</a>）：主线程先 <code>mutex_lock</code> 锁住每条边，然后启动各节点的线程；没有入边的节点由于入边循环为空，不会执行任何 <code>mutex_lock</code>，直接开始工作；有入边的节点则先对每条入边调用 <code>mutex_lock</code>，工作完成后再对每条出边调用 <code>mutex_unlock</code>。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_09_53.avif" alt="cgraph-mutex 示例代码结构" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 cgraph-mutex 示例代码结构<br><a href="https://www.bilibili.com/video/BV1yQogB2Esf/?t=593" target="_blank" rel="noopener">回到原视频 (00:09:53)</a></p>
+</div>
+
+<p>编译并运行这段程序，你会发现它在终端上打印出了完全符合预期的拓扑执行顺序：节点 0 先跑，随后 1、2、3 几乎同时输出，接着 4、5 完成，最后全部结束！</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_11_15.avif" alt="cgraph-mutex 编译运行输出效果" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 cgraph-mutex 编译运行输出效果<br><a href="https://www.bilibili.com/video/BV1yQogB2Esf/?t=675" target="_blank" rel="noopener">回到原视频 (00:11:15)</a></p>
+</div>
+
+<blockquote>
+<p><strong>关键警告</strong>：尽管这个程序在当前环境下能够正常运行，但<strong>千万不要在实际生产代码里用互斥锁这么干！</strong> 按照 POSIX 线程库（<code>pthread_mutex</code>）的规范，对一个锁进行 <code>lock</code> 和 <code>unlock</code> 必须由<strong>同一个线程</strong>成对完成。跨线程解锁在标准中属于典型的 <strong>Undefined Behavior（未定义行为）</strong>——线程库内部往往有各种 fast path 优化，它们都建立在“谁上锁、谁解锁”的假设之上。不过，这个看似“越界”的 hack 却为我们打开了通往今天主角的大门。</p>
+</blockquote>
+<h3 id="13">1.3 从单把钥匙到多把钥匙：信号量的诞生</h3>
+<p><em>(参考时间: 00:12:07)</em></p>
+<p>让我们把刚刚那个“跨越线程传递 token”的操作抽象出来，并用条件变量的视角重新审视它：</p>
+<ul>
+<li><strong>Acquire（拿走桌上的钥匙）</strong>：等待“桌上有钥匙”这个条件成立，然后把钥匙收走——<code>while (!(k == 1)) ; k = 0;</code></li>
+<li><strong>Release（在桌上放回钥匙）</strong>：把钥匙放回桌上——<code>k = 1;</code></li>
+</ul>
+<p>这里的“钥匙”、“玩具”或者说“信号”，本质上都可以理解为现实生活中的一种<strong>进入凭证（Token）</strong>。一旦你把它看作进入凭证，一个非常自然的问题就浮现出来了：<strong>桌子上只能放一把钥匙，为什么不能同时放很多把一模一样的钥匙呢？</strong></p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_13_22.avif" alt="停车场余位示意图：计数型进入凭证" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 停车场余位示意图：计数型进入凭证<br><a href="https://www.bilibili.com/video/BV1yQogB2Esf/?t=802" target="_blank" rel="noopener">回到原视频 (00:13:22)</a></p>
+</div>
+
+<p>现实生活中充满了“多把钥匙”的场景：</p>
+<ul>
+<li><strong>停车场</strong>：门口的电子牌写着“内部停车场余位：2”。如果一个停车场共有 4 个车位，就相当于管理员门口桌上有 4 个一模一样的小玩具。每开进来一辆车，就拿走一个；4 辆车进来后桌上空了，第 5 辆车就必须在闸门外排队等待，直到里面有车开出来归还凭证。</li>
+<li><strong>游泳馆</strong>：游泳馆管理员发给每位入场者一个手环（对应更衣室柜子）。只要手里有手环，就能进入共享的泳池区域；手环发完了，后来的人就得排队，等里面有人游完出来归还手环。</li>
+<li><strong>餐厅</strong>：高峰期去餐厅吃饭，还有空桌就可以直接进；坐满了就得拿号排队，等里面吃完一桌腾出空位。</li>
+</ul>
+<p>于是，我们只需把互斥锁的语义稍作推广，将布尔状态 <code>k</code>（0 或 1）扩展为一个整数计数器 <code>count</code>：</p>
+<ul>
+<li><strong>Acquire</strong>：<code>while (!(count &gt; 0)) ; count--;</code> —— 只要桌上还有钥匙（余位大于 0），就拿走一把并进入；否则等待。</li>
+<li><strong>Release</strong>：<code>count++;</code> —— 放回一把钥匙，或者“变出”一个空车位。</li>
+</ul>
+<p><strong>祝贺你，你刚刚发明了信号量（Semaphore）！</strong></p>
+<p>早在 20 世纪 60 年代，计算机科学先驱 Edsger W. Dijkstra 就提出了信号量机制。在考研或者许多教材中，大家常常听到所谓 <strong>PV 操作</strong>，其中的 <code>P</code> 和 <code>V</code> 源自荷兰语：</p>
+<ul>
+<li><strong>P 操作（Prolaag，意为 <em>try and decrease</em>，亦常称 <code>down</code> / <code>wait</code> / <code>acquire</code>）</strong>：测试计数器是否大于 0，若不满足则等待；一旦满足便将 <code>count</code> 减一——形象地说，就是<strong>“拿走一把钥匙”</strong>或<strong>“吃掉一个车位”</strong>。</li>
+<li><strong>V 操作（Verhoog，意为 <em>increase</em>，亦常称 <code>up</code> / <code>post</code> / <code>signal</code> / <code>release</code>）</strong>：将 <code>count</code> 加一，并唤醒等待者——形象地说，就是<strong>“放回一把钥匙”</strong>或<strong>“变出一个车位”</strong>。</li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_16_36.avif" alt="信号量概念与 PV 操作语义" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 信号量概念与 PV 操作语义<br><a href="https://www.bilibili.com/video/BV1yQogB2Esf/?t=996" target="_blank" rel="noopener">回到原视频 (00:16:36)</a></p>
+</div>
+
+<p>假设我们初始化一个 <code>count = 4</code> 的信号量。线程 <code>T1</code>、<code>T2</code>、<code>T3</code>、<code>T4</code> 依次执行 <code>P</code> 操作，分别看到 <code>count</code> 为 4、3、2、1，全部顺利返回，<code>count</code> 归零。此时如果第 5 个线程 <code>T5</code> 再来执行 <code>P</code> 操作，就会因为 <code>count == 0</code> 而被阻塞在入口处。直到前面的某个线程（比如 <code>T2</code>）游泳结束、执行一次 <code>V</code> 操作归还手环后，<code>T5</code> 才能被唤醒并接手这枚手环继续执行；最终所有线程都离开并执行 <code>V</code> 后，<code>count</code> 重新回到 4。</p>
+<div class="highlight"><pre><span></span><code>graph TD
+    Start["初始: count = 4 (桌上有 4 把钥匙)"] --&gt; P14["T1~T4 执行 P(): 依次拿走钥匙, count 变为 0"]
+    P14 --&gt; P5["T5 执行 P(): count == 0, 阻塞等待"]
+    P5 --&gt; V2["T2 完成任务执行 V(): count++ 变为 1 并唤醒等待线程"]
+    V2 --&gt; P5done["T5 醒来拿走钥匙: count-- 变回 0, 继续执行"]
+    P5done --&gt; Vall["剩余线程全部执行 V(): count 恢复为 4"]
+</code></pre></div>
+
+<blockquote>
+<p><strong>重要提醒（Caveat）</strong>：信号量<strong>只管入口，不管内部</strong>！就像停车场的闸门只负责保证场内车辆总数不超过车位数，当你拿到“进入凭证”通过闸门后，具体把车停在哪个车位、如何避免两辆车同时往同一个车位里倒车，信号量是不负任何责任的。如果线程进入之后在共享内存里随意写入甚至触发未定义行为（corrupt 内存），一切照样会崩溃——内部共享资源的访问依然需要配合互斥锁等机制谨慎协调。</p>
+</blockquote>
+<h3 id="14-api">1.4 信号量的 API 与底层语义</h3>
+<p><em>(参考时间: 00:21:24)</em></p>
+<p>结合上一讲的万能条件变量模板，我们可以极其严谨地写出信号量 <code>P</code> 和 <code>V</code> 的标准实现：</p>
+<div class="highlight"><pre><span></span><code><span class="kt">void</span><span class="w"> </span><span class="nf">P</span><span class="p">(</span><span class="n">sem_t</span><span class="w"> </span><span class="o">*</span><span class="n">sem</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">  </span><span class="c1">// Acquire (Prolaag)</span>
+<span class="w">    </span><span class="n">mutex_lock</span><span class="p">(</span><span class="o">&amp;</span><span class="n">sem</span><span class="o">-&gt;</span><span class="n">lk</span><span class="p">);</span>
+<span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="p">(</span><span class="n">sem</span><span class="o">-&gt;</span><span class="n">count</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">cond_wait</span><span class="p">(</span><span class="o">&amp;</span><span class="n">sem</span><span class="o">-&gt;</span><span class="n">cv</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">sem</span><span class="o">-&gt;</span><span class="n">lk</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="n">sem</span><span class="o">-&gt;</span><span class="n">count</span><span class="o">--</span><span class="p">;</span><span class="w">  </span><span class="c1">// 消耗一个 token (信号)</span>
+<span class="w">    </span><span class="n">mutex_unlock</span><span class="p">(</span><span class="o">&amp;</span><span class="n">sem</span><span class="o">-&gt;</span><span class="n">lk</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="kt">void</span><span class="w"> </span><span class="nf">V</span><span class="p">(</span><span class="n">sem_t</span><span class="w"> </span><span class="o">*</span><span class="n">sem</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w">  </span><span class="c1">// Release (Verhoog)</span>
+<span class="w">    </span><span class="n">mutex_lock</span><span class="p">(</span><span class="o">&amp;</span><span class="n">sem</span><span class="o">-&gt;</span><span class="n">lk</span><span class="p">);</span>
+<span class="w">    </span><span class="n">sem</span><span class="o">-&gt;</span><span class="n">count</span><span class="o">++</span><span class="p">;</span><span class="w">  </span><span class="c1">// 创建一个 token (信号)</span>
+<span class="w">    </span><span class="n">cond_broadcast</span><span class="p">(</span><span class="o">&amp;</span><span class="n">sem</span><span class="o">-&gt;</span><span class="n">cv</span><span class="p">);</span>
+<span class="w">    </span><span class="n">mutex_unlock</span><span class="p">(</span><span class="o">&amp;</span><span class="n">sem</span><span class="o">-&gt;</span><span class="n">lk</span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_21_31.avif" alt="信号量 P 与 V 的标准 API 实现" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 信号量 P 与 V 的标准 API 实现<br><a href="https://www.bilibili.com/video/BV1yQogB2Esf/?t=1291" target="_blank" rel="noopener">回到原视频 (00:21:31)</a></p>
+</div>
+
+<p>从这个定义中，我们可以提炼出理解信号量最核心的两条性质：</p>
+<ol>
+<li><strong>初始化时的 <code>count</code> 等价于预先执行了 <code>count</code> 次 <code>V</code>（Release）</strong>：无论是桌上最初放了几把钥匙，还是停车场最初有几个空车位，都是通过初始化 <code>count</code> 指定的；如果初始需要零把钥匙，把 <code>count</code> 设为 <code>0</code> 即可。</li>
+<li><strong>严格的配对与 happens-before 保证</strong>：如果不算初始自带的 <code>count</code> 个 token，系统里每一个成功的 <code>P</code>（Acquire）都能唯一匹配到一个在它之前发生的 <code>V</code>（Release）。当 <code>P</code> 返回时，它手里一定实打实地消耗了一个存在的 token，而释放那个 token 的 <code>V</code> 操作及其之前的所有内存写入，都严格 <strong>happens-before</strong> 这次 <code>P</code> 返回之后的操作。</li>
+</ol>
+<hr />
+<h2 id="2">2. 信号量实现同步</h2>
+<p><em>(参考时间: 00:22:16)</em></p>
+<p>理解了“桌子、钥匙与计数”的底层模型后，我们来看看如何用信号量优雅地解决各种并发控制与同步问题。</p>
+<h3 id="21">2.1 热身：用信号量实现互斥锁</h3>
+<p><em>(参考时间: 00:22:24)</em></p>
+<p>首先做一个最简单的热身：<strong>信号量天生就可以当互斥锁来用</strong>。你只需要把信号量的计数器初始化为 <code>1</code>（<code>SEM_INIT(1)</code>）——相当于一个只有一个车位的停车场，或者一张只放了一把钥匙的桌子：</p>
+<div class="highlight"><pre><span></span><code><span class="n">sem_t</span><span class="w"> </span><span class="n">sem</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">SEM_INIT</span><span class="p">(</span><span class="mi">1</span><span class="p">);</span>
+<span class="c1">// 只有一个车位的停车场</span>
+<span class="c1">// 只有 🔑 x 1 的桌子</span>
+
+<span class="kt">void</span><span class="w"> </span><span class="nf">lock</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">P</span><span class="p">(</span><span class="o">&amp;</span><span class="n">sem</span><span class="p">);</span><span class="w">  </span><span class="c1">// acquire: get 🔑</span>
+<span class="p">}</span>
+
+<span class="kt">void</span><span class="w"> </span><span class="nf">unlock</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">V</span><span class="p">(</span><span class="o">&amp;</span><span class="n">sem</span><span class="p">);</span><span class="w">  </span><span class="c1">// release: put 🔑</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_22_30.avif" alt="用信号量实现互斥锁" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 用信号量实现互斥锁<br><a href="https://www.bilibili.com/video/BV1yQogB2Esf/?t=1350" target="_blank" rel="noopener">回到原视频 (00:22:30)</a></p>
+</div>
+
+<p>只要 <code>lock</code> 和 <code>unlock</code> 在你的代码路径中正确配对，任何时刻最多只能有一个线程把钥匙拿走、进入临界区；其余线程再调用 <code>P(&amp;sem)</code> 都会阻塞。而一旦出了临界区、调用 <code>V(&amp;sem)</code> 把钥匙放回桌上，计数器变回 <code>1</code>，下一个等待者才能进入。当然，如果你的代码里有个 bug，某条路径不小心连续 <code>unlock</code>（即 <code>V</code>）了两次，那就相当于凭空“变出”了一个不存在的车位，从此之后就会有两辆车同时冲进原本只能停一辆车的临界区，互斥性也就随之被破坏了。</p>
+<p>正因为这种直接的包含关系，我们常说：<strong>“互斥锁是信号量的特例，信号量是互斥锁的扩展（generalization）。”</strong></p>
+<h3 id="22">2.2 信号量的两种典型应用</h3>
+<p><em>(参考时间: 00:24:24)</em></p>
+<p>和条件变量需要时刻思考“全局逻辑表达式是什么”不同，信号量因为建立在“钥匙/玩具”的模型之上，使用它的思维方式是：<strong>想清楚谁负责把钥匙放到桌上（<code>V</code>），谁负责把钥匙从桌上拿走（<code>P</code>）</strong>。由此，信号量最自然地衍生出两种典型应用模式：</p>
+<ol>
+<li><strong>实现一次临时的 happens-before（<code>A → B</code>）</strong>：
+   将信号量初始值设为 <code>s = 0</code>（桌上没有钥匙）。线程 <code>A</code> 先执行完自己的前置操作（例如往缓冲区写入数据），然后执行 <code>V(s)</code> 把钥匙放到桌上；线程 <code>B</code> 如果需要等待 <code>A</code> 完成，只需执行 <code>P(s)</code> 把钥匙取走，之后再安全地读取数据。<code>V(s)</code> 之前的一切操作都 happens-before <code>P(s)</code> 之后的一切操作。这就像两个人交接接力棒，而这个操作在语义上完美合法地实现了我们开篇那个“跨线程 <code>mutex_unlock</code> / <code>mutex_lock</code>”的巧妙想法。</li>
+<li><strong>控制并发数 $\le n$（管理计数型资源）</strong>：
+   将信号量初始值设为 <code>n</code>。无论是限制泳池人数不超过 <code>n</code>、停车场只有 <code>n</code> 个车位、餐厅只有 <code>n</code> 张桌子，还是等待 <code>n</code> 个线程完成任务，只要问题可以抽象为“数数”，信号量都能以极简的代码胜任。</li>
+</ol>
+<h3 id="23-join">2.3 实现线程 join 与任意计算图</h3>
+<p><em>(参考时间: 00:26:39)</em></p>
+<p>让我们把“临时的 happens-before”和“计数”这两种威力应用到<strong>线程 join</strong> 与 <strong>任意计算图</strong> 上。</p>
+<p>先看<strong>线程 join</strong>：主线程创建了 $n$ 个工作线程，必须等到所有工作线程全部执行完毕才能继续（drain）。用信号量至少有两种实现方案（<a href="https://jyywiki.cn/OS/demos/concurrency/join-sem">使用信号量实现线程 join</a>）：</p>
+<ul>
+<li><strong>方案一：为每条依赖边计数（每线程一张桌子）</strong>。为第 $t$ 个工作线程单独配一个初值为 <code>0</code> 的信号量 <code>done[t]</code>。每个工作线程 <code>worker_t</code> 结束时执行 <code>V(&amp;done[t])</code>；主线程则依次执行 <code>P(&amp;done[1]); P(&amp;done[2]); ... P(&amp;done[n]);</code>，集齐所有人的钥匙后再继续。</li>
+<li><strong>方案二：为节点计数（共用一张桌子）</strong>。主线程既然明确知道自己创建了 $n$ 个工作线程，完全不需要建 $n$ 张桌子，只需一个初值为 <code>0</code> 的共享信号量 <code>done</code>！每个工作线程结束时，都往同一张桌上放回一个手环（<code>V(&amp;done)</code>）；主线程则循环执行 $n$ 次 <code>P(&amp;done)</code>，收齐 $n$ 个手环就代表所有工作线程均已结束，可以安全关闭“游泳馆”。由于不在乎线程结束的先后顺序，只要总数够了就能放行，这种写法显然更加节省空间。</li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_27_35.avif" alt="join-sem 代码对比：逐边计数与节点计数" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 join-sem 代码对比：逐边计数与节点计数<br><a href="https://www.bilibili.com/video/BV1yQogB2Esf/?t=1655" target="_blank" rel="noopener">回到原视频 (00:27:35)</a></p>
+</div>
+
+<p>在主函数中创建 4 个各自 <code>sleep(1)</code> 的工作线程并运行两种实现，屏幕上都会准确地先打印 4 个工作线程的启动与结束信息，随后才输出 <code>workers joined</code>。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_29_22.avif" alt="join-sem 计数版运行结果演示" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 join-sem 计数版运行结果演示<br><a href="https://www.bilibili.com/video/BV1yQogB2Esf/?t=1762" target="_blank" rel="noopener">回到原视频 (00:29:22)</a></p>
+</div>
+
+<p>同样的思想可以无缝推广到<strong>任意计算图（DAG）</strong>（<a href="https://jyywiki.cn/OS/demos/concurrency/cgraph-sem">使用信号量实现计算图</a>）：</p>
+<ul>
+<li><strong>每条边一个信号量</strong>：对于边 $e: u \to v$，$T_u$ 在 <code>work(u)</code> 结束后执行 <code>V(e)</code>，$T_v$ 在 <code>work(v)</code> 开始前对所有入边执行 <code>P(e)</code>。这正是开篇那个 <code>cgraph-mutex</code> hack 的合法版本！</li>
+<li><strong>每个节点一个信号量</strong>：为每个节点 $v$ 分配一个初值为 <code>0</code> 的信号量 <code>v-&gt;sem</code>。线程 $T_v$ 启动后，统计自己有多少条入边，就在自己的 <code>v-&gt;sem</code> 上连续执行多少次 <code>P(&amp;v-&gt;sem)</code>——它不关心前驱们按什么顺序算完，只要收齐和入边数量相等的钥匙就可以开始 <code>work(v)</code>；算完之后，再遍历自己的所有出边 $v \to w$，分别往后继节点 $w$ 的桌子上放一把钥匙（<code>V(&amp;w-&gt;sem)</code>）。</li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_32_15.avif" alt="cgraph-sem 节点计数实现与运行输出" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 cgraph-sem 节点计数实现与运行输出<br><a href="https://www.bilibili.com/video/BV1yQogB2Esf/?t=1935" target="_blank" rel="noopener">回到原视频 (00:32:15)</a></p>
+</div>
+
+<p>运行 <code>cgraph-sem</code>，输出顺序同样是严格的拓扑序（0 先执行，随后 1、2、3 并行，接着 4、5 完成）。在这个问题上，信号量用比条件变量更少的代码量、更直观的依赖传递实现了正确同步。不过从工程习惯上讲，条件变量让你把同步条件写成显式的逻辑表达式，某种意义上更容易通过静态审视来验证；而信号量则要求你在脑海里构建清晰的“桌子—钥匙—人”映射模型，一旦映射对了，用起来就会极其顺手。</p>
+<h3 id="24-">2.4 杀手级应用：优雅实现生产者-消费者问题</h3>
+<p><em>(参考时间: 00:34:27)</em></p>
+<p>信号量真正意义上的“杀手级应用（killer application）”，是<strong>极其优雅、极其对称地解决生产者-消费者问题</strong>（<a href="https://jyywiki.cn/OS/demos/concurrency/pc-sem">使用信号量实现生产者-消费者问题</a>）。</p>
+<p>在上一讲用条件变量写生产者-消费者时，我们特意演示了用 <code>if</code> 和 <code>signal</code> 是如何翻车的——为了保证正确性，最稳妥的做法是上锁、<code>while</code> 循环等待再用 <code>broadcast</code> 唤醒。但很多同学心里总觉得 <code>broadcast</code> 会唤醒不该唤醒的线程、有点浪费性能，而且写起来也显得有些笨重。现在请看信号量的版本：</p>
+<div class="highlight"><pre><span></span><code><span class="n">sem_t</span><span class="w"> </span><span class="n">empty</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">SEM_INIT</span><span class="p">(</span><span class="n">depth</span><span class="p">);</span>
+<span class="n">sem_t</span><span class="w"> </span><span class="n">fill</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">SEM_INIT</span><span class="p">(</span><span class="mi">0</span><span class="p">);</span>
+
+<span class="kt">void</span><span class="w"> </span><span class="nf">T_produce</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">P</span><span class="p">(</span><span class="o">&amp;</span><span class="n">empty</span><span class="p">);</span><span class="w"> </span><span class="n">printf</span><span class="p">(</span><span class="s">"("</span><span class="p">);</span><span class="w"> </span><span class="n">V</span><span class="p">(</span><span class="o">&amp;</span><span class="n">fill</span><span class="p">);</span><span class="w"> </span><span class="p">}</span>
+<span class="kt">void</span><span class="w"> </span><span class="nf">T_consume</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">P</span><span class="p">(</span><span class="o">&amp;</span><span class="n">fill</span><span class="p">);</span><span class="w">  </span><span class="n">printf</span><span class="p">(</span><span class="s">")"</span><span class="p">);</span><span class="w"> </span><span class="n">V</span><span class="p">(</span><span class="o">&amp;</span><span class="n">empty</span><span class="p">);</span><span class="w"> </span><span class="p">}</span>
+</code></pre></div>
+
+<p>这段代码对称得令人拍案叫绝！为了彻底理解它为什么绝对正确，这次不要再套用“停车场”的比喻了，请换成<strong>“两个口袋 / 两张桌子搬球”</strong>的模型：</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_34_36.avif" alt="生产者-消费者双信号量搬球模型" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 生产者-消费者双信号量搬球模型<br><a href="https://www.bilibili.com/video/BV1yQogB2Esf/?t=2076" target="_blank" rel="noopener">回到原视频 (00:34:36)</a></p>
+</div>
+
+<p>想象我们有一个容量为 <code>depth</code>（比如 <code>4</code>）的缓冲区，以及两张桌子（或者两个口袋）：</p>
+<ul>
+<li>一张桌子叫 <strong><code>empty</code></strong>，初始放着 <code>depth</code>（<code>4</code>）个小球。<strong><code>empty</code> 上的每一个小球，都代表缓冲区里有一个空槽位可供写入。</strong></li>
+<li>另一张桌子叫 <strong><code>fill</code></strong>，初始是空的（<code>0</code> 个小球）。<strong><code>fill</code> 上的每一个小球，都代表缓冲区里有一个已经写好、可供读取的数据。</strong></li>
+</ul>
+<p>现在我们跟踪系统的动态演化过程：</p>
+<ol>
+<li><strong>初始状态</strong>：<code>empty</code> 桌上有 4 个球，<code>fill</code> 桌上有 0 个球。此时任何消费者线程调用 <code>P(&amp;fill)</code> 都会阻塞，因为没有球可拿；只有生产者线程调用 <code>P(&amp;empty)</code> 能成功。</li>
+<li><strong>生产者取球并进入“生产中”状态</strong>：某个生产者 <code>T_produce</code> 执行 <code>P(&amp;empty)</code> 成功，拿走了一个代表空槽位的球。此时虽然这个球从桌面上消失了，但系统里多出了一个<strong>正在生产的生产者线程</strong>（<code>P_hold</code>）。因为 <code>P(&amp;empty)</code> 返回 strictly happens-before 生产动作（<code>printf("(")</code> 或写入缓冲区），而生产动作又 strictly happens-before <code>V(&amp;fill)</code>，所以这个线程“吃掉”了一个球之后，最终（eventually）一定会往缓冲区填上一个数据，并在另一张桌子 <code>fill</code> 上放下一个球。如果同时有多个生产者各自通过 <code>P(&amp;empty)</code> 拿走了球，它们就会并行地往各自占到的槽位里生产数据，互不干扰。</li>
+<li><strong>交接给消费者</strong>：当生产者打印完 <code>(</code>（写完数据）并执行 <code>V(&amp;fill)</code> 后，<code>fill</code> 桌上多了一个球。此时正在等待的消费者 <code>T_consume</code> 就能通过 <code>P(&amp;fill)</code> 拿走这个球，进入“消费中”状态（<code>C_hold</code>），打印 <code>)</code>（取出数据），最后执行 <code>V(&amp;empty)</code> 把球放回 <code>empty</code> 桌。</li>
+</ol>
+<p>整个系统在任意时刻都严格满足一个<strong>全局不变量（Invariant）</strong>：</p>
+<p>$$\text{empty} + \text{fill} + P_{\text{hold}} + C_{\text{hold}} = \text{depth}$$</p>
+<p>其中 $P_{\text{hold}}$ 是已经通过 <code>P(&amp;empty)</code> 但尚未执行 <code>V(&amp;fill)</code> 的生产者线程数，$C_{\text{hold}}$ 是已经通过 <code>P(&amp;fill)</code> 但尚未执行 <code>V(&amp;empty)</code> 的消费者线程数。每一轮 <code>V → P</code> 都是一次精确的“拿球/放球”配对。</p>
+<div class="highlight"><pre><span></span><code>graph LR
+    E["empty 桌子 (初始: depth 个球)"] --&gt;|"P(&amp;empty) 拿走空槽位凭证"| Prod["生产者生产中 (P_hold)"]
+    Prod --&gt;|"V(&amp;fill) 放入已填充凭证"| F["fill 桌子 (初始: 0 个球)"]
+    F --&gt;|"P(&amp;fill) 拿走数据凭证"| Cons["消费者消费中 (C_hold)"]
+    Cons --&gt;|"V(&amp;empty) 归还空槽位凭证"| E
+</code></pre></div>
+
+<blockquote>
+<p><strong>注意并发细节</strong>：在这个模型里，多个生产者和多个消费者之间是<strong>并行</strong>执行实际的生产/消费动作的！示例代码中 <code>printf</code> 本身是线程安全的，所以直接并发调用 <code>printf("(")</code> 和 <code>printf(")")</code> 没有问题；但如果你在真实项目里操作自己写的环形队列或链表缓冲区，<strong>取球、放球之间依然需要用一把互斥锁保护缓冲区内部的数据结构</strong>（信号量只管准入数量，不管容器内部并发安全）。</p>
+</blockquote>
+<p>运行 <code>pc-sem</code> 示例程序（代码中创建了 8 对生产者和消费者线程），分别测试括号嵌套深度 <code>depth</code> 为 <code>1</code>、<code>2</code>、<code>3</code> 的情况，可以看到无论怎么高并发压测，输出的括号序列都严格合法且嵌套深度受控。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_43_16.avif" alt="pc-sem 代码与不同缓冲区深度的运行输出" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 pc-sem 代码与不同缓冲区深度的运行输出<br><a href="https://www.bilibili.com/video/BV1yQogB2Esf/?t=2596" target="_blank" rel="noopener">回到原视频 (00:43:16)</a></p>
+</div>
+
+<hr />
+<h2 id="3-vs">3. 信号量 v.s. 条件变量：能力边界与工程权衡</h2>
+<p><em>(参考时间: 00:44:44)</em></p>
+<p>到目前为止，信号量似乎既简洁又优雅。但既然有了信号量，我们还需要条件变量吗？什么时候该用信号量，什么时候又必须请出条件变量？</p>
+<p>答案取决于你的问题<strong>能不能干净地映射成“桌子上放钥匙”的计数模型</strong>。在计算图、线程 join 和基础的生产者-消费者问题中，信号量表现优异；但一旦同步条件不再单纯是一个计数器，条件变量“万能但略显繁琐”的真正价值就体现出来了。</p>
+<h3 id="31-_">3.1 当同步条件无法化约为“计数”：以 <code>&lt;&gt;&lt;_</code> 状态机为例</h3>
+<p><em>(参考时间: 00:45:25)</em></p>
+<p>回顾上一讲的经典同步题目：有三类线程，分别在死循环里打印 <code>&lt;</code>、<code>&gt;</code> 和 <code>_</code>，我们需要同步它们，使得屏幕上只能连续输出 <code>&lt;&gt;&lt;_</code> 和 <code>&gt;&lt;&gt;_</code> 这两种模式的组合。</p>
+<p>上次课我们为这个问题画过一个状态机：系统从初始状态出发，先打印 <code>&lt;</code>（或 <code>&gt;</code>），再打印 <code>&gt;</code>（或 <code>&lt;</code>），接着再打印 <code>&lt;</code>（或 <code>&gt;</code>），最后打印 <code>_</code> 回到初始状态。用条件变量来实现时，思维非常直接：只要维护当前所处的状态，判断“当前状态是否允许打印我这个字符”即可。例如在初始状态时，所有打印 <code>&lt;</code> 和 <code>&gt;</code> 的线程同步条件都为真，大家谁抢到锁谁先打，随后推动状态机转移。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_45_37.avif" alt="<><_ 打印问题状态机回顾" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 <><_ 打印问题状态机回顾<br><a href="https://www.bilibili.com/video/BV1yQogB2Esf/?t=2737" target="_blank" rel="noopener">回到原视频 (00:45:37)</a></p>
+</div>
+
+<p>但如果强行用信号量来实现这个状态机，你立刻就会卡壳：<strong>在这个问题里，到底什么是桌子，什么是钥匙？</strong></p>
+<p>困难的根源在于，初始状态下可以打印 <code>&lt;</code> <strong>或者</strong> <code>&gt;</code>——这种<strong>“或（OR）”</strong>的二选一同步语义，是单个信号量无法直接表达的！</p>
+<p>当然，硬要用信号量也不是完全写不出来。比如效仿计算图的思路，为 <code>&lt;</code>、<code>&gt;</code>、<code>_</code> 三类线程分别配一个专属信号量：每个线程先 <code>P</code> 自己对应的许可，打印完后检查当前状态决定接下来该 <code>V</code> 谁；当发现处于初始状态、“<code>&lt;</code> 或 <code>&gt;</code> 都可以打印”时，干脆抛一枚硬币，以 $1/2$ 的概率执行 <code>V(&amp;sem_lt)</code> 或 $1/2$ 的概率执行 <code>V(&amp;sem_gt)</code>。但你看，这已经明显开始别扭了：信号量只能等待<strong>某一个计数器</strong>，而条件变量可以等待<strong>关于全局状态的任意逻辑表达式</strong>（哪怕这个条件需要扫描整个共享数据结构）。</p>
+<h3 id="32-vs">3.2 哲学家吃饭问题：条件变量 vs. 信号量的两次“变通”</h3>
+<p><em>(参考时间: 00:48:30)</em></p>
+<p>为了把信号量的局限性看透，我们来研究 Dijkstra 本人于 1960 年代提出的另一个并发经典问题——<strong>哲学家吃饭问题（Dining Philosophers）</strong>（<a href="https://jyywiki.cn/OS/demos/concurrency/philosophers">哲学家吃饭问题</a>）。</p>
+<p>有 $N$ 位（通常是 5 位）哲学家围坐在一张圆桌旁，每个人面前都有一份餐食，每两位哲学家之间放着一把叉子，桌上总共 5 把叉子。（之所以用叉子而不是筷子，是因为问题提出者当时不吃中餐，而西方吃饭必须同时拿起左手和右手两把叉子才行。）每位哲学家的生命周期都是一个死循环：有时思考（思考时不需要叉子），有时吃饭——吃饭前必须同时获得左手和右手的叉子，吃完后再把两把叉子放回桌上，让旁边的哲学家有机会吃。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_48_40.avif" alt="哲学家吃饭问题示意图" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 哲学家吃饭问题示意图<br><a href="https://www.bilibili.com/video/BV1yQogB2Esf/?t=2920" target="_blank" rel="noopener">回到原视频 (00:48:40)</a></p>
+</div>
+
+<p>我们先看问题的基本代码框架：系统创建 <code>N</code> 个哲学家线程，设每个线程编号为 <code>tid</code>，其右手叉子编号为 <code>rhs = tid</code>，左手叉子编号为 <code>lhs = (tid + N - 1) % N</code>（即模 <code>N</code> 意义下的 <code>tid - 1</code>）。我们需要在吃饭前后插入合适的同步代码。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_49_40.avif" alt="哲学家吃饭问题代码框架" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 哲学家吃饭问题代码框架<br><a href="https://www.bilibili.com/video/BV1yQogB2Esf/?t=2980" target="_blank" rel="noopener">回到原视频 (00:49:40)</a></p>
+</div>
+
+<h4 id="_2">解法一：条件变量（闭着眼睛写都能拿满分的通关密码）</h4>
+<p>如果你用条件变量，几乎不需要动脑筋——用讲师的话说，<strong>“期末考试 20 分的并发编程大题 100% 会考类似的题，这就是通关密码”</strong>：</p>
+<div class="highlight"><pre><span></span><code><span class="n">mutex_lock</span><span class="p">(</span><span class="o">&amp;</span><span class="n">lk</span><span class="p">);</span>
+<span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="p">(</span><span class="n">avail</span><span class="p">[</span><span class="n">lhs</span><span class="p">]</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">avail</span><span class="p">[</span><span class="n">rhs</span><span class="p">]))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">cond_wait</span><span class="p">(</span><span class="o">&amp;</span><span class="n">cv</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">lk</span><span class="p">);</span>
+<span class="p">}</span>
+<span class="c1">// 循环退出时一定持有锁，且左右手叉子均可用</span>
+<span class="n">avail</span><span class="p">[</span><span class="n">lhs</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">avail</span><span class="p">[</span><span class="n">rhs</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="n">mutex_unlock</span><span class="p">(</span><span class="o">&amp;</span><span class="n">lk</span><span class="p">);</span>
+
+<span class="c1">// 吃饭...</span>
+
+<span class="n">mutex_lock</span><span class="p">(</span><span class="o">&amp;</span><span class="n">lk</span><span class="p">);</span>
+<span class="n">avail</span><span class="p">[</span><span class="n">lhs</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">avail</span><span class="p">[</span><span class="n">rhs</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="n">cond_broadcast</span><span class="p">(</span><span class="o">&amp;</span><span class="n">cv</span><span class="p">);</span>
+<span class="n">mutex_unlock</span><span class="p">(</span><span class="o">&amp;</span><span class="n">lk</span><span class="p">);</span>
+</code></pre></div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_52_20.avif" alt="条件变量解决哲学家吃饭问题代码" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 条件变量解决哲学家吃饭问题代码<br><a href="https://www.bilibili.com/video/BV1yQogB2Esf/?t=3140" target="_blank" rel="noopener">回到原视频 (00:52:20)</a></p>
+</div>
+
+<p>为什么这段代码一定对？因为所有判断和状态修改都在同一把互斥锁 <code>lk</code> 的保护下原子地检查、并同时把两把叉子置为不可用（<code>0</code>）。吃完放回叉子时调用 <code>cond_broadcast(&amp;cv)</code>，所有正在等的线程自己醒来重新进入 <code>while</code> 循环检查条件——条件满足的继续，不满足的继续睡。只需两分钟写完，逻辑清晰、绝无死锁，哪怕未来需求改成“1 号哲学家需要同时拿 1、2、4 号三把叉子”，这段代码也只需改一下 <code>while</code> 里的条件表达式，扩展性极强。</p>
+<blockquote>
+<p><strong>工程哲学</strong>：做系统（Systems）的第一原则永远是<strong>先写简单、干净、绝对正确的方案</strong>。如果未来真遇到了性能瓶颈，再去用性能分析工具（profiler）定位具体是哪条路径、哪种 workload 拖慢了速度，做针对性优化；绝不能一上来就为了臆想的性能放弃可读性与正确性。</p>
+</blockquote>
+<h4 id="_3">解法二：信号量的直接尝试（以及它的死锁灾难）</h4>
+<p>现在我们试试用信号量。初看之下似乎更简单：把每把叉子直接变成一个初值为 <code>1</code> 的信号量 <code>sem[0..N-1]</code>，想吃饭就依次拿左、右两把叉子：</p>
+<div class="highlight"><pre><span></span><code><span class="n">P</span><span class="p">(</span><span class="o">&amp;</span><span class="n">sem</span><span class="p">[</span><span class="n">lhs</span><span class="p">]);</span>
+<span class="n">P</span><span class="p">(</span><span class="o">&amp;</span><span class="n">sem</span><span class="p">[</span><span class="n">rhs</span><span class="p">]);</span>
+<span class="c1">// 吃饭...</span>
+<span class="n">V</span><span class="p">(</span><span class="o">&amp;</span><span class="n">sem</span><span class="p">[</span><span class="n">lhs</span><span class="p">]);</span>
+<span class="n">V</span><span class="p">(</span><span class="o">&amp;</span><span class="n">sem</span><span class="p">[</span><span class="n">rhs</span><span class="p">]);</span>
+</code></pre></div>
+
+<p>互斥性确实保证了：当一个哲学家从两个 <code>P</code> 返回时，他手里的两把叉子绝不可能同时被别人拿到。<strong>但它对吗？</strong></p>
+<p>试想一下如果调度器恰好让 5 位哲学家<strong>同时</strong>拿起了各自左手的叉子：A 拿走 2 号、B 拿走 3 号、C 拿走 4 号、D 拿走 5 号、E 拿走 1 号。此时桌上已经一把叉子都不剩了！接下来所有人同时伸手去拿右手的叉子，全部阻塞在第二个 <code>P(&amp;sem[rhs])</code> 上，等待左边的人放手——然而谁也吃不到饭、谁也不会放手，系统陷入了彻底的<strong>死锁（Deadlock）</strong>（循环等待）。</p>
+<p>在真实演示中运行这段代码（每拿起一把叉子打印 <code>+</code>，放下打印 <code>-</code>），往往第一轮刚起步，每位哲学家就各拿了一把叉子，甚至还没有任何人吃上一口饭，终端输出就彻底卡死不动了！</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_58_08.avif" alt="信号量直接尝试导致死锁的运行演示" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 信号量直接尝试导致死锁的运行演示<br><a href="https://www.bilibili.com/video/BV1yQogB2Esf/?t=3488" target="_blank" rel="noopener">回到原视频 (00:58:08)</a></p>
+</div>
+
+<h4 id="workaround-1table-n-1">Workaround 1：从桌子上赶走一个人（<code>table = N - 1</code>）</h4>
+<p>为了修补这个死锁漏洞，前人想出了一个利用数学性质的巧妙办法：既然 5 个人每人举起 1 把叉子才会死锁，那我们再在餐桌外围摆一个额外的信号量 <code>table</code>，初始值设为 <code>N - 1</code>（即 <code>4</code>）：</p>
+<ul>
+<li>想吃饭前，必须先执行 <code>P(&amp;table)</code> 拿到“上桌许可”才能坐上餐桌去拿叉子；</li>
+<li>吃完放下叉子后，执行 <code>V(&amp;table)</code> 离开餐桌。</li>
+</ul>
+<p>由于任何时刻最多只有 4 个人在桌上，而桌上有 5 把叉子，根据抽屉原理，哪怕 4 个人同时举起左手的叉子，也必然至少有 1 个人的右手边还空着一把叉子！他一定能顺利吃完并释放资源，从而打破循环等待。长时间运行带有 <code>table</code> 信号量的程序，系统再也不会卡死。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_00_02.avif" alt="限制最多 4 人上桌（table = N-1）的信号量解法" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 限制最多 4 人上桌（table = N-1）的信号量解法<br><a href="https://www.bilibili.com/video/BV1yQogB2Esf/?t=3602" target="_blank" rel="noopener">回到原视频 (01:00:02)</a></p>
+</div>
+
+<h4 id="workaround-2lock-ordering">Workaround 2：破坏对称性（Lock Ordering）</h4>
+<p>另一个修复死锁的办法同样有名：<strong>锁排序（Lock Ordering）</strong>。所有哲学家按“先左手、再右手”这种对称协议去拿叉子是造成环状等待的根源。如果我们打破对称性，给所有叉子编上号，规定<strong>“每个人永远先申请编号较小的叉子，再申请编号较大的叉子”</strong>——对于 5 位哲学家而言，前 4 位依然是先拿右手再拿左手（编号小到大），唯独最后一位哲学家变成了先拿左手（1 号）再拿右手（5 号）。只需增加判断 <code>lhs</code> 和 <code>rhs</code> 大小的几行代码，死锁立刻消失。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_03_10.avif" alt="Lock Ordering 按叉子编号从小到大申请的运行演示" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Lock Ordering 按叉子编号从小到大申请的运行演示<br><a href="https://www.bilibili.com/video/BV1yQogB2Esf/?t=3790" target="_blank" rel="noopener">回到原视频 (01:03:10)</a></p>
+</div>
+
+<blockquote>
+<p><strong>编者说明</strong>：关于 Lock Ordering 为何能严格消除死锁（破坏资源分配图中的环路），讲师将在后续“并发 Bug 与死锁”一讲中给出完整证明，此处先保留课堂留给读者的思考题。</p>
+</blockquote>
+<h3 id="33-">3.3 为什么这不算“成功”？以加强版生产者-消费者为例</h3>
+<p><em>(参考时间: 01:04:25)</em></p>
+<p>看到这里，你或许会觉得上面的“赶走一个人”或者“叉子编号”很聪明，像是考场上能拿高分的奇思妙想。但讲师的评价却很明确：<strong>“不！这不算‘成功’，这只是 Workaround（权宜之计 / 打补丁）。”</strong></p>
+<p>为什么？因为上述两种信号量写法的<strong>正确性都没有直接写在代码里</strong>，而是严重依赖于代码之外的额外数学证明或特定假设：</p>
+<ul>
+<li>Lock Ordering 作为工业界广泛认可的通用定理，用来防死锁是完全可靠的；</li>
+<li>但像“从桌子上赶走一个人”这种高度依赖问题特定数值约束的技巧，只要需求稍有变化就会瞬间失效——例如一旦要求某位哲学家必须同时拿 1、2、4 号叉子，<code>N - 1</code> 的把戏立刻破产。</li>
+</ul>
+<p>Systems 工程追求的是随着系统规模不断长大依然<strong>绝对正确（absolutely correct）</strong>且可维护的方案。当你发现用信号量解决一个问题越来越别扭、需要不断打补丁时，就应该果断放弃信号量，换回条件变量或其他更合适的抽象。</p>
+<p>正如教科书 <em>Operating Systems: Three Easy Pieces</em> (OSTEP) 第 31 章中所言：</p>
+<blockquote>
+<p><em>"One could view semaphores as a generalization of locks..."</em></p>
+</blockquote>
+<p>信号量确实是锁的推广，但<strong>它绝不是条件变量的推广</strong>！</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_06_20.avif" alt="OSTEP 教科书引文与概念关系图" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 OSTEP 教科书引文与概念关系图<br><a href="https://www.bilibili.com/video/BV1yQogB2Esf/?t=3980" target="_blank" rel="noopener">回到原视频 (01:06:20)</a></p>
+</div>
+
+<p>我们再看一个极其真实的工程场景——<strong>加强版生产者-消费者问题</strong>。基础版的 <code>put(x)</code> 和 <code>get()</code> 只有两个线程角色，用信号量 <code>empty</code> 和 <code>fill</code> 堪称完美；但现在如果在生产环境中需要支持优雅停机与重启，增加另外两类操作：</p>
+<ul>
+<li><code>close()</code>：要求暂停整个队列——正在生产或消费的线程要把手头那一步做完，但之后所有新的 <code>put</code> 和 <code>get</code> 都不准再进入，并且 <code>close()</code> 要等待系统彻底清空、安静下来才返回；</li>
+<li><code>open()</code>：重新开启队列，允许恢复生产和消费。</li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_07_15.avif" alt="加强版生产者-消费者问题（增加 close 与 open）" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 加强版生产者-消费者问题（增加 close 与 open）<br><a href="https://www.bilibili.com/video/BV1yQogB2Esf/?t=4035" target="_blank" rel="noopener">回到原视频 (01:07:15)</a></p>
+</div>
+
+<p>用信号量写死的 <code>P(&amp;empty) → put → V(&amp;fill)</code> 立刻就会遇到和 <code>&lt;&gt;&lt;_</code> 相同的绝境：你既不能同时对 <code>empty</code> 和 <code>closed</code> 两个信号量做“二选一”的 <code>P</code> 操作，也无法优雅地处理“有 pending close 请求时拒绝新任务、等存量任务排空”的状态流转。</p>
+<p>而换成<strong>条件变量</strong>，一切就水到渠成：你只需在受互斥锁保护的全局状态里多加几个状态标志（如 <code>closing</code>、<code>closed</code>、<code>active_workers</code> 等）。<code>put()</code> 和 <code>get()</code> 只需在同步条件里加上 <code>!closing &amp;&amp; !closed</code>；<code>close()</code> 置位 <code>closing</code> 并 <code>broadcast</code>，然后等待所有活跃任务归零再切换为 <code>closed</code>；最后 <code>can_reopen = 1</code> 时 <code>open()</code> 便可安全重启。无论业务条件多么错综复杂，在条件变量眼里，它永远只是<strong>全局状态的一个确定布尔函数</strong>。</p>
+<h3 id="34">3.4 用信号量实现条件变量为何如此棘手？</h3>
+<p><em>(参考时间: 01:09:57)</em></p>
+<p>我们已经看到，用条件变量实现信号量只需要寥寥十来行代码，几乎一眼就能看穿正确性；那么反过来，<strong>能不能用信号量去实现条件变量呢？</strong></p>
+<p>这正是 OSTEP 第 31 章留下的著名思考题。Andrew D. Birrell 在 2003 年发表的经典技术报告 <em>Implementing Condition Variables with Semaphores</em> 开篇就警告过：</p>
+<blockquote>
+<p><em>"Implementing condition variables out of a simple primitive like semaphores is surprisingly tricky."</em></p>
+</blockquote>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_10_42.avif" alt="Birrell 2003 报告引文与用信号量实现条件变量的错误尝试" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Birrell 2003 报告引文与用信号量实现条件变量的错误尝试<br><a href="https://www.bilibili.com/video/BV1yQogB2Esf/?t=4242" target="_blank" rel="noopener">回到原视频 (01:10:42)</a></p>
+</div>
+
+<p>我们来亲手踩一遍这个坑，看看直觉为什么会出错。调用 <code>cond_wait(cv, mutex)</code> 时，调用方已经持有互斥锁 <code>mutex</code>，我们需要做两件事：释放 <code>mutex</code> 并进入睡眠；醒来后再重新获取 <code>mutex</code>。注意，<strong>绝不能先睡眠再解锁</strong>，否则线程抱着锁睡着了，全天下再也没有任何线程能拿到这把锁来把条件改真！</p>
+<p>于是，一个看起来非常符合逻辑的“直觉实现”诞生了：</p>
+<div class="highlight"><pre><span></span><code><span class="c1">// ⚠️ 错误示例：存在唤醒丢失（Lost Wakeup）竞态！</span>
+<span class="kt">void</span><span class="w"> </span><span class="nf">wait</span><span class="p">(</span><span class="n">cond_t</span><span class="w"> </span><span class="o">*</span><span class="n">cv</span><span class="p">,</span><span class="w"> </span><span class="n">mutex_t</span><span class="w"> </span><span class="o">*</span><span class="n">mutex</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">cv</span><span class="o">-&gt;</span><span class="n">nwait</span><span class="o">++</span><span class="p">;</span><span class="w">         </span><span class="c1">// 登记：多了一个等待者</span>
+<span class="w">    </span><span class="n">mutex_unlock</span><span class="p">(</span><span class="n">mutex</span><span class="p">);</span><span class="w"> </span><span class="c1">// 先释放外层互斥锁</span>
+<span class="w">    </span><span class="n">P</span><span class="p">(</span><span class="o">&amp;</span><span class="n">cv</span><span class="o">-&gt;</span><span class="n">sleep</span><span class="p">);</span><span class="w">       </span><span class="c1">// 再睡眠等待唤醒</span>
+<span class="w">    </span><span class="n">mutex_lock</span><span class="p">(</span><span class="n">mutex</span><span class="p">);</span><span class="w">   </span><span class="c1">// 醒来后重新加锁</span>
+<span class="p">}</span>
+
+<span class="kt">void</span><span class="w"> </span><span class="nf">broadcast</span><span class="p">(</span><span class="n">cond_t</span><span class="w"> </span><span class="o">*</span><span class="n">cv</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">mutex_lock</span><span class="p">(</span><span class="o">&amp;</span><span class="n">cv</span><span class="o">-&gt;</span><span class="n">lock</span><span class="p">);</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">cv</span><span class="o">-&gt;</span><span class="n">nwait</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span>
+<span class="w">        </span><span class="n">V</span><span class="p">(</span><span class="o">&amp;</span><span class="n">cv</span><span class="o">-&gt;</span><span class="n">sleep</span><span class="p">);</span>
+<span class="w">    </span><span class="n">cv</span><span class="o">-&gt;</span><span class="n">nwait</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="n">mutex_unlock</span><span class="p">(</span><span class="o">&amp;</span><span class="n">cv</span><span class="o">-&gt;</span><span class="n">lock</span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>这段代码看似天衣无缝：只有睡眠期间不持有锁，进出 <code>wait</code> 都由锁保护，等待多少人就往 <code>cv-&gt;sleep</code> 桌上放多少把钥匙。然而在并发调度面前，<strong>这个实现是彻底错误的</strong>！</p>
+<p>问题出在 <code>mutex_unlock(mutex)</code> 和 <code>P(&amp;cv-&gt;sleep)</code> 之间那道微小的缝隙上。请看下面这个反例调度序列：</p>
+<div class="highlight"><pre><span></span><code>sequenceDiagram
+    participant T1 as "线程 T1 (准备 wait)"
+    participant T2 as "线程 T2 (执行 broadcast)"
+    participant T3 as "线程 T3 (另一个等待者)"
+    Note over T1: 持有 mutex, 条件为假
+    T1-&gt;&gt;T1: "cv-&gt;nwait++ (nwait 变为 1)"
+    T1-&gt;&gt;T1: "mutex_unlock(mutex)"
+    Note over T1: 被操作系统抢占！延迟执行 P(&amp;cv-&gt;sleep)
+    T2-&gt;&gt;T2: "将条件置真并调用 broadcast()"
+    T2-&gt;&gt;T2: "看到 nwait == 1, 执行 V(&amp;cv-&gt;sleep) (+1 钥匙), nwait 清零"
+    T3-&gt;&gt;T3: "刚进入 wait 调用 P(&amp;cv-&gt;sleep), 抢走了 T2 释放的钥匙！"
+    Note over T1,T3: T1 终于醒来执行 P(&amp;cv-&gt;sleep)——桌已空, 彻底永久卡死 (唤醒丢失)！
+</code></pre></div>
+
+<p>当 <code>T1</code> 执行完 <code>cv-&gt;nwait++</code> 并释放了 <code>mutex</code>、但还没来得及执行 <code>P(&amp;cv-&gt;sleep)</code> 时，调度器把它切换走了（或者将它的执行延迟了“一万年”）。在这期间，即使没有真正的睡眠者，计数器 <code>nwait</code> 也已经被莫名其妙地加了一。此时如果有 <code>T2</code> 调用 <code>broadcast</code>，就会多执行一次 <code>V(&amp;cv-&gt;sleep)</code> 往桌上多放一把钥匙；而紧接着另一个正准备睡眠的线程 <code>T3</code>（甚至可能是刚想睡的新线程）会直接把这把多出来的钥匙抢走并“吃掉”这次唤醒！结果就是：原本属于某个线程的唤醒被别人吞了，最终导致该唤醒的线程少收到一次唤醒而永久卡死——这就是经典的<strong>唤醒丢失（Lost Wakeup）</strong>。</p>
+<p>正如本课程第一节课就强调过的：排列并发事件交错顺序的验证是一个 NPC 问题，人脑很难穷尽所有角落情况（corner case）。这个案例背后真正的根本困难在于：<strong>条件变量的“释放锁（release）”和“进入睡眠（sleep）”必须是一个不可分割的原子操作</strong>！靠用户态简单的信号量拼装解决不了这个缝隙，真实操作系统（如 Linux）最终是依靠内核提供的 <code>futex</code> 等系统调用原语，才把“检查/释放与入睡”做成原子操作的。</p>
+<h3 id="35-waiter">3.5 终极解法：引入集中式调度线程（Waiter）</h3>
+<p><em>(参考时间: 01:17:53)</em></p>
+<p>既然“让所有线程各自带着信号量去 ad hoc 地自组织协议”这么容易出错，是不是就意味着复杂同步问题彻底不能用信号量了呢？也不绝对！在系统工程中，我们还有一个极具威力的架构模式——<strong>把任意复杂的同步问题，统一转化为标准的“生产者-消费者”问题</strong>。</p>
+<p>在哲学家吃饭问题中，具体的做法就是<strong>引入一个服务员线程（<code>T_waiter</code>）</strong>，充当全局唯一的集中式调度者：</p>
+<div class="highlight"><pre><span></span><code><span class="kt">void</span><span class="w"> </span><span class="nf">T_philosopher</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">tid</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">send_message_to_waiter</span><span class="p">();</span>
+<span class="w">        </span><span class="n">P</span><span class="p">(</span><span class="o">&amp;</span><span class="n">can_proceed</span><span class="p">[</span><span class="n">tid</span><span class="p">]);</span>
+<span class="w">        </span><span class="c1">// 吃饭...</span>
+<span class="w">        </span><span class="c1">// 再发消息通知 waiter 归还叉子</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_18_19.avif" alt="引入集中式调度线程 T_waiter 的架构与代码" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 引入集中式调度线程 T_waiter 的架构与代码<br><a href="https://www.bilibili.com/video/BV1yQogB2Esf/?t=4699" target="_blank" rel="noopener">回到原视频 (01:18:19)</a></p>
+</div>
+
+<p>在这个设计里，所有 5 把叉子的控制权全部收归 <code>T_waiter</code> 自己私有的内存里，<strong>彻底禁止各哲学家线程直接去碰全局共享状态</strong>！整个系统的运转流程变成了一个极其干净的消息队列（而消息队列本身就可以用 <code>empty</code> / <code>fill</code> 两个信号量以金标准的生产者-消费者模式实现）：</p>
+<div class="highlight"><pre><span></span><code>graph TD
+    P1["哲学家线程 T_philosopher(tid)"] --&gt;|"1. send() 入队请求消息 (生产者-消费者队列)"| W["集中式服务员线程 T_waiter (单线程串行调度)"]
+    W --&gt;|"2. 检查私有内存: 所需叉子是否均空闲?"| W
+    W --&gt;|"3. 分配叉子并执行 V(&amp;can_proceed[tid])"| P1
+    P1 --&gt;|"4. P(&amp;can_proceed[tid]) 拿到许可后吃饭"| Eat["吃饭 (并行执行)"]
+    Eat --&gt;|"5. send() 发送归还叉子消息"| W
+</code></pre></div>
+
+<p>为什么引入 <code>T_waiter</code> 之后整个世界一下子清净了？它带来了三大核心优势：</p>
+<ol>
+<li><strong>消除并发推理复杂度</strong>：所有哲学家发来的请求在队列里排好队，<code>T_waiter</code> 是一个<strong>单线程串行处理</strong>的循环！没有任何并发竞态，写起来就像写普通单线程算法一样简单——不管是拿两把叉子，还是指定要 <code>1、3、4</code> 号三把叉子，只需查一下自己私有数据结构即可决定放行与否，放行时就执行一次 <code>V(&amp;can_proceed[tid])</code>。</li>
+<li><strong>集中掌握全局信息，轻松定制高级策略</strong>：因为 <code>T_waiter</code> 是全局信息的唯一记录者，它可以轻松实现<strong>公平性（Fairness）</strong>与<strong>负载均衡（Load Balancing）</strong>。试想在现代大小核（P-core / E-core）处理器上，如果某个哲学家线程恰好被操作系统调度到了大核上，跑得飞快，它就总是比小核上的哲学家更容易抢到叉子导致别人饥饿；而有了 <code>T_waiter</code>，它可以记录每个哲学家过去累计吃饭的时间或最近申请的时刻，一旦发现某位哲学家吃得太频繁，就可以故意延迟 10 毫秒再响应他的请求，把机会让给其他哲学家。</li>
+<li><strong>性能损耗在绝大多数场景下几乎可以忽略</strong>：很多同学直觉上总觉得“集中式单线程调度器性能一定很低，不如多核并发跑”。其实算一笔账就明白了：<code>T_waiter</code> 内部判断叉子是否可用，往往只是一个哈希表或位图查询，$O(1)$ 时间复杂度，耗时仅仅<strong>几纳秒</strong>；而哲学家拿到叉子去吃饭（真正干活）往往需要几毫秒甚至几秒钟。几纳秒相对于几十毫秒，开销完全可以忽略不计。即便将来你面对的是 128 核、256 核处理器的高并发 Web 服务器，每秒涌入数万个十几毫秒的请求导致单个 <code>waiter</code> 出现延迟瓶颈，解决方法也依然简单——把资源拆分成两半，部署两个 <code>waiter</code> 分别绑定一半的 CPU 即可！</li>
+</ol>
+<p>这就是操作系统设计中的工程智慧：<strong>不要在没有实证之前臆想并发优化，先把复杂性关进笼子里把事情做对；只要任务分解得当，性能损失往往微不足道，真遇到瓶颈也总有成熟的扩展手段。</strong></p>
+<h3 id="36">3.6 本讲小结</h3>
+<p><em>(参考时间: 01:25:15)</em></p>
+<p>今天我们从一个“用互斥锁跨线程 release-acquire 实现计算图同步”的巧妙（但未定义行为）想法出发，将桌上的单把钥匙推广到了多把钥匙，从而从零发明了<strong>信号量（Semaphore）</strong>。</p>
+<ul>
+<li>信号量可以视为互斥锁的一个推广，可以直观地理解成<strong>游泳馆的手环、停车场的车位、餐厅的桌子以及两个口袋里的球</strong>，通过计数器 <code>count</code> 和 <code>P</code>/<code>V</code> 操作实现同步。</li>
+<li>当问题恰好符合“计数型进入凭证”或“一次性 happens-before 交接”的抽象时（例如计算图依赖、线程 join、基础生产者-消费者），信号量能写出极其干净、优雅的代码。</li>
+<li>但<strong>信号量不是万能的</strong>——一旦同步条件涉及“或”逻辑、多资源组合锁定或复杂全局状态流转，强行用信号量往往会陷入死锁或不得不写脆弱的 workaround；此时应当果断回归<strong>条件变量</strong>，或通过引入<strong>集中式调度线程（<code>T_waiter</code>）</strong>将复杂同步转化为标准的生产者-消费者模型。归根结底，<strong>想清楚线程同步的条件究竟是什么，才是并发编程中最核心、最至关重要的能力</strong>。</li>
+</ul>
+<hr />
+<h2 id="_4">附：官方参考与延伸阅读</h2>
+<ul>
+<li><strong>第 1.2 节示例</strong>：<a href="https://jyywiki.cn/OS/demos/concurrency/cgraph-mutex">使用互斥锁实现计算图（cgraph-mutex）</a></li>
+<li><strong>第 2.3 节示例</strong>：<a href="https://jyywiki.cn/OS/demos/concurrency/join-sem">使用信号量实现线程 join（join-sem）</a></li>
+<li><strong>第 2.3 节示例</strong>：<a href="https://jyywiki.cn/OS/demos/concurrency/cgraph-sem">使用信号量实现计算图（cgraph-sem）</a></li>
+<li><strong>第 2.4 节示例</strong>：<a href="https://jyywiki.cn/OS/demos/concurrency/pc-sem">使用信号量实现生产者-消费者问题（pc-sem）</a></li>
+<li><strong>第 3.2 节示例</strong>：<a href="https://jyywiki.cn/OS/demos/concurrency/philosophers">哲学家吃饭问题（philosophers）</a></li>
+<li><strong>第 3.4 节文献</strong>：Andrew D. Birrell, <em><a href="http://birrell.org/andrew/papers/ImplementingCVs.pdf">Implementing Condition Variables with Semaphores</a></em> (2003)</li>
+<li><strong>配套教材</strong>：<em>Operating Systems: Three Easy Pieces</em> (OSTEP) 第 31 章 — <em>Semaphores</em></li>
+</ul>
+<hr />
+<p><em>本电子书由 <a href="https://github.com/Luke-Evan/videobook">videobook</a> 流水线生成。课程讲义与幻灯片版权归讲师所有，依 <a href="http://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a> 发布。</em></p>
+    </article>
+
+    <!-- Mermaid 图表引擎初始化 -->
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10.6.1/dist/mermaid.min.js"></script>
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            mermaid.initialize({ startOnLoad: false, theme: prefersDark ? 'dark' : 'default' });
+            
+            // 兼容普通代码块以及丢失 language-mermaid 类名的情况 (CodeHilite 干扰)
+            const codeNodes = document.querySelectorAll('pre code, .highlight code');
+            codeNodes.forEach(function(node) {
+                const text = node.textContent.trim();
+                // 匹配常见的 mermaid 图表前缀
+                if (text.startsWith('graph ') || text.startsWith('sequenceDiagram') || text.startsWith('gantt') || text.startsWith('pie') || text.startsWith('classDiagram') || text.startsWith('stateDiagram') || text.startsWith('mindmap')) {
+                    const tempDiv = document.createElement('div');
+                    tempDiv.className = 'mermaid';
+                    tempDiv.textContent = text;
+                    
+                    // 获取需要替换的最外层父节点 (比如 div.highlight 或者 pre)
+                    const wrapper = node.closest('.highlight') || node.parentNode;
+                    wrapper.replaceWith(tempDiv); 
+                }
+            });
+            
+            // 所有节点转换完成，统一进行图表动态绘制
+            mermaid.run();
+        });
+    </script>
+    <!-- Lightbox：截图点击放大 -->
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const lightbox = document.createElement('div');
+            lightbox.className = 'lightbox';
+            lightbox.innerHTML = '<img alt=""><div class="lightbox-caption"></div>';
+            document.body.appendChild(lightbox);
+            const lbImg = lightbox.querySelector('img');
+            const lbCap = lightbox.querySelector('.lightbox-caption');
+            function openLightbox(src, alt) {
+                lbImg.src = src; lbImg.alt = alt || '';
+                lbCap.textContent = alt || '';
+                lightbox.classList.add('open');
+                document.body.style.overflow = 'hidden';
+            }
+            function closeLightbox() {
+                lightbox.classList.remove('open');
+                lbImg.src = '';
+                document.body.style.overflow = '';
+            }
+            document.querySelectorAll('.screenshot-card img').forEach(function(img) {
+                img.addEventListener('click', function() { openLightbox(img.src, img.alt); });
+            });
+            lightbox.addEventListener('click', closeLightbox);
+            document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeLightbox(); });
+        });
+    </script>
+</body>
+</html>

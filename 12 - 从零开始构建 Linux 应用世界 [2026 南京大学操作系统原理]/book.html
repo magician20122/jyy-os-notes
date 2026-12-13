@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>12 - 从零开始构建 Linux 应用世界</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        /* ── 西文自托管字体：CaskaydiaCove Nerd Font Mono（中文无字形，自动回落到下面的 Noto Serif SC） ── */
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/caskaydia-nfm-regular.woff2') format('woff2'); }
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 600; font-display: swap; src: url('fonts/caskaydia-nfm-semibold.woff2') format('woff2'); }
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/caskaydia-nfm-bold.woff2') format('woff2'); }
+
+        /* ── 基础重置 ── */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            color-scheme: light dark;
+            --bg-primary: #f7f7f8;
+            --bg-secondary: #ffffff;
+            --bg-card: #eef0f3;
+            --bg-code: #f2f3f5;
+            --text-primary: #1f2328;
+            --text-strong: #0f172a;
+            --text-secondary: #57606a;
+            --text-muted: #6e7781;
+            --text-inverse: #f0f6fc;
+            --accent: #2563eb;
+            --accent-glow: rgba(37, 99, 235, 0.08);
+            --heading-gradient: linear-gradient(135deg, #2563eb 0%, #7c3aed 50%, #db2777 100%);
+            --code-text: #6d28d9;
+            --border: #d9dce1;
+            --border-subtle: #e7e9ec;
+            --radius: 12px;
+            --shadow: 0 4px 24px rgba(15, 23, 42, 0.08);
+            --shadow-hover: 0 8px 32px rgba(15, 23, 42, 0.12);
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg-primary: #0d1117;
+                --bg-secondary: #161b22;
+                --bg-card: #21262d;
+                --bg-code: #161b22;
+                --text-primary: #e6edf3;
+                --text-strong: #f0f6fc;
+                --text-secondary: #b1bac4;
+                --text-muted: #8b949e;
+                --accent: #58a6ff;
+                --accent-glow: rgba(88, 166, 255, 0.15);
+                --heading-gradient: linear-gradient(135deg, #60a5fa 0%, #a78bfa 50%, #f472b6 100%);
+                --code-text: #c4b5fd;
+                --border: #30363d;
+                --border-subtle: #21262d;
+                --shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+                --shadow-hover: 0 8px 32px rgba(0, 0, 0, 0.5);
+            }
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: 'CaskaydiaCove NFM', 'Inter', 'Noto Serif SC', -apple-system, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.8;
+            font-size: 16px;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ── 文章容器 ── */
+        .book-content {
+            max-width: 780px;
+            margin: 0 auto;
+            padding: 60px 32px 120px;
+        }
+
+        /* ── 标题 ── */
+        h1 {
+            font-size: 2.2em;
+            font-weight: 700;
+            margin: 0 0 12px;
+            background: var(--heading-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: -0.02em;
+        }
+
+        h2 {
+            font-size: 1.5em;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin: 56px 0 20px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        h3 {
+            font-size: 1.2em;
+            font-weight: 600;
+            color: var(--accent);
+            margin: 36px 0 12px;
+        }
+
+        /* ── 段落与文字 ── */
+        p {
+            margin: 0 0 16px;
+            color: var(--text-primary);
+        }
+
+        strong {
+            color: var(--text-strong);
+            font-weight: 600;
+        }
+
+        em {
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+
+        a {
+            color: var(--accent);
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: border-color 0.2s;
+        }
+        a:hover {
+            border-bottom-color: var(--accent);
+        }
+
+        /* ── 引用 ── */
+        blockquote {
+            margin: 24px 0;
+            padding: 16px 20px;
+            background: var(--bg-secondary);
+            border-left: 3px solid var(--accent);
+            border-radius: 0 var(--radius) var(--radius) 0;
+            color: var(--text-secondary);
+        }
+        blockquote p { margin: 0; }
+
+        /* ── 列表 ── */
+        ul, ol {
+            margin: 12px 0 20px 24px;
+            color: var(--text-primary);
+        }
+        li {
+            margin: 6px 0;
+        }
+
+        /* ── 分割线 ── */
+        hr {
+            border: none;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--border), transparent);
+            margin: 48px 0;
+        }
+
+        /* ── 表格 ── */
+        table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            margin: 24px 0;
+            border-radius: var(--radius);
+            overflow: hidden;
+            box-shadow: var(--shadow);
+        }
+        thead {
+            background: var(--bg-card);
+        }
+        th {
+            padding: 12px 16px;
+            font-weight: 600;
+            text-align: left;
+            color: var(--accent);
+            font-size: 0.9em;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        td {
+            padding: 12px 16px;
+            border-top: 1px solid var(--border-subtle);
+        }
+        tbody tr {
+            background: var(--bg-secondary);
+            transition: background 0.15s;
+        }
+        tbody tr:hover {
+            background: var(--bg-card);
+        }
+
+        /* ── 代码 ── */
+        code {
+            font-family: 'CaskaydiaCove NFM', 'JetBrains Mono', monospace;
+            background: var(--bg-code);
+            padding: 2px 7px;
+            border-radius: 5px;
+            font-size: 0.88em;
+            color: var(--code-text);
+        }
+
+        pre {
+            margin: 20px 0;
+            padding: 20px 24px;
+            background: var(--bg-code);
+            border-radius: var(--radius);
+            overflow-x: auto;
+            border: 1px solid var(--border);
+        }
+        pre code {
+            background: none;
+            padding: 0;
+            font-size: 0.9em;
+            color: var(--text-primary);
+        }
+
+        /* ── 视频嵌入卡片 ── */
+        .video-card {
+            margin: 32px 0;
+            border-radius: var(--radius);
+            overflow: hidden;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .video-card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-hover);
+        }
+
+        .video-wrapper {
+            position: relative;
+            padding-bottom: 56.25%; /* 16:9 */
+            height: 0;
+            overflow: hidden;
+        }
+        .video-wrapper iframe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .video-card img {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .video-caption {
+            padding: 12px 16px;
+            font-size: 0.88em;
+            color: var(--text-secondary);
+            text-align: center;
+            line-height: 1.6;
+            margin: 0;
+        }
+        .video-caption a {
+            color: var(--accent);
+        }
+
+        .video-card.fallback {
+            padding: 20px;
+            text-align: center;
+        }
+
+        /* ── Lightbox：截图点击放大 ── */
+        .screenshot-card img { cursor: zoom-in; transition: opacity 0.15s; }
+        .screenshot-card img:hover { opacity: 0.9; }
+        .lightbox {
+            position: fixed; inset: 0; z-index: 999;
+            display: none; align-items: center; justify-content: center;
+            background: rgba(5, 5, 8, 0.92); backdrop-filter: blur(4px);
+            cursor: zoom-out; padding: 24px;
+        }
+        .lightbox.open { display: flex; }
+        .lightbox img {
+            max-width: 96vw; max-height: 90vh;
+            border-radius: 8px; box-shadow: 0 12px 60px rgba(0,0,0,0.7);
+        }
+        .lightbox-caption {
+            position: absolute; bottom: 14px; left: 0; right: 0;
+            text-align: center; color: var(--text-inverse); font-size: 0.85em;
+        }
+
+        /* ── 顶部信息栏 ── */
+        .book-content > blockquote:first-of-type {
+            background: var(--accent-glow);
+            border-left-color: var(--accent);
+            border-radius: var(--radius);
+            margin-bottom: 32px;
+        }
+
+        /* ── 图表居中 ── */
+        .mermaid {
+            display: flex;
+            justify-content: center;
+            margin: 32px 0;
+            overflow-x: auto;
+        }
+
+        /* ── 滚动条 ── */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+        /* ── 响应式 ── */
+        @media (max-width: 640px) {
+            .book-content { padding: 32px 16px 80px; }
+            h1 { font-size: 1.7em; }
+            h2 { font-size: 1.3em; }
+        }
+    </style>
+</head>
+<body>
+    <article class="book-content">
+        <h1 id="12-linux">12 - 从零开始构建 Linux 应用世界</h1>
+<ul>
+<li><strong>课程</strong>：南京大学《操作系统原理》2026 春季学期</li>
+<li><strong>讲师</strong>：蒋炎岩 (jyy)</li>
+<li><strong>课程主页</strong>：<a href="https://jyywiki.cn/OS/2026/">https://jyywiki.cn/OS/2026/</a></li>
+<li><strong>官方讲义</strong>：<a href="https://jyywiki.cn/OS/2026/lect12.md">https://jyywiki.cn/OS/2026/lect12.md</a></li>
+<li><strong>原视频</strong>：<a href="https://www.bilibili.com/video/BV17JDWBsEMi/">https://www.bilibili.com/video/BV17JDWBsEMi/</a></li>
+<li><strong>版权声明</strong>：CC BY-NC 4.0，署名归南京大学蒋炎岩</li>
+</ul>
+<h2 id="_1">目录</h2>
+<ol>
+<li><a href="#_2">一、阶段小结：从链接加载到应用视角的操作系统</a></li>
+<li><a href="#unix-linux">二、见证历史：从 UNIX 到 Linux</a></li>
+<li><a href="#initramfs-linux">三、创造世界：从 <code>initramfs</code> 开始点亮 Linux</a></li>
+<li><a href="#ai">四、应用生态：从工具集、包管理到 AI 时代</a></li>
+<li><a href="#_4">附：官方参考与延伸阅读</a></li>
+</ol>
+<h2 id="_2">一、阶段小结：从链接加载到应用视角的操作系统</h2>
+<p><em>(参考时间: 00:00:00)</em></p>
+<p>不知不觉，课程已经来到了 <strong>虚拟化（Virtualization）</strong> 部分的最后一讲。前几次课几乎每一节都在现场调试代码，每一次都引入了新的工具和底层知识；因此这节“Hacking Day”既是一次阶段性回顾，也带大家把视角拉高——看看操作系统之上完整的<strong>应用生态</strong>究竟是如何从零构建起来的。</p>
+<h3 id="11-execve">1.1 链接、加载与 <code>execve</code> 的本质</h3>
+<p>在进入新故事之前，先回顾过去几讲的内容。虚拟化部分从程序与进程讲起：</p>
+<ul>
+<li><strong>进程的地址空间</strong>：甚至还用“游戏修改器”直观体会过内存布局；</li>
+<li><strong>文件描述符与操作系统对象</strong>：通过 <code>pstree</code>、<code>sperf</code> 等实验，理解程序如何打开并操作内核中的各种对象；</li>
+<li><strong>C 标准库的实现</strong>：顺着层级剥开，看到标准库是如何一层层构建在底层能力之上的；</li>
+<li><strong>链接与加载</strong>：合上了虚拟化部分的最后一块拼图。</li>
+</ul>
+<p>其实回顾整个前半学期，我们一直在讨论同一个核心主题——<strong>系统调用（syscall）的行为</strong>，即操作系统为应用程序提供的各类 API。上一讲看似讲的是“链接与加载”，本质上讲的正是 <code>execve</code> 系统调用的行为。</p>
+<p>当一个程序执行一条指令时，每条指令都有确定的语义；如果它发起 <code>execve(path, argv, envp)</code>，其行为就是把 <code>path</code> 对应的可执行文件所描述的<strong>初始状态</strong>搬进当前进程的地址空间：</p>
+<ul>
+<li><strong>寄存器与初始栈</strong>：无论 x86 还是 ARM 体系结构，都会设置好栈指针寄存器 <code>SP</code>（Stack Pointer），并在初始进程栈上准备好 <code>argc</code>、<code>argv</code>、<code>envp</code> 以及辅助向量（Auxiliary Vector, <code>auxv</code>）。查看 Linux 内核加载器的源码就会发现，这些项全是一行行代码写入内存的，没有任何“魔法”。</li>
+<li><strong>ELF 段与解释器映射</strong>：对于静态链接的程序，<code>execve</code> 读取 ELF 文件中通过 <code>readelf</code> 可见的各个 <code>PT_LOAD</code> 段，将代码段、数据段以及未初始化数据（<code>.bss</code>）加载到进程地址空间；而对于动态链接的 <code>a.out</code>，除了 <code>a.out</code> 自身的 <code>PT_LOAD</code> 等段外，内核还会一并加载 <code>PT_INTERP</code> 指定的解释器（如 <code>ld-linux.so</code>）。</li>
+<li><strong>延迟加载的动态库</strong>：用 GDB 的 <code>starti</code> 停在第一条指令时，<code>ldd</code> 列出的 <code>libc.so</code> 等共享库其实还<strong>不在</strong>进程地址空间中。内核将 <code>PC</code> 设为解释器的入口指令后，CPU 从解释器开始运行，再由解释器通过 <code>mmap</code> 系统调用把各个 <code>.so</code> 文件的段映射进内存——这一切在 <code>strace</code> 中都能看得清清楚楚。</li>
+</ul>
+<p>当你借助 AI 重新去读一遍加载器代码时，往往会有一个惊喜：如此复杂的机制，在概念上其实也“不过如此”。只要建立起清晰的概念框架，提出正确的问题，你就能追根溯源到内存中每一个字节的来历。</p>
+<h3 id="12">1.2 回到应用视角的操作系统</h3>
+<p><em>(参考时间: 00:03:50)</em></p>
+<p>随着虚拟化部分告一段落，后续课程将转向并发（Concurrency）和持久化（文件系统）——也就是由这些系统调用引发的“更大的麻烦”。但前半学期的核心信息其实已经完整传达：</p>
+<blockquote>
+<p><strong>课程的真正目标</strong>：学会阅读手册（把 <code>man</code> 手册打印出来通过管道喂给 AI 工具询问细节），并能指导 AI 编写代码来验证和理解你在计算机系统中遇到的<strong>任何</strong>系统调用，同时追问“它为什么要这样设计”。</p>
+</blockquote>
+<p>例如在讲动态加载时，我们专门证明了：即使系统里同时运行着大量依赖 <code>libc.so</code> 的程序，它在物理内存中也只占有一份只读副本，而不会造成成倍的内存浪费——这种设计动机一旦想通，技术细节就水到渠成了。</p>
+<p>掌握了“不害怕未知、敢于靠手册与 AI 拆解任何底层机制”的能力，你便具备了真正的编程成熟度。接下来，我们要讲系统调用之外的故事：这些系统调用最初是怎么来的？它们又是如何长出今天庞大繁茂的操作系统应用世界的？</p>
+<hr />
+<h2 id="unix-linux">二、见证历史：从 UNIX 到 Linux</h2>
+<p><em>(参考时间: 00:05:18)</em></p>
+<h3 id="21">2.1 这些系统调用是怎么来的？</h3>
+<p>一切的起点，可以从 Dennis M. Ritchie 的经典论文 <em>The Evolution of the UNIX Time-Sharing System</em> 说起。虽然原文篇幅不短，但其中传递的道理却极为质朴：<strong>所有后来变得极其复杂的系统，最初诞生时都非常简单</strong>。</p>
+<p>最早版本的 UNIX 甚至<strong>没有 <code>fork()</code></strong>。它创建并运行新程序的模型与今天的 <code>fork</code> + <code>execve</code>（或 <code>posix_spawn</code>）完全不同，甚至有些简陋：</p>
+<ol>
+<li>早期的 UNIX Shell 在终端上等待输入命令；</li>
+<li>当要运行一个外部程序（比如 <code>ls</code>，那时还没有管道）时，Shell 会关闭所有已打开的文件；</li>
+<li>随后将文件描述符 <code>0</code>（标准输入）和 <code>1</code>（标准输出）重新打开并指向终端设备；</li>
+<li>接着读取目标可执行文件，把加载器代码复制到内存中并直接覆盖执行（相当于今天 <code>exec</code> 的效果），Shell 自身则从内存中被卸载；</li>
+<li>当外部程序执行结束调用 <code>exit</code> 时，系统再重新把 Shell 加载回内存继续等待下一条命令。</li>
+</ol>
+<div class="highlight"><pre><span></span><code>sequenceDiagram
+    participant T as 终端 (Terminal)
+    participant S as Shell
+    participant P as 外部程序 (如 ls)
+
+    T-&gt;&gt;S: 输入命令
+    Note over S: 关闭所有打开文件，将 fd 0/1 打开到终端
+    S-&gt;&gt;P: 加载可执行文件覆盖自身内存 (无 fork，直接 exec)
+    Note over S: Shell 被卸载
+    P-&gt;&gt;T: 执行并输出到终端
+    P-&gt;&gt;S: exit 退出，内核重新加载 Shell
+</code></pre></div>
+
+<p>换言之，在最早的 UNIX 终端里，同一时刻最多只有两个角色在交替运行：Shell 和外部程序。这种实现难度大概只相当于大一、大二时做的一个小练习（尽管当时需要手写汇编）。后来他们灵机一动：在早期的极简进程模型下，一个进程的内存状态几乎只靠 <code>struct proc</code> 里几个描述代码段、数据段起止位置的指针就能概括，于是 Ken Thompson 仅仅用 <strong>27 行汇编代码</strong> 就实现了 <code>fork()</code>——把当前进程原封不动地复制一份。</p>
+<p>这给我们的启发是：<strong>不要害怕起步时“不好”或“简陋”，先做出来，再持续改进。</strong> 今天的 LLM（大语言模型）也是如此：为了高效服务海量请求，现代推理引擎引入了 PD 分离（Prefill-Decode 分离）、KV Cache 等复杂机制；但如果不断往前溯源，最早的推理代码其实简单到你在后续并发实验中就能亲手看到并理解（比如用一份极简代码跑通 GPT-2 推理）。</p>
+<h3 id="22-minix">2.2 Minix：教学操作系统与微内核的理想</h3>
+<p><em>(参考时间: 00:08:45)</em></p>
+<p>当早期 UNIX 声名鹊起时，由于贝尔实验室（Bell Labs）的 Dennis Ritchie 和 Ken Thompson 所在的 AT&amp;T 受到商业版权与盈利模式的约束，UNIX 源码无法自由广泛流传。于是，荷兰阿姆斯特丹自由大学的著名教授 <strong>Andrew S. Tanenbaum</strong>（人称 Andy）做了一件改变一代系统研究者命运的事：他从零编写了一个与 UNIX 完全兼容的教学操作系统 <strong>Minix</strong>，并写就了经典教材 <em>Operating Systems: Design and Implementation</em>（人称“Minix Book”）。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_10_34.avif" alt="Andrew Tanenbaum 的经典教材《操作系统：设计与实现》（Minix Book）" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Andrew Tanenbaum 的经典教材《操作系统：设计与实现》（Minix Book）<br><a href="https://www.bilibili.com/video/BV17JDWBsEMi/?t=634" target="_blank" rel="noopener">回到原视频 (00:10:34)</a></p>
+</div>
+
+<p>Minix Book 是 jyy 自称“梦开始的地方”。书中前一半讲操作系统原理，后一半直接附上完整源码。当年读大学时，大家有着惊人的专注力：在前面原理章节夹一枚书签，读到某个模块是如何设计的，就翻到后面去一行行“人肉解释”源码。这本教材成了无数人的操作系统启蒙老师。</p>
+<p>Minix 的三个重要版本演进如下：</p>
+<ul>
+<li><strong>Minix 1（1987）</strong>：与 UNIX v7 完全兼容，也是 Linus Torvalds 后来开发 Linux 的起点；</li>
+<li><strong>Minix 2（1997）</strong>：兼容 POSIX 标准，随书附带完整代码；</li>
+<li><strong>Minix 3（2006）</strong>：兼容 POSIX / NetBSD 的全功能操作系统，甚至能够完整启动模仿 Windows XP 风格的图形桌面。</li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_09_05.avif" alt="Minix3 模仿 Windows XP 的图形桌面界面" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Minix3 模仿 Windows XP 的图形桌面界面<br><a href="https://www.bilibili.com/video/BV17JDWBsEMi/?t=545" target="_blank" rel="noopener">回到原视频 (00:09:05)</a></p>
+</div>
+
+<p>鲜为人知的是，Minix 3 还曾阴差阳错地成为“世界上装机量最大（most popular）的操作系统”。原因是 Minix 3 采用了非常宽松的开源许可证，结果 Intel 在自家芯片组的管理引擎（Intel Management Engine, Intel ME）固件里嵌入了一颗独立的小 CPU，并在上面悄悄运行着 Minix 3。后来网友在论坛发帖揭露了这一事实——在 Intel 芯片如日中天的年代，不管你主 CPU 上跑的是 Windows、macOS 还是 Linux，芯片组里都躺着一个 Minix 3。</p>
+<h4 id="16-minix-175">课堂现场演示：在树莓派上运行 16 位 Minix 1.7.5</h4>
+<p><em>(参考时间: 00:11:39)</em></p>
+<p>如今有开源爱好者把 Minix 1 和 Minix 2 完整归档在了 GitHub 上。课堂上，jyy 在一台像“小霸王”一样的键盘一体机树莓派（ARM64 架构）上，直接演示了如何从零构建并运行历史上的 Minix：</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_12_45.avif" alt="在树莓派上运行 make 构建 Minix 1.7 与 2.0 镜像" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 在树莓派上运行 make 构建 Minix 1.7 与 2.0 镜像<br><a href="https://www.bilibili.com/video/BV17JDWBsEMi/?t=765" target="_blank" rel="noopener">回到原视频 (00:12:45)</a></p>
+</div>
+
+<ol>
+<li>通过 <code>make</code> 脚本自动拉取 Minix 源码并编译打包，生成 <code>minix 1.7</code>（64 MB）和 <code>minix 2.0</code>（64 MB）两个磁盘镜像；</li>
+<li>借助开源的 QEMU 模拟器执行 <code>make run</code>，在 ARM64 机器上跨架构模拟运行 16 位保护模式的 x86 系统（日志显示 <code>MINIX executing in 16-bit protected mode</code> 并挂载 QEMU 虚拟硬盘 <code>hd0</code>）。</li>
+</ol>
+<p>进入系统后，它带来了如假包换的 UNIX v7 体验：</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_14_08.avif" alt="在 QEMU 中的 Minix 1.7.5（16 位保护模式）使用 vi 编写并编译运行 C 程序" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 在 QEMU 中的 Minix 1.7.5（16 位保护模式）使用 vi 编写并编译运行 C 程序<br><a href="https://www.bilibili.com/video/BV17JDWBsEMi/?t=848" target="_blank" rel="noopener">回到原视频 (00:14:08)</a></p>
+</div>
+
+<ul>
+<li>可以用从行编辑器 <code>ex</code> 演化而来的可视化编辑器 <code>vi</code> 编写 <code>a.c</code>，打印 <code>sizeof(int)</code> 验证它确实是一台 16 位机器；</li>
+<li>Shell 虽然还不支持上下方向键翻历史命令，但 <code>cat a.c | wc</code> 这样的管道操作早已诞生（正如我们今天习惯将命令输出通过管道交给 <code>claude -p</code>）；</li>
+<li>用 <code>cc</code> 编译出 <code>a.out</code>，<code>file a.out</code> 会显示它是 <code>MINIX-PC 16-bit executable</code>，运行即可输出；</li>
+<li>甚至自带带色彩分层的 <code>man</code> 手册（<code>man 1</code> 用户命令、<code>man 2</code> 系统调用、<code>man 3</code> 库函数，不过只有 <code>more</code> 还没有 <code>less</code>）。</li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_16_00.avif" alt="在 Minix 1.7.5 中查看带色彩的 man 手册与系统源码" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 在 Minix 1.7.5 中查看带色彩的 man 手册与系统源码<br><a href="https://www.bilibili.com/video/BV17JDWBsEMi/?t=960" target="_blank" rel="noopener">回到原视频 (00:16:00)</a></p>
+</div>
+
+<p>更了不起的是，<code>/usr/src</code> 下还包含内核及 <code>vi</code>、<code>cc</code> 等所有工具的完整源码——Minix 是<strong>可以自举（self-hosting）编译自己</strong>的。在 1987 年，你可以在 Minix 里修改内核源码、加上新特性、重新编译并烧录回磁盘，重启后你的新内核就能直接运行，甚至连上物理终端和打印机来排版打印文档。</p>
+<h4 id="minix">为什么 Minix 没能赢得性能之战？</h4>
+<p><em>(参考时间: 00:18:19)</em></p>
+<p>既然 Minix 1 已经如此完整，Linux 为什么还要横空出世？因为 Minix 有一个当时致命的缺点——<strong>慢</strong>。</p>
+<p>就像如今大学教授也常有些“疯狂而超前”的想法（比如在课堂上构想 CrazyOS），Tanenbaum 在 1987 年硬件算力还很匮乏的年代，执意要把 Minix 做成<strong>微内核（Microkernel）</strong>。他的理想是整个操作系统只保留极简的消息传递原语（<code>Send</code> 和 <code>Receive</code> 两个系统调用）：文件系统、进程管理、内存管理全部作为独立的服务运行在用户态（赋予特殊权限）。进程想申请内存或读写文件时，必须像“A 同学管文件、B 同学管 CPU、C 同学管内存”一样，打包消息发送给对应的服务进程，等对方处理完再发回一条消息。</p>
+<div class="highlight"><pre><span></span><code>graph TD
+    subgraph Monolithic ["宏内核 (如 Linux)：直接陷入内核"]
+        App1["应用程序"] --&gt;|syscall 指令| K1["内核态&lt;br/&gt;文件系统 / 内存 / 调度"]
+        K1 --&gt;|数个时钟周期后返回| App1
+    end
+
+    subgraph Micro ["微内核 (如 Minix)：消息传递 IPC"]
+        App2["应用程序"] --&gt;|1. 打包消息 Send| K2["极简微内核&lt;br/&gt;仅负责消息路由"]
+        K2 --&gt;|2. 转发给用户态服务| FS["文件服务进程 (用户态)"]
+        FS --&gt;|3. 处理后 Send 回复| K2
+        K2 --&gt;|4. Receive 返回| App2
+    end
+</code></pre></div>
+
+<p>这个构想在今天非常具有前瞻性（例如近年 OSDI 论文中的鸿蒙微内核），但在 1987 年的慢速 CPU 上，每次系统调用都要打包参数、跨进程 IPC 切换上下文再返回，性能开销极为惨重。而 Tanenbaum 始终认为：Minix 是用来教学、向学生展示如何设计和实现操作系统的，性能不是他要考虑的首要问题。</p>
+<h3 id="23-linux">2.3 Linux 的诞生与“合适的时间、地点与人”</h3>
+<p><em>(参考时间: 00:20:52)</em></p>
+<p>于是，历史来到了 <strong>1991 年 8 月 25 日</strong>。</p>
+<p>在寒冷、漫长冬季大雪封门的芬兰，一位与在座同学年纪相仿、时年 21 岁的青年宅在家里取暖写代码。他把自己的名字 <strong>Linus</strong> 嵌进了 UNIX 的后缀里（正如 Minix 里的 <code>x</code> 也代表 UNIX），在 <code>comp.os.minix</code> 新闻组（相当于当年的“百度贴吧 Minix 吧”）发了一篇流传青史的帖子：</p>
+<blockquote>
+<p>"Hello, everybody out there using minix – I’m doing a (free) operating system (just a hobby, won’t be big and professional like gnu) for 386(486) AT clones. This has been brewing since April, and is starting to get ready."
+—— Linus Torvalds</p>
+</blockquote>
+<p>用今天的话翻译，大意就是：“各位 Minix 吧友们好，我从四月份开始业余写了一个加强版的 OSLab，不打算像 GNU 那样做得多大、多专业（讽刺的是，GNU 自己的内核 Hurd 至今仍处于难产状态，而 Linux 成了事实标准），只是为了手头这台 386/486 电脑能有个好用的系统，现在快好了，分享给大家玩玩。”</p>
+<p>当时的 Linux 极其简陋，甚至没有自己的文件系统，必须依赖 Minix 的工具链、把磁盘格式化成 Minix 文件系统才能启动，上面跑着早期的 GNU <code>gcc</code> 和 <code>bash</code>。Linus 当时也从未想过以后要支持 ARM64 或 RISC-V 等跨架构。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_21_00.avif" alt="Linus Torvalds 于 1991 年 8 月 25 日在 comp.os.minix 发布的帖子" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Linus Torvalds 于 1991 年 8 月 25 日在 comp.os.minix 发布的帖子<br><a href="https://www.bilibili.com/video/BV17JDWBsEMi/?t=1260" target="_blank" rel="noopener">回到原视频 (00:21:00)</a></p>
+</div>
+
+<h4 id="_3">机缘巧合与“雪藏几十年”的先驱</h4>
+<p><em>(参考时间: 00:23:32)</em></p>
+<p>历史往往需要<strong>正确的时间、正确的地点和合适的人</strong>。Linux 恰好踩中了浪潮，但世界上也有很多合适的人在不合适的时间做了正确的事，最终被雪藏数十年。</p>
+<p>例如 <strong>Frank Rosenblatt</strong> 在 1958 年发表的 <em>Perceptron</em>（感知机）论文。他受人类神经元启发，提出构建能够接收输入、学习权重并向后传递信号的计算单元——这正是今天深度神经网络的雏形。但在那个没有算力、缺乏多层网络训练方法的年代，先驱的工作先是短暂走红，随后被学术界冷水泼下，迎来了漫长的人工智能寒冬。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_23_54.avif" alt="Frank Rosenblatt 的感知机（Perceptron）论文结构图" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Frank Rosenblatt 的感知机（Perceptron）论文结构图<br><a href="https://www.bilibili.com/video/BV17JDWBsEMi/?t=1434" target="_blank" rel="noopener">回到原视频 (00:23:54)</a></p>
+</div>
+
+<p>直到几十年后，算力与生态汇合，才诞生了无数名场面。时间拨回 <strong>2012 年</strong>——那一年 Alex Krizhevsky、Ilya Sutskever 和 Geoffrey Hinton 正在用 GPU 捣鼓 <strong>AlexNet</strong>（随后才有 AlphaGo、GPT-3 与今天的大模型热潮）。2006 年 NVIDIA 推出了 CUDA，当时正在读 PhD 的 jyy 还在和同学们抱怨：“NVIDIA 野心很大，但做了个反人类的编程框架！”（即便到今天，大家依然在上面叠着 Megatron、TileLang 等抽象层来屏蔽 CUDA 的复杂度。）</p>
+<p>也是在 2012 年，由于驱动闭源与生态摩擦，Linus Torvalds 在公开演讲中留下了一句著名的暴论：<em>"NVIDIA, the single worst company we've ever dealt with..."</em>，并面向镜头比出了经典手势。谁能想到“天道好轮回”，当年被 Linux 创始人公开痛骂的公司，如今成了地球上市值最高的科技巨头（NVDA）？</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_26_25.avif" alt="Linus Torvalds 吐槽 NVIDIA 的名场面" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Linus Torvalds 吐槽 NVIDIA 的名场面<br><a href="https://www.bilibili.com/video/BV17JDWBsEMi/?t=1585" target="_blank" rel="noopener">回到原视频 (00:26:25)</a></p>
+</div>
+
+<p>Linux 内核邮件列表的归档是永久公开的，里面记录了 Linus 各种“口出狂言”（比如自负地宣称“除了我之外没人能写出完美代码”），甚至后来都有论文专门引用并吐槽他。但在那个时代背景下，正是这种极客式的率真与偏执推动了内核的狂飙突进。</p>
+<h3 id="24-just-for-fun">2.4 <em>Just for Fun</em>：偶然的革命者与创新土壤的反思</h3>
+<p><em>(参考时间: 00:27:24)</em></p>
+<p>关于 Linus 如何靠一个“业余爱好”改写计算机历史，David Diamond 为他写的回忆录 <em>Just for Fun: The Story of an Accidental Revolutionary</em>（《只是为了好玩：一个偶然革命者的故事》）中有句点睛之笔：</p>
+<blockquote>
+<p>"Revolutionaries aren’t born. Revolutions can’t be planned. Revolutions can’t be managed. Revolutions happen...."</p>
+</blockquote>
+<p>革命者不是天生的，<strong>革命无法被规划，也无法被管理——它们只是自然而然地发生</strong>。</p>
+<p>2009 年 jyy 读大学时，手里拿的还是一本早已过时的 Minix Book 来学习操作系统；而到了 2026 年的今天，同学们拥有最好的大语言模型、顶级的课程体系，能在《计算机系统基础》课上亲手写出 NEMU 模拟器——我们完全拥有了比当年更肥沃的技术土壤。如果今天有哪位同学纯粹“just for fun”，跑去论坛发帖说“我用 AI 做了一个 CrazyOS，大家来试试”，完全有可能真的做出来。</p>
+<p>但现实中也存在着有趣的张力：一方面是 2025 年 12 月《全国高校科技创新工作会议》倡导高校老师“提高政治站位、勇担国家使命、精心谋划重大战略任务与工程项目”；另一方面，网上广为流传着一篇调侃帖子《我的博导也是干摩托车发动机的，他为什么没干出来》——自嘲在“人-机-物融合时代实现操作系统的弯道（换道）超车”。客观来看，国家经费投入确实需要有组织的考核指标，总不能发钱让所有人“躺平去写 CrazyOS”；但从个人创新的角度而言，如果被迫先写一份冗长严密的可行性论证计划才能动工，往往计划还没获批，技术方向就已经过时了。真正迷人的系统，往往生长在 Linus 当年那种“无所顾忌、纯粹出于热爱”的自由土壤里。</p>
+<h3 id="25">2.5 质疑、回应与时代的车轮</h3>
+<p><em>(参考时间: 00:30:35)</em></p>
+<p>随着 <code>comp.os.minix</code> 上关于 Linux 的讨论越来越热烈，终于引出了 1992 年 1 月 29 日那场载入史册的“贴吧论战”。</p>
+<p>Minix 的作者 <strong>Andrew Tanenbaum</strong> 以“官方正统”的姿态下场了。他颇具教授架子地站在技术制高点上批判道：“在我看来，在 1991 年还去写一个像 UNIX 那样所有代码搅在一起的<strong>宏内核（monolithic system）</strong>，实在是个糟糕透顶的主意（a truly poor idea）。”随后还补了一句略带阴阳怪气的话：“别误会，我对 Linux 没意见，但老实说，想要一个现代自由操作系统的人，还是多看看周围更好的选择（比如我的微内核）吧。”</p>
+<p>向来“嘴臭”的 Linus 哪里受得了这个？当场就硬刚喷了回去，两人你来我往唇枪舌剑。更令人惊叹的一幕发生了：早在 1983 年就已经凭 UNIX 获得<strong>图灵奖</strong>的 <strong>Ken Thompson</strong>——地位相当于甚至高于中科院院士的宗师级人物——居然实名下场，在“百度贴吧”里给一位大学教授和一个毛头小伙子的吵架回帖了！</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_31_05.avif" alt="Andrew Tanenbaum、Linus Torvalds 与 Ken Thompson 在 comp.os.minix 上的论战" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Andrew Tanenbaum、Linus Torvalds 与 Ken Thompson 在 comp.os.minix 上的论战<br><a href="https://www.bilibili.com/video/BV17JDWBsEMi/?t=1865" target="_blank" rel="noopener">回到原视频 (00:31:05)</a></p>
+</div>
+
+<p>Ken Thompson 凭着丰富的工程经验给出了客观点评：“大家普遍认为微内核很可能是未来的趋势（直到今天鸿蒙微内核出现，某种程度上印证了这一点），但依我之见，宏内核更容易实现，也更容易在仓促之中变成一团乱麻（turn into a mess in a hurry）。”</p>
+<p>后面的历史，让这几句话几乎全部应验：</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_33_45.avif" alt="Linux 内核代码行数随版本与年代的演进曲线" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Linux 内核代码行数随版本与年代的演进曲线<br><a href="https://www.bilibili.com/video/BV17JDWBsEMi/?t=2025" target="_blank" rel="noopener">回到原视频 (00:33:45)</a></p>
+</div>
+
+<ul>
+<li><strong>Linux 2.0</strong>：引入了多处理器（SMP）支持，但采用粗粒度的全局内核大锁（Big Kernel Lock, BKL），内核本身还不能真正并行；</li>
+<li><strong>Linux 2.4</strong>：才真正实现内核态的并行执行；</li>
+<li><strong>2002 年</strong>：引入了极具巧思的无锁同步机制 <strong>RCU（Read-Copy-Update）</strong>；</li>
+<li><strong>2003 年</strong>：<strong>Linux 2.6</strong> 发布，恰逢 Google 等公司开始大规模搭建云计算基础设施，Linux 随之彻底起飞，源码规模经历剧烈膨胀；</li>
+<li><strong>4.x 时代及以后</strong>：就像 Ken Thompson 预言的那样，内核确实曾陷入“一团乱麻”的泥潭，包括 USB 子系统在内的多个子系统经历了断崖式重构（图中曲线可见明显回落），早期 Linus 放过的许多“狠话”也一一被现实打脸，最终才演化成今天这个吸纳了模块化思想、极其先进的现代操作系统。</li>
+</ul>
+<p>这段往事最让人感慨的，或许是“院士能实名下场在贴吧与本科生论战”。如果有一天，老师和同学们也能因为一个“CrazyOS”项目在论坛里毫无包袱地互喷代码设计，喷着喷着把系统越做越好，那才是最理想的学术生态。年轻人最大的财富是热情与荷尔蒙——可能很多人尝试后会失败，但只要有一个人成了，就能彻底改变世界。</p>
+<h3 id="26-ai-0-01">2.6 同样的故事还在反复发生：AI 时代“从 0 到 0.1”</h3>
+<p><em>(参考时间: 00:36:14)</em></p>
+<p>从讲述个人电脑兴起的《硅谷之火》（<em>Fire in the Valley</em>，比尔·盖茨带着纸带去跑 Altair 8800 上的 BASIC），到 Ritchie 的 UNIX 演进论文，一切伟大几乎都是“从零开始”。</p>
+<p>前面提到 Ritchie 的论文太长，同学课后多半懒得读，这里顺便揭秘 jyy 在 AI 时代是如何高效阅读论文的：</p>
+<ul>
+<li>课堂上的演示模型已经从早期经常翻车的豆包，换成了 API 计费的 <strong>Qwen 3.6 Plus</strong>；</li>
+<li>但在日常读论文时，jyy 没有用“龙虾”（OpenClaw，觉得不够可控），而是结合豆包与 <strong>Claude Code</strong> 搭建了一套自动化流水线：只要把上百页的博士论文或技术 PDF 丢进 iCloud 共享文件夹，后台就会自动逐页 OCR 并调用大模型生成<strong>多级摘要</strong>——从给专家看的“一句话极简概括”，到中等长度的脉络梳理，再到一页纸的核心技术细节（例如从 Ritchie 淘宝/捡垃圾淘来一台机器起步、早期甚至不支持路径名、将目录视为特殊文件、27 行汇编实现 <code>fork</code>、1972 年多次尝试后终于实现管道 <code>|</code>）。</li>
+<li>随后只需在终端里打开 Claude Code，就能结合原论文全文与已有对话记忆自由追问，几分钟内即可啃下一本上百页的博士论文。</li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_37_50.avif" alt="利用 AI 对 UNIX 演进论文进行 OCR 与多级摘要的结果" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 利用 AI 对 UNIX 演进论文进行 OCR 与多级摘要的结果<br><a href="https://www.bilibili.com/video/BV17JDWBsEMi/?t=2270" target="_blank" rel="noopener">回到原视频 (00:37:50)</a></p>
+</div>
+
+<p>这种工具变革带来的最大变化在于：<strong>在 AI 时代，“从 0 到 0.1”甚至“从 0.1 到 0.95”，变得前所未有地容易</strong>。只要你在某个领域有专业直觉和独特的想法，烧一点 Token 就能立刻跑出界面漂亮的原型：</p>
+<ul>
+<li><strong>软硬件协同设计（Hardware-Software Co-design）</strong>：比如重新构想在硬件指令集层面为 CrazyOS 做定制加速，完全可以从零再造一套新架构的操作系统；</li>
+<li><strong>软件测试与 Bug 挖掘</strong>：Anthropic 发布的新模型 <strong>Claude Mythos</strong>（讲义作 Mythous）宣称“Finding bugs is easy”，虽然它找出的 FFmpeg 漏洞被网友吐槽位于几乎不可能触发的冷门路径、存在过度营销之嫌，但 AI 找 Bug 的潜力毋庸置疑。jyy 分享了自己的亲身经历：在实际项目中真遇到过 GCC/LLVM 把正确代码<strong>编译错</strong>的离谱情况（程序员通常最后才会怀疑编译器）。早在能力远不如现在的 GPT-4 时代，学生写了个算不上精致的 Prompt，就从 GCC/LLVM 里挖出了 150 个 Bug；放到如今 20B 开源小模型都能吊打当年 GPT-4 的时代，重做一遍轻松就能找出成百上千个漏洞；</li>
+<li><strong>极简压缩与 Agent 容错：<code>caveman</code> 项目</strong>：GitHub 上刚火起来的项目 <code>caveman</code>（“why use many token when few do trick”），专门针对大语言模型被微调成“舔狗”——每次回答都要客套铺垫、把主人伺候得舒舒服服从而白白浪费大量 Token 的毛病，用极简 Skill 把输出压缩到类似电报或文言文的短语。表面上看，压缩信息必然降低单次准确率；但精妙之处在于它利用了 <strong>Coding Agent 的自主容错性</strong>——一旦任务没跑通，Agent 看到程序报错输出后会自己重试修正，总体上反而大幅省下了 Token。jyy 自己的 <code>CLAUDE.md</code> 里也配置了类似策略：用英文提问，但强制 Claude Code 用简短的中文作答。</li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_42_50.avif" alt="caveman 项目介绍与 Star 增长趋势" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 caveman 项目介绍与 Star 增长趋势<br><a href="https://www.bilibili.com/video/BV17JDWBsEMi/?t=2570" target="_blank" rel="noopener">回到原视频 (00:42:50)</a></p>
+</div>
+
+<p>相比之下，如今审稿时常看到不少论文把 A、B、C、D、E 五花八门的模块堆砌在一起，实际效果还不如一个直击痛点的 <code>caveman</code>。既然从 0 到 0.1 已经如此容易，各位同学在经历了高中三年“坐牢”般的 burn out 之后，更应该在大学期间把自己解脱出来。在这个所有常规岗位都面临被 AI 取代的时代，拿一张学位回老家躺平到退休已不再是版本答案；像年轻时的 Linus 那样，在 AI 的助力下找准真正热爱的方向，去做出一点了不起的东西。</p>
+<hr />
+<h2 id="initramfs-linux">三、创造世界：从 <code>initramfs</code> 开始点亮 Linux</h2>
+<p><em>(参考时间: 00:46:14)</em></p>
+<p>讲完历史与方法论，现在回到技术主线：既然我们已经掌握了系统调用，那我们能否<strong>真正从零开始，亲手掌控并点亮一个完整的 Linux 世界</strong>？</p>
+<h3 id="31">3.1 回顾：从进程的初始状态到计算机系统的初始状态</h3>
+<p>我们已经熟知一个进程通过 <code>execve(path, argv, envp)</code> 获得的初始状态：
+- 栈指针 <code>SP</code> 指向内核铺好的 <code>[argc, argv, ..., 0, envp, ..., 0, auxv]</code>；
+- <code>path</code> 与 <code>interp</code> 已被映射到内存，<code>PC</code> 指向 <code>interp</code>（或静态 ELF）的入口点。</p>
+<p>把视角再往前推一层，整台计算机硬件也有自己的初始状态——<strong>CPU Reset</strong>：
+1. CPU 上电复位后，寄存器与内存处于芯片手册规定的初始状态，<code>PC</code> 指向主板上的固件（<strong>Firmware</strong>，历史上有名的 CIH 病毒就会在 4 月 26 日改写固件让电脑变砖）；
+2. 固件运行后唤醒引导加载器（<strong>Bootloader</strong>），Bootloader 就像一个操作系统级的 ELF 加载器，把静态链接的操作系统内核加载进内存并跳转到内核入口；
+3. 内核完成基本硬件初始化后，会通过 <code>execve</code> 启动<strong>系统中的第一个用户态进程</strong>，随后内核自身退居幕后，变成中断处理者与系统调用的“服务提供者”（并在后台处理脏页回写等异步任务）。</p>
+<p>那么问题来了：当你在桌面或服务器上运行 <code>pstree</code> 时，看到的整棵进程树都挂在根进程 <code>systemd</code> 名下。<strong>操作系统启动后加载的第一个进程，真的就是 <code>systemd</code> 吗？它在哪里、做了什么、我们能不能把它替换成我们自己的程序？</strong></p>
+<h3 id="32-initramfs-linux">3.2 <code>initramfs</code>：控制 Linux 加载的第一个进程</h3>
+<p><em>(参考时间: 00:48:53)</em></p>
+<p>记住计算机系统的一条公理：<strong>只要是合理的事情，就一定能做到。</strong></p>
+<p>如果只用一条规则来控制 Linux 启动后的第一个进程，我们先构造一个<strong>只有一个文件的最小 Linux</strong>（对应课程演示项目 <code>linux-minimal</code>）：</p>
+<ol>
+<li>准备一个极简的 x86-64 汇编程序（甚至不依赖任何 C 库）：先发起 <code>write</code> 系统调用向标准输出打印红色的 <code>This is a minimal binary</code>，再发起 <code>exit</code> 系统调用退出。静态链接编译后，即便在 ARM64 宿主机上，内核的 <code>binfmt_misc</code> 也会自动调用 QEMU 用户态模拟器执行其计算指令，并将系统调用透传给宿主内核运行。</li>
+</ol>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_49_45.avif" alt="最小 x86-64 汇编程序与静态链接运行演示" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 最小 x86-64 汇编程序与静态链接运行演示<br><a href="https://www.bilibili.com/video/BV17JDWBsEMi/?t=2985" target="_blank" rel="noopener">回到原视频 (00:49:45)</a></p>
+</div>
+
+<ol>
+<li>既然 <code>execve(pathname, ...)</code> 需要一个文件路径，而内核刚启动时既不知道根文件系统在磁盘、U 盘还是网络上，也不一定加载了对应的块设备驱动，那第一个可执行文件放在哪里？答案就是 <strong><code>initramfs</code></strong>（Initial RAM Filesystem，初始内存文件系统）。</li>
+</ol>
+<blockquote>
+<p><strong>生活经验印证</strong>：当你在 Ubuntu/Debian 上执行 <code>apt upgrade</code> 更新内核或关键系统组件时，最后往往会遇到一个特别耗时的步骤 <code>update-initramfs</code>——它正是把更新后的模块和早期启动工具重新打包进这个初始内存文件系统中。</p>
+</blockquote>
+<ol>
+<li>
+<p>将包含 <code>/init</code>（即刚才那个极简静态二进制文件）的目录树用 <code>cpio</code> 归档并用 <code>gzip</code> 压缩为 <code>initramfs.cpio.gz</code>。Linux 内核源码中硬编码了一系列初始进程查找路径（如 <code>/sbin/init</code>、<code>/etc/init</code>、<code>/bin/init</code> 等），并会自动创建 <code>/dev</code> 与 <code>/dev/console</code> 以保证标准输入/输出/错误有去处；我们也可以直接在内核命令行参数中指定 <code>rdinit=/init</code> 来覆盖默认路径。</p>
+</li>
+<li>
+<p>使用 QEMU 启动预编译好的 Linux 6.1.0 amd64 内核并挂载我们的镜像（加 <code>-nographic</code> 输出到串口）：
+   <code>bash
+   qemu-system-x86_64 -kernel vmlinuz -initrd initramfs.cpio.gz -append "rdinit=/init console=ttyS0" -nographic</code>
+   内核运行约 4.5 秒后，控制台果然打印出 <code>Run /init as init process</code>，紧接着出现了我们汇编程序输出的红色字样：<code>This is a minimal binary</code>！</p>
+</li>
+</ol>
+<p>但紧接着有趣的事情发生了——当这个只有几条指令的 <code>/init</code> 调用 <code>exit</code> 退出后，整个 Linux 内核直接罢工崩溃，打出经典的错误栈信息：</p>
+<p><code>text
+   Kernel panic - not syncing: Attempted to kill init!</code></p>
+<p>在普通系统里，一个进程 <code>exit</code> 无关紧要；但 <strong>1 号进程（<code>init</code>）一旦退出，操作系统内核就会立刻 panic</strong>。通过这个极简实验，我们确凿无疑地证明了自己已经彻底接管了 Linux 启动的第一个进程。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_55_35.avif" alt="QEMU 运行最小 initramfs：打印信息后因 init 退出触发 Kernel panic" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 QEMU 运行最小 initramfs：打印信息后因 init 退出触发 Kernel panic<br><a href="https://www.bilibili.com/video/BV17JDWBsEMi/?t=3335" target="_blank" rel="noopener">回到原视频 (00:55:35)</a></p>
+</div>
+
+<h4 id="ai-initrdimg-ai">实战示范：让 AI 解包真实系统的 <code>initrd.img</code>，如何用“直觉”抓住 AI 翻车？</h4>
+<p><em>(参考时间: 00:56:36)</em></p>
+<p>既然最小系统是这样打包的，那面前这台树莓派跑着的真实 Debian 系统，它的 <code>initramfs</code> 里又藏着什么？jyy 现场让 Claude Code 去解包树莓派的 <code>/boot/initrd.img</code>。</p>
+<p>结果 <strong>AI 翻车了</strong>：AI 解包后自信满满地报告：“这是一个 minimal 的 initrd，仅包含内核模块，没有 <code>init</code> 脚本。”</p>
+<p>jyy 刻意隐去了自己对打包细节的了解，只用了一个最朴素的<strong>工程直觉</strong>就抓住了破绽：
+- AI 解出来的目录总共只有 <strong>7.3 MB</strong>；
+- 而原始的 <code>/boot/initrd.img</code> 足足有 <strong>23 MB</strong>！</p>
+<p>“7.3 MB 和 23 MB 明显对不上，里面肯定还有东西没解出来！”面对质疑，Coding Agent 展现出了像人类工程师一样的探索能力：它直接去检查二进制文件尾部，发现在第一个 cpio <code>TRAILER!!!</code> 标记之后还跟着大约 19 MB 的数据，于是自己写脚本探测魔数，最终识别出后面拼接了一段 <strong>zstd（<code>.zst</code>）压缩的第二段 cpio 归档</strong>。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_57_30.avif" alt="AI 解包树莓派 initrd.img 时发现文件体积不一致并深入剖析第二段压缩数据" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 AI 解包树莓派 initrd.img 时发现文件体积不一致并深入剖析第二段压缩数据<br><a href="https://www.bilibili.com/video/BV17JDWBsEMi/?t=3450" target="_blank" rel="noopener">回到原视频 (00:57:30)</a></p>
+</div>
+
+<p>解开第二段数据后，一个袖珍但五脏俱全的 Linux 根目录树（<code>lib</code>、<code>usr</code>、<code>bin</code>、<code>etc</code>、<code>scripts</code>）立刻呈现在眼前：
+- <strong>核心启动脚本</strong>：按顺序检测硬件、显示开机画面（树莓派重启时闪过的 Splash 画面），甚至包含了 <code>ntfs-3g</code> 等文件系统支持；
+- <strong>配置文件与字体键盘布局</strong>；
+- <strong>用户态精简工具集</strong>：<code>/usr/bin</code> 与 <code>/usr/sbin</code> 下全是 <strong>BusyBox</strong> 提供的命令行工具；
+- <strong>动态链接库与内核模块/固件</strong>：因为此时已有文件系统，真实的 <code>init</code> 可以是动态链接的 ELF 程序，并伴随网卡、磁盘驱动与固件一并加载。</p>
+<p>这也解释了为什么平时系统磁盘损坏无法挂载根分区时，你依然能掉进一个可交互的 <code>initramfs</code> / <code>initrd</code> 救援 Shell——此时内核和所有系统调用都已就绪，只是还没切换到硬盘上的完整系统而已。</p>
+<h3 id="33-initramfs-linux">3.3 <code>initramfs</code> 里的真相：并非我们最终看到的 Linux 世界</h3>
+<p><em>(参考时间: 01:00:34)</em></p>
+<p>回想一下，平时在 Linux 终端里执行 <code>ls /</code>，你从来没有见过上面那个塞满 <code>scripts/</code> 和 <code>BusyBox</code> 的临时目录树——可它明明又在内核启动时真实存在过，它最后去哪儿了？</p>
+<p>答案就藏在 AI 报告末尾那句关键步骤里：<strong><code>switch_root</code> 切换到真实根文件系统</strong>。</p>
+<p>Linux 真正的启动其实是<strong>分两级（Two-stage Boot）</strong>完成的。如果你留心观察过实体机开机过程：一开始屏幕不断滚动内核日志，突然在某一瞬间屏幕会<strong>闪一下</strong>，紧接着分辨率、终端字体全部变清晰，再之后才进入登录界面——那“闪一下”的附近，往往就是根文件系统切换、系统服务拉起显卡与 tty 驱动的时刻。</p>
+<p>而 <code>switch_root</code> 命令背后对应的核心系统调用，正是 <strong><code>pivot_root</code></strong>：</p>
+<div class="highlight"><pre><span></span><code><span class="kt">int</span><span class="w"> </span><span class="nf">pivot_root</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">new_root</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">put_old</span><span class="p">);</span>
+</code></pre></div>
+
+<p>它会在当前进程的挂载命名空间（mount namespace）中，把整个系统的根挂载点 <code>/</code> 替换为 <code>new_root</code>（比如硬盘上的 <code>ext4</code> 分区），并把原来的旧根（<code>initramfs</code>）挪到 <code>put_old</code> 下方便随后 <code>umount</code> 释放。紧接着，新系统里的 <code>/sbin/init</code>（也就是 <code>systemd</code>）接过控制权，这才长出了你日常用 <code>pstree</code> 看到的庞大进程树世界。</p>
+<div class="highlight"><pre><span></span><code>graph TD
+    A["CPU Reset"] --&gt; B["Firmware (BIOS / UEFI)"]
+    B --&gt; C["Bootloader 加载静态内核"]
+    C --&gt; D["Linux Kernel 初始化"]
+    D --&gt; E["挂载 initramfs 并 execve(/init) (Stage 1)"]
+    E --&gt; F["加载磁盘/显卡驱动，检查并挂载真实根分区 /mnt"]
+    F --&gt; G["执行 pivot_root(new_root, put_old) 切换根目录"]
+    G --&gt; H["execve 新系统 /sbin/init (如 systemd) (Stage 2)"]
+    H --&gt; I["umount 释放旧 initramfs，拉起网络、GUI 与应用世界"]
+</code></pre></div>
+
+<h3 id="34-linuxbusybox-httpd">3.4 现场点亮完整的最小 Linux：BusyBox、驱动与 <code>httpd</code> 彩蛋</h3>
+<p><em>(参考时间: 01:05:16)</em></p>
+<p>为了彻底验证“计算机系统没有任何魔法”，jyy 现场演示了课程项目 <code>linux</code>（完整最小 Linux）：准备两份职责分明、在不同阶段接力运行的 <code>/init</code> 脚本，在 QEMU 图形界面下亲手把一个带网络服务的 Linux 世界点亮。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_06_00.avif" alt="完整最小 Linux 实验中的 initramfs 目录结构与 /init 启动脚本" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 完整最小 Linux 实验中的 initramfs 目录结构与 /init 启动脚本<br><a href="https://www.bilibili.com/video/BV17JDWBsEMi/?t=3960" target="_blank" rel="noopener">回到原视频 (01:06:00)</a></p>
+</div>
+
+<h4 id="initramfs">第一阶段：<code>initramfs</code> 内的交互与系统构建</h4>
+<p>在打包给 QEMU 的 <code>initramfs</code> 里，只放了两类核心东西：一个静态编译的 <code>/bin/busybox</code>、若干 QEMU 运行必需的磁盘/总线驱动，以及第一阶段的 <code>/init</code> 脚本（以 <code>#!/bin/busybox sh</code> 开头）。</p>
+<ol>
+<li>启动后，脚本先故意停在一个交互式 Shell。此时查看根目录 <code>/</code> 会发现，除了一堆驱动和 <code>/dev/console</code>、<code>/root</code> 外，<strong>连 <code>/bin/ls</code>、<code>/bin/sh</code> 都不存在</strong>，唯一的可执行文件只有 <code>/bin/busybox</code>。</li>
+<li>退出这个临时 Shell，<code>/init</code> 脚本继续往下运行，用短短三行循环魔法变出了整套 UNIX 工具箱：
+   <code>sh
+   for cmd in $(/bin/busybox --list); do
+       /bin/busybox ln -s /bin/busybox /bin/$cmd
+   done</code>
+   <code>busybox</code> 单文件内部集成了上百个常用命令（<code>ls</code>、<code>cat</code>、<code>wc</code>、<code>vi</code>、<code>ps</code>、<code>wget</code>、<code>httpd</code> 等），通过创建符号链接，程序启动时检查自己的 <code>argv[0]</code> 就能扮演对应的命令。</li>
+<li>随后，脚本依次执行 <code>mkdir</code>、<code>mount</code> 挂载 <code>procfs</code>（<code>/proc</code>）和 <code>sysfs</code>（<code>/sys</code>），用 <code>insmod</code> 安装硬件驱动，并用 <code>mknod</code> 按<strong>主设备号（Major）与次设备号（Minor）</strong>创建出 <code>/dev/vda</code>（virtio 虚拟磁盘块设备）以及 <code>/dev/random</code>（1, 8）、<code>/dev/urandom</code>（1, 9）、<code>/dev/null</code>（1, 3）、<code>/dev/tty</code>（4, 1）等字符设备。</li>
+</ol>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_10_00.avif" alt="initramfs 阶段挂载 /proc 并生成 BusyBox 符号链接后的 shell 交互" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 initramfs 阶段挂载 /proc 并生成 BusyBox 符号链接后的 shell 交互<br><a href="https://www.bilibili.com/video/BV17JDWBsEMi/?t=4200" target="_blank" rel="noopener">回到原视频 (01:10:00)</a></p>
+</div>
+
+<p>这里必须强调一个本质认知：<strong>你在 Shell 里敲下的每一行命令，背后全都是系统调用在创造并操控操作系统对象</strong>：
+- <code>busybox ln -s</code> → <code>fork</code> + <code>execve</code> + <code>symlink</code> 系统调用；
+- <code>mkdir</code> → <code>mkdir</code> 系统调用；
+- <code>mount -t proc none /proc</code> → <code>mount</code> 系统调用，在内核虚拟文件系统中暴露出所有进程对象（在此之前运行 <code>ps</code> 会失败，挂载之后 <code>ps</code> 就能看到 1 号进程 <code>busybox sh /init</code> 了）；
+- <code>mknod</code> → <code>mknod</code> 系统调用，将设备节点与内核驱动绑定。</p>
+<p>接着在演示的 Shell 里，jyy 先手敲 <code>mkdir /mnt &amp;&amp; mount -t ext4 /dev/vda /mnt</code> 验证磁盘已经可以读写：里面装着第二个阶段的根目录骨架——包含 Intel <code>e1000.ko</code> 网卡驱动以及第二阶段的 <code>/init</code> 脚本。随后 <code>umount /mnt</code> 卸载，正式进入第二阶段。</p>
+<h4 id="pivot_rootvga-httpd">第二阶段：<code>pivot_root</code>、VGA 终端与 <code>httpd</code> 彩蛋</h4>
+<p><em>(参考时间: 01:13:56)</em></p>
+<p>随着脚本倒数“3、2、1”，系统调用 <code>pivot_root</code> 将根文件系统切换到 <code>/dev/vda</code> 上的磁盘目录，并执行新的 <code>/init</code>：</p>
+<ul>
+<li>原先的串口调试终端打印出最后一行日志 <strong><code>Goodbye QEMU console</code></strong> 后彻底静默；</li>
+<li>与此同时，原本一片漆黑的 QEMU <strong>VGA 图形窗口</strong> 瞬间被点亮！这里不再是硬件模拟的字符串口，而是 Linux 显卡/终端驱动一个像素一个像素画出来的 <code>/dev/tty</code> 屏幕，赫然显示着 <strong><code>jyy's minimal Linux</code></strong>。</li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_15_35.avif" alt="pivot_root 切换根文件系统后在 QEMU VGA 控制台输出 jyy's minimal Linux" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 pivot_root 切换根文件系统后在 QEMU VGA 控制台输出 jyy's minimal Linux<br><a href="https://www.bilibili.com/video/BV17JDWBsEMi/?t=4535" target="_blank" rel="noopener">回到原视频 (01:15:35)</a></p>
+</div>
+
+<p>在全新的根文件系统中，第二阶段 <code>/init</code> 再次如法炮制：展开 BusyBox 符号链接、挂载 <code>procfs</code>/<code>sysfs</code>、创建设备节点，接着用 <code>insmod</code> 加载了虚拟网卡驱动 <code>e1000.ko</code>，配置 IP 地址，并执行：</p>
+<div class="highlight"><pre><span></span><code>httpd<span class="w"> </span>-p<span class="w"> </span><span class="m">8080</span>
+</code></pre></div>
+
+<p>在虚拟机的 VGA 屏幕上明显能感觉到文字打印变慢了（因为每个字符都在做像素绘制）。看到内核日志提示网卡 <code>link becomes ready</code> 后，jyy 揭晓了 <code>Makefile</code> 里埋下的彩蛋——他提前用 QEMU 将虚拟机内的 <code>8080</code> 端口映射到了宿主机的 <code>8080</code> 端口。</p>
+<p>在树莓派宿主机打开浏览器访问 <code>http://localhost:8080/</code>，先返回一个预期之中的 <code>404</code>（因为磁盘根目录下没有 <code>index.html</code>）；紧接着改访问 <code>http://localhost:8080/init</code>，<strong>浏览器屏幕上竟然原封不动地加载出了虚拟机里面的 <code>/init</code> 脚本内容</strong>！</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_18_48.avif" alt="宿主机浏览器通过端口映射成功访问最小 Linux 中 httpd 提供的 /init 脚本" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 宿主机浏览器通过端口映射成功访问最小 Linux 中 httpd 提供的 /init 脚本<br><a href="https://www.bilibili.com/video/BV17JDWBsEMi/?t=4728" target="_blank" rel="noopener">回到原视频 (01:18:48)</a></p>
+</div>
+
+<p>这一刻，这个从空白内存、汇编指令、单一二进制文件起步的系统，终于穿透内核、驱动、文件系统与 TCP/IP 协议栈，成了一个真正活着的、联网的 Linux 世界。</p>
+<h3 id="35-api">3.5 故事的终点与起点：操作系统 = 对象 + API</h3>
+<p><em>(参考时间: 01:20:00)</em></p>
+<p>兜了这么大一个圈子，最终回归到一个极其凝练的核心原理：</p>
+<ol>
+<li><strong>确定的初始状态</strong>：硬件 CPU Reset → Firmware → Bootloader → 内核加载 <code>initramfs</code> + <code>/dev/console</code> → <code>execve</code> 启动第一个进程（并经 <code>pivot_root</code> 过渡到用户世界）；</li>
+<li><strong>操作系统 = 对象 + API</strong>：一旦第一个进程跑起来，整个操作系统的剩余世界便只剩下一件事——由系统调用创建并管理的各类内核对象（<code>procfs</code>、<code>devfs</code>、管道、文件、内存映射、网络套接字）以及操作它们的 API：</li>
+<li><strong>进程管理</strong>：<code>fork</code>、<code>execve</code>、<code>exit</code>、<code>waitpid</code>、<code>getpid</code>……</li>
+<li><strong>对象与访问</strong>：<code>open</code>、<code>close</code>、<code>read</code>、<code>write</code>、<code>pipe</code>、<code>mount</code>、<code>mkfifo</code>、<code>mknod</code>、<code>stat</code>、<code>socket</code>……</li>
+<li><strong>地址空间管理</strong>：<code>mmap</code>、<code>munmap</code>、<code>mprotect</code>、<code>msync</code>……</li>
+<li><strong>其他系统机制</strong>：<code>pivot_root</code>、<code>chmod</code>、<code>chown</code>……</li>
+</ol>
+<p>当你拿起一台 Android 手机、下意识刷开抖音时，不妨回想一下今天的课堂：你屏幕上滑过的每一个像素点，归根结底都是从 <code>initramfs</code> 开始，一路靠这一系列朴实无华的系统调用堆砌出来的。从 UNIX 到 Minix 再到 Linux，基础抽象层已趋于成熟稳定；而在 Linux API 这块稳固的基石之上，大语言模型、Agent、移动互联网等更精彩的故事仍在不断延续——<strong>在 Linux API 上，没有什么东西是做不出来的</strong>。</p>
+<hr />
+<h2 id="ai">四、应用生态：从工具集、包管理到 AI 时代</h2>
+<p><em>(参考时间: 01:21:39)</em></p>
+<h3 id="41">4.1 是应用生态成就了操作系统的繁荣</h3>
+<p>光有一套干净的系统调用 API，还远远不足以构成现代操作系统。实际上，操作系统的 API 很大程度上是<strong>与应用程序共同演化</strong>的：当应用发现现有接口性能不够或难以表达需求时，就会推动内核新增更高效的 API 或对象。</p>
+<p>更重要的是区分<strong>狭义操作系统</strong>与<strong>广义操作系统</strong>：
+- 本课程主要剖析狭义操作系统（内核与系统调用 API），Linux 内核约 2000 万行代码看似庞然大物，实则只是冰山一角；
+- 当人们讨论“为什么做一套国产桌面/通用操作系统这么难”时，真正考验人的是<strong>广义生态</strong>：支撑厂商与开发者每天在 GitHub 上发布成千上万应用的<strong>核心工具集与基础运行库</strong>——<code>libc</code>、图形栈与 3D 库、Shell、Coreutils，以及安装、版本管理与系统运维工具。其中任何一环出现一个微小安全漏洞，就可能拖垮整套系统。</p>
+<p>软件的分发形态也经历了漫长演进：前互联网时代（DOS、Windows 3.x/95），软件靠软盘和光盘发行，安装时输入贴在包装盒纸条上的 CD-Key（当年破解简直易如反掌）；而进入互联网时代后，内容与软件分发彻底演变为 <strong>App Store、<code>apt</code>、<code>rpm</code>、PyPI、<code>npm</code>、HuggingFace、Ollama</strong> 这样的在线生态基础设施。</p>
+<h3 id="42-debian-apt">4.2 例子：Debian、软件自由与跨时代的 <code>apt</code></h3>
+<p><em>(参考时间: 01:24:07)</em></p>
+<p>以刚才那台树莓派上运行的 <strong>Debian</strong> 系统为例，它的核心宣言是：</p>
+<blockquote>
+<p>"The Debian Project is an association of individuals, sharing a common goal: We want to create a free operating system, freely available for everyone. Now, when we use the word 'free', we're not talking about money, instead, we are referring to software freedom."</p>
+</blockquote>
+<p>这里的 <code>free</code> 不是“免费”，而是<strong>软件自由（Software Freedom）</strong>——你能读到每一行源码、理解它、修改它，并为之贡献力量。计算机科学（CS）之所以能发展得比许多其他学科更快，很大程度上正是因为从 Linus 到无数开源开发者“不藏着掖着、做出好东西就迫不及待想分享”的开放精神。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_24_15.avif" alt="Debian 项目宣言与软件包供应链生命周期" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Debian 项目宣言与软件包供应链生命周期<br><a href="https://www.bilibili.com/video/BV17JDWBsEMi/?t=5055" target="_blank" rel="noopener">回到原视频 (01:24:15)</a></p>
+</div>
+
+<p>早在 <strong>1998 年</strong>（比苹果 App Store 早了整整十年），Debian 就拿出了跨时代的 <strong>APT（Advanced Packaging Tool）</strong>——输入一句 <code>apt-get install firefox</code>，就能自动解析依赖并完成安装。背后支撑它的是一整套严谨的开源软件供应链流程：上游开发者提交到 GitHub 的代码先进入 <code>unstable</code> 分支，经过测试与筛选合并进 <code>testing</code> 分支供愿意尝鲜的用户试错，最终沉淀为高度可靠的企业级 <code>stable</code> 发行版。</p>
+<h3 id="43-ai">4.3 软件包解剖与 AI 时代的生态之问</h3>
+<p><em>(参考时间: 01:25:43)</em></p>
+<p>在视频课程的最后，jyy 留下了一个可以直接动手探索的方法：无论你的系统里是 <code>.deb</code> 还是 <code>.rpm</code> 包，不妨找一个软件压缩包，让 AI 帮你解开并追问“安装一个软件包到底意味什么”——你会发现，哪怕是 <code>dpkg</code> 这样一个负责安装系统软件的工具，本质上依然是操作系统上的一个普通应用程序，老老实实调用 <code>open</code>、<code>write</code>、<code>chmod</code> 等系统调用往磁盘里写文件、建链接。</p>
+<blockquote>
+<p><strong>编者说明（结合官方讲义 <code>lect12.notes.md</code> 补全课堂尾声脉络）</strong>：
+官方讲义在末尾进一步拆解了 Debian <code>.deb</code> 软件包（如 <code>ffmpeg</code>）与 AI 时代生态演变的两个关键思考，供读者结合课程完整脉络阅读：
+1. <strong><code>.deb</code> 软件包的内部结构与供应链风险</strong>：一个 <code>.deb</code> 包本质上是包含 <code>control.tar.xz</code>（内含 <code>control</code> 元数据文件，记录 <code>Package</code>、<code>Version</code>、<code>Architecture</code>、<code>Depends</code> 等信息）与 <code>data.tar.xz</code>（按绝对路径存放的实际文件）的归档。<code>dpkg</code> 安装过程依次经历 <code>Preinstall &amp; Unpack → Configure → Triggers → Postinstall</code> 四个阶段。正因为安装钩子（hook）具备极高的系统执行权限，软件供应链投毒也成为严峻威胁——例如近期每周下载量超 3 亿次的 <code>axios</code> 遭遇投毒事件，恶意 <code>postinstall</code> hook 一旦执行便足以窃取本机的一切敏感信息。
+2. <strong>AI 时代的应用生态走向</strong>：构建生态的关键永远是高水准的开发者，但现实中合格的开发者依然稀缺——如果大学四年都在写“高血压代码”，错误的设计最终只会变成无法维护的泥潭，这正是本课程希望带大家广泛“见识”优秀系统设计的初衷。面向未来（讲义提到了 OpenClaw 🦞 时代、豆包手机、Qwen 应用以及 Agent 驱动界面协议 <strong>A2UI</strong>），传统的“应用程序（App）”形态是否会逐渐退化为供 Agent 调用的“工具（Tools）”与“服务（Services）”，甚至传统的图形用户界面（GUI）是否会被重新定义，值得每一位系统学习者持续观察与思考。</p>
+</blockquote>
+<hr />
+<h2 id="_4">附：官方参考与延伸阅读</h2>
+<p>以下外部资料全部整理自本讲官方讲义（<a href="https://jyywiki.cn/OS/2026/lect12.md">lect12.md</a>），按对应章节归类：</p>
+<ul>
+<li><strong>第二章 · 见证历史与 AI 时代方法论</strong></li>
+<li>Dennis M. Ritchie 经典论文：<a href="https://read.seas.harvard.edu/~kohler/class/aosref/ritchie84evolution.pdf">The Evolution of the UNIX Time-Sharing System (PDF)</a></li>
+<li>jyy 的 AI 辅助读论文示例：<a href="https://jyywiki.cn/OS/2026/ritchie84evolution.md">只能买到豆包的我是怎么阅读这个文档的</a></li>
+<li>Andrew S. Tanenbaum 教学操作系统主页：<a href="http://minix3.org">Minix 官方网站</a></li>
+<li>本讲 Minix 演示项目：<a href="https://jyywiki.cn/OS/demos/virtualization/minix">Minix Demo (jyywiki.cn)</a></li>
+<li>Minix 1/2 历史源码归档：<a href="https://github.com/davidgiven/minix2">Minix 1 and 2, Quick and Dirty editions (GitHub)</a></li>
+<li>Frank Rosenblatt 感知机论文：<a href="https://homepages.math.uic.edu/~lreyzin/papers/rosenblatt58.pdf">The Perceptron (1958 PDF)</a></li>
+<li>Tanenbaum 与 Linus 论战全文：<a href="https://www.oreilly.com/openbook/opensources/book/appa.html">Appendix A: The Tanenbaum-Torvalds Debate (O'Reilly)</a></li>
+<li>课堂提及新闻：<a href="http://www.moe.gov.cn/jyb_xwfb/gzdt_gzdt/moe_1485/202512/t20251203_1422209.html">全国高校科技创新工作会议暨基础学科和交叉学科突破计划启动部署会召开 (2025.12)</a></li>
+<li>课堂提及文章：<a href="https://mp.weixin.qq.com/s/P8Wgpy9wscMB4ddDiz9RNg">我的博导也是干摩托车发动机的，他为什么没干出来</a></li>
+<li>极简 Prompt 压缩工具：<a href="https://github.com/JuliusBrussee/caveman">caveman (GitHub)</a></li>
+<li><strong>第三章 · 从 <code>initramfs</code> 开始创造世界</strong></li>
+<li>最小 Linux 演示项目：<a href="https://jyywiki.cn/OS/demos/virtualization/linux-minimal">linux-minimal Demo (jyywiki.cn)</a></li>
+<li>完整最小 Linux 演示项目：<a href="https://jyywiki.cn/OS/demos/virtualization/linux">linux Demo (jyywiki.cn)</a></li>
+<li>Linux 内核启动参数文档：<a href="https://www.kernel.org/doc/html/latest/admin-guide/kernel-parameters.html">The kernel's command-line parameters</a></li>
+<li>BusyBox 工具集源码：<a href="https://git.busybox.net/busybox/tree/busybox?h=1_01">BusyBox 1_01 Utilities</a></li>
+<li>延伸参考案例：<a href="https://zhuanlan.zhihu.com/p/619237809">NOILinux Lite 构建实践（知乎专栏）</a></li>
+<li><strong>第四章 · 应用生态与未来展望</strong></li>
+<li>Debian 软件包结构示例：<a href="https://packages.debian.org/trixie/ffmpeg">Debian trixie: ffmpeg 软件包页面</a></li>
+<li>Agent 驱动界面协议：<a href="https://a2ui.org/">A2UI: A Protocol for Agent-Driven Interfaces</a></li>
+</ul>
+<hr />
+<p><em>本电子书由 <a href="https://github.com/Luke-Evan/videobook">videobook</a> 流水线生成。课程讲义与幻灯片版权归讲师所有，依 <a href="http://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a> 发布。</em></p>
+    </article>
+
+    <!-- Mermaid 图表引擎初始化 -->
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10.6.1/dist/mermaid.min.js"></script>
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            mermaid.initialize({ startOnLoad: false, theme: prefersDark ? 'dark' : 'default' });
+            
+            // 兼容普通代码块以及丢失 language-mermaid 类名的情况 (CodeHilite 干扰)
+            const codeNodes = document.querySelectorAll('pre code, .highlight code');
+            codeNodes.forEach(function(node) {
+                const text = node.textContent.trim();
+                // 匹配常见的 mermaid 图表前缀
+                if (text.startsWith('graph ') || text.startsWith('sequenceDiagram') || text.startsWith('gantt') || text.startsWith('pie') || text.startsWith('classDiagram') || text.startsWith('stateDiagram') || text.startsWith('mindmap')) {
+                    const tempDiv = document.createElement('div');
+                    tempDiv.className = 'mermaid';
+                    tempDiv.textContent = text;
+                    
+                    // 获取需要替换的最外层父节点 (比如 div.highlight 或者 pre)
+                    const wrapper = node.closest('.highlight') || node.parentNode;
+                    wrapper.replaceWith(tempDiv); 
+                }
+            });
+            
+            // 所有节点转换完成，统一进行图表动态绘制
+            mermaid.run();
+        });
+    </script>
+    <!-- Lightbox：截图点击放大 -->
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const lightbox = document.createElement('div');
+            lightbox.className = 'lightbox';
+            lightbox.innerHTML = '<img alt=""><div class="lightbox-caption"></div>';
+            document.body.appendChild(lightbox);
+            const lbImg = lightbox.querySelector('img');
+            const lbCap = lightbox.querySelector('.lightbox-caption');
+            function openLightbox(src, alt) {
+                lbImg.src = src; lbImg.alt = alt || '';
+                lbCap.textContent = alt || '';
+                lightbox.classList.add('open');
+                document.body.style.overflow = 'hidden';
+            }
+            function closeLightbox() {
+                lightbox.classList.remove('open');
+                lbImg.src = '';
+                document.body.style.overflow = '';
+            }
+            document.querySelectorAll('.screenshot-card img').forEach(function(img) {
+                img.addEventListener('click', function() { openLightbox(img.src, img.alt); });
+            });
+            lightbox.addEventListener('click', closeLightbox);
+            document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeLightbox(); });
+        });
+    </script>
+</body>
+</html>

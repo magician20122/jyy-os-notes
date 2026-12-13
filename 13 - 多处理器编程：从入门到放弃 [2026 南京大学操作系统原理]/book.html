@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>第 13 讲：多处理器编程：从入门到放弃</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        /* ── 西文自托管字体：CaskaydiaCove Nerd Font Mono（中文无字形，自动回落到下面的 Noto Serif SC） ── */
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/caskaydia-nfm-regular.woff2') format('woff2'); }
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 600; font-display: swap; src: url('fonts/caskaydia-nfm-semibold.woff2') format('woff2'); }
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/caskaydia-nfm-bold.woff2') format('woff2'); }
+
+        /* ── 基础重置 ── */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            color-scheme: light dark;
+            --bg-primary: #f7f7f8;
+            --bg-secondary: #ffffff;
+            --bg-card: #eef0f3;
+            --bg-code: #f2f3f5;
+            --text-primary: #1f2328;
+            --text-strong: #0f172a;
+            --text-secondary: #57606a;
+            --text-muted: #6e7781;
+            --text-inverse: #f0f6fc;
+            --accent: #2563eb;
+            --accent-glow: rgba(37, 99, 235, 0.08);
+            --heading-gradient: linear-gradient(135deg, #2563eb 0%, #7c3aed 50%, #db2777 100%);
+            --code-text: #6d28d9;
+            --border: #d9dce1;
+            --border-subtle: #e7e9ec;
+            --radius: 12px;
+            --shadow: 0 4px 24px rgba(15, 23, 42, 0.08);
+            --shadow-hover: 0 8px 32px rgba(15, 23, 42, 0.12);
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg-primary: #0d1117;
+                --bg-secondary: #161b22;
+                --bg-card: #21262d;
+                --bg-code: #161b22;
+                --text-primary: #e6edf3;
+                --text-strong: #f0f6fc;
+                --text-secondary: #b1bac4;
+                --text-muted: #8b949e;
+                --accent: #58a6ff;
+                --accent-glow: rgba(88, 166, 255, 0.15);
+                --heading-gradient: linear-gradient(135deg, #60a5fa 0%, #a78bfa 50%, #f472b6 100%);
+                --code-text: #c4b5fd;
+                --border: #30363d;
+                --border-subtle: #21262d;
+                --shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+                --shadow-hover: 0 8px 32px rgba(0, 0, 0, 0.5);
+            }
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: 'CaskaydiaCove NFM', 'Inter', 'Noto Serif SC', -apple-system, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.8;
+            font-size: 16px;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ── 文章容器 ── */
+        .book-content {
+            max-width: 780px;
+            margin: 0 auto;
+            padding: 60px 32px 120px;
+        }
+
+        /* ── 标题 ── */
+        h1 {
+            font-size: 2.2em;
+            font-weight: 700;
+            margin: 0 0 12px;
+            background: var(--heading-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: -0.02em;
+        }
+
+        h2 {
+            font-size: 1.5em;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin: 56px 0 20px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        h3 {
+            font-size: 1.2em;
+            font-weight: 600;
+            color: var(--accent);
+            margin: 36px 0 12px;
+        }
+
+        /* ── 段落与文字 ── */
+        p {
+            margin: 0 0 16px;
+            color: var(--text-primary);
+        }
+
+        strong {
+            color: var(--text-strong);
+            font-weight: 600;
+        }
+
+        em {
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+
+        a {
+            color: var(--accent);
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: border-color 0.2s;
+        }
+        a:hover {
+            border-bottom-color: var(--accent);
+        }
+
+        /* ── 引用 ── */
+        blockquote {
+            margin: 24px 0;
+            padding: 16px 20px;
+            background: var(--bg-secondary);
+            border-left: 3px solid var(--accent);
+            border-radius: 0 var(--radius) var(--radius) 0;
+            color: var(--text-secondary);
+        }
+        blockquote p { margin: 0; }
+
+        /* ── 列表 ── */
+        ul, ol {
+            margin: 12px 0 20px 24px;
+            color: var(--text-primary);
+        }
+        li {
+            margin: 6px 0;
+        }
+
+        /* ── 分割线 ── */
+        hr {
+            border: none;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--border), transparent);
+            margin: 48px 0;
+        }
+
+        /* ── 表格 ── */
+        table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            margin: 24px 0;
+            border-radius: var(--radius);
+            overflow: hidden;
+            box-shadow: var(--shadow);
+        }
+        thead {
+            background: var(--bg-card);
+        }
+        th {
+            padding: 12px 16px;
+            font-weight: 600;
+            text-align: left;
+            color: var(--accent);
+            font-size: 0.9em;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        td {
+            padding: 12px 16px;
+            border-top: 1px solid var(--border-subtle);
+        }
+        tbody tr {
+            background: var(--bg-secondary);
+            transition: background 0.15s;
+        }
+        tbody tr:hover {
+            background: var(--bg-card);
+        }
+
+        /* ── 代码 ── */
+        code {
+            font-family: 'CaskaydiaCove NFM', 'JetBrains Mono', monospace;
+            background: var(--bg-code);
+            padding: 2px 7px;
+            border-radius: 5px;
+            font-size: 0.88em;
+            color: var(--code-text);
+        }
+
+        pre {
+            margin: 20px 0;
+            padding: 20px 24px;
+            background: var(--bg-code);
+            border-radius: var(--radius);
+            overflow-x: auto;
+            border: 1px solid var(--border);
+        }
+        pre code {
+            background: none;
+            padding: 0;
+            font-size: 0.9em;
+            color: var(--text-primary);
+        }
+
+        /* ── 视频嵌入卡片 ── */
+        .video-card {
+            margin: 32px 0;
+            border-radius: var(--radius);
+            overflow: hidden;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .video-card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-hover);
+        }
+
+        .video-wrapper {
+            position: relative;
+            padding-bottom: 56.25%; /* 16:9 */
+            height: 0;
+            overflow: hidden;
+        }
+        .video-wrapper iframe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .video-card img {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .video-caption {
+            padding: 12px 16px;
+            font-size: 0.88em;
+            color: var(--text-secondary);
+            text-align: center;
+            line-height: 1.6;
+            margin: 0;
+        }
+        .video-caption a {
+            color: var(--accent);
+        }
+
+        .video-card.fallback {
+            padding: 20px;
+            text-align: center;
+        }
+
+        /* ── Lightbox：截图点击放大 ── */
+        .screenshot-card img { cursor: zoom-in; transition: opacity 0.15s; }
+        .screenshot-card img:hover { opacity: 0.9; }
+        .lightbox {
+            position: fixed; inset: 0; z-index: 999;
+            display: none; align-items: center; justify-content: center;
+            background: rgba(5, 5, 8, 0.92); backdrop-filter: blur(4px);
+            cursor: zoom-out; padding: 24px;
+        }
+        .lightbox.open { display: flex; }
+        .lightbox img {
+            max-width: 96vw; max-height: 90vh;
+            border-radius: 8px; box-shadow: 0 12px 60px rgba(0,0,0,0.7);
+        }
+        .lightbox-caption {
+            position: absolute; bottom: 14px; left: 0; right: 0;
+            text-align: center; color: var(--text-inverse); font-size: 0.85em;
+        }
+
+        /* ── 顶部信息栏 ── */
+        .book-content > blockquote:first-of-type {
+            background: var(--accent-glow);
+            border-left-color: var(--accent);
+            border-radius: var(--radius);
+            margin-bottom: 32px;
+        }
+
+        /* ── 图表居中 ── */
+        .mermaid {
+            display: flex;
+            justify-content: center;
+            margin: 32px 0;
+            overflow-x: auto;
+        }
+
+        /* ── 滚动条 ── */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+        /* ── 响应式 ── */
+        @media (max-width: 640px) {
+            .book-content { padding: 32px 16px 80px; }
+            h1 { font-size: 1.7em; }
+            h2 { font-size: 1.3em; }
+        }
+    </style>
+</head>
+<body>
+    <article class="book-content">
+        <h1 id="13">第 13 讲：多处理器编程：从入门到放弃</h1>
+<ul>
+<li><strong>课程</strong>：南京大学《操作系统原理》（2026 春季学期）</li>
+<li><strong>讲师</strong>：蒋炎岩（jyy）</li>
+<li><strong>课程主页</strong>：<a href="https://jyywiki.cn/OS/2026/">https://jyywiki.cn/OS/2026/</a></li>
+<li><strong>官方讲义</strong>：<a href="https://jyywiki.cn/OS/2026/lect13.md">https://jyywiki.cn/OS/2026/lect13.md</a></li>
+<li><strong>原视频</strong>：<a href="https://www.bilibili.com/video/BV1vgQGBREyJ/">https://www.bilibili.com/video/BV1vgQGBREyJ/</a></li>
+<li><strong>版权声明</strong>：本课程资料遵循 <a href="http://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a> 协议，署名归南京大学蒋炎岩所有。</li>
+</ul>
+<h2 id="_1">目录</h2>
+<ol>
+<li><a href="#review">Review：从系统调用到应用生态</a></li>
+<li><a href="#1">并发编程入门：共享内存的“进程”与线程</a></li>
+<li><a href="#2-1">放弃 (1)：状态迁移的确定性</a></li>
+<li><a href="#3-2">放弃 (2)：顺序执行的幻想</a></li>
+<li><a href="#4-3">放弃 (3)：指令顺序执行与宽松内存模型</a></li>
+<li><a href="#_9">附：官方参考与延伸阅读</a></li>
+</ol>
+<h2 id="review">Review：从系统调用到应用生态</h2>
+<p><em>(参考时间: 00:00:00)</em></p>
+<p>在上一节课中，我们完成了“虚拟化”部分的全部内容。如果从头串联起整门课截至目前的脉络，大家脑海中应当能勾勒出一幅完整的计算机系统图景：</p>
+<ol>
+<li><strong>初始状态：CPU Reset</strong>：无论是讲台上的服务器还是同学们手上的笔记本电脑，一切都始于 CPU Reset 那个最早的初始状态。随后，Firmware（固件）负责把操作系统加载起来。</li>
+<li><strong>启动与切换 (<code>initramfs</code> $\rightarrow$ <code>systemd</code>)</strong>：操作系统首先将 <code>initramfs</code>（一颗初始的文件系统树）加载到内存，并启动其中的 <code>init</code> 程序——我们此前还专门剖析过 <code>execve</code> 系统调用如何把一个可执行文件加载到内存和 CPU 上运行。等到 <code>init</code> 程序挂载了磁盘上真正的文件系统之后，再通过 <code>pivot_root</code> 切换到新的 <code>init</code> 程序（即在 <code>ps</code> 中看到的 PID=1 的 <code>systemd</code> 进程），由它继续利用各种系统调用构建出整个用户态应用世界。</li>
+<li><strong>基于操作系统 API 的应用生态</strong>：从应用视角看，操作系统向上呈现为一组 <strong>System Call API</strong>（<code>fork</code>、<code>execve</code>、<code>mount</code>、<code>mmap</code>、<code>open</code> 等），之上则生长出一层又一层的“洋葱”结构：</li>
+<li><strong>libc</strong>：拥有 ISO 标准、可移植的底层基座，使 C 程序能够轻松移植到其他平台甚至微控制器上；</li>
+<li><strong>底层库函数</strong>：如 <code>curses</code>、<code>readline</code> 等负责终端字符读写、屏幕访问和图形界面创建的库；</li>
+<li><strong>编程语言供应链与海量应用</strong>：在其之上长出了 Python（PyPI）、JavaScript（npm）等庞大生态。比如同学们打开的 Visual Studio Code，本质上是一个运行在 Electron 框架里的 JavaScript 程序，但它会一路向下依赖到底层库函数与 <code>libc</code>。</li>
+<li><strong>向上支撑生态，向下隔离硬件</strong>：系统调用 API 不仅向上越长越大，向下还漂亮地隔离了指令集架构。2026 年这门课的课堂演示环境，从往年讲台上的 x86 机器换成了一台 ARM64（AArch64）树莓派；此外还有 RISC-V 等架构。尽管底层硬件截然不同，但运行在上面的是同一套操作系统 API。Linux 内核主要用 C 语言实现（近年来也开始引入一部分 Rust），其中与体系结构相关的代码只占很小一部分，绝大部分代码都具有可移植性。硬件只需机械地执行指令，应用程序也无需关心自己运行在何种 CPU 之上。</li>
+</ol>
+<div class="highlight"><pre><span></span><code>graph TD
+    App["海量应用程序 (VS Code / Electron / 命令行工具)"] --&gt; Lang["编程语言供应链 (PyPI / npm / ...)"]
+    Lang --&gt; Libs["底层库函数 (curses / readline / GUI 库)"]
+    Libs --&gt; Libc["libc (ISO 标准可移植基座)"]
+    Libc --&gt; Syscall["操作系统 System Call API (fork / execve / open / mmap / ...)"]
+    Syscall --&gt; Arch1["x86 架构"]
+    Syscall --&gt; Arch2["AArch64 架构 (树莓派)"]
+    Syscall --&gt; Arch3["RISC-V 架构"]
+</code></pre></div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_02_15.avif" alt="从系统调用到应用生态的层次结构" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 从系统调用到应用生态的层次结构<br><a href="https://www.bilibili.com/video/BV1vgQGBREyJ/?t=135" target="_blank" rel="noopener">回到原视频 (00:02:15)</a></p>
+</div>
+
+<p>在回顾完“程序与进程是如何一点点构建出来的”之后，今天我们正式进入课程的下一个核心主题——<strong>并发编程</strong>。本讲的标题叫《多处理器编程：从入门到放弃》，当然并不是劝大家真的放弃并发编程，而是要让大家清醒地认识到：<strong>在多处理器上编写并发程序会遇到哪些反直觉的困难</strong>，从而为后面几节课学习“既性能优异、又不容易出错”的并发编程方法做好铺垫。</p>
+<hr />
+<h2 id="1">1. 并发编程入门：共享内存的“进程”与线程</h2>
+<p><em>(参考时间: 00:03:48)</em></p>
+<h3 id="_2">共享内存并发编程的两个动机</h3>
+<p>在之前讨论的世界里，我们一直假设程序是<strong>顺序执行（Sequential）的状态机</strong>：对于二进制文件，它一条一条执行指令；对于 C 程序，它一条一条执行语句；编译器则是把高级语言描述的状态机翻译成低级语言描述的状态机。但在编写许多实际程序时，这种单线顺序模型会立刻暴露出两个明显的问题。</p>
+<h4 id="1_1">动机 1：系统调用可能执行很长时间</h4>
+<p>假设你穿越回 2000 年左右，想开一家名叫“淘宝”的公司并上线一个 Web 信息系统。无论打开手机上的淘宝还是抖音，所有从远端获取信息的动作背后都是 HTTP/HTTPS 协议。如果你用顺序执行模型写一个 HTTP Server，代码大致会像这样：</p>
+<div class="highlight"><pre><span></span><code><span class="kt">void</span><span class="w"> </span><span class="nf">http_server</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">fd</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">buf</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">alloc_buf</span><span class="p">();</span>
+<span class="w">        </span><span class="n">nread</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">read</span><span class="p">(</span><span class="n">fd</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="mi">1024</span><span class="p">);</span><span class="w">  </span><span class="c1">// syscall</span>
+<span class="w">        </span><span class="n">handle_request</span><span class="p">(</span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="n">nread</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>这里存在一个棘手的瓶颈：<code>read</code> 和 <code>handle_request</code> 往往需要等很长时间（比如等待网络请求到达，或等待慢速磁盘 I/O）。在顺序模型下，哪怕我们手头上明明还有其他事情可以做，一旦阻塞在 <code>read</code> 系统调用上，整个程序就只能卡在那里干等，CPU 的宝贵计算时间被白白浪费。</p>
+<h4 id="2">动机 2：多处理器系统天然共享内存，不用白不用</h4>
+<p>第二个动机更加现实：如今的计算机全都是多处理器的。哪怕在课堂使用的这台树莓派上执行 <code>lscpu</code>，也能看到编号为 0 到 3 的 4 个处理器核；同学们自己的电脑通常有十几个到几十个核，机架服务器更是动辄 128 核、256 核。而且，这些硬件提供给我们的模型全都是<strong>共享内存（Shared Memory）</strong>的——整个系统的物理内存构成同一个地址空间，如果 CPU 1 往地址 <code>1234</code> 写入数据，CPU 2 过一会儿去读地址 <code>1234</code> 就能直接读到。</p>
+<p>这里其实还有一点历史上的“先有鸡还是先有蛋”的问题：当年硬件一旦设计成了 <strong>Symmetric Multiprocessing（SMP，对称多处理）</strong> 架构，整个软件生态就“下不了车了”；即便是如今面对跨插槽延迟不同的 <strong>NUMA（Non-Uniform Memory Access）</strong> 硬件架构，系统仍然不得不努力向上维持一个统一的共享内存模型。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_07_35.avif" alt="多处理器共享内存与并发需求" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 多处理器共享内存与并发需求<br><a href="https://www.bilibili.com/video/BV1vgQGBREyJ/?t=455" target="_blank" rel="noopener">回到原视频 (00:07:35)</a></p>
+</div>
+
+<p>当然，如果只为了“用上多核”，用 <code>fork()</code> 行不行呢？假设你需要算一张很大的素数表，或者把一个大区间分成 100 段并行计算并最终求和。在算好基础数据后连续 <code>fork</code> 出一百个子进程，操作系统确实会把它们调度到不同的 CPU 上并行执行，观察系统监控时也会看到 CPU 利用率突破 100%，达到 200%、300%。但 <code>fork</code> 有一个很大的麻烦：<strong>一旦分叉，父子进程就“形同陌路”了</strong>，各自拥有独立的地址空间，无法直接通过内存通信。想把各个子进程算出的局部和汇总给父进程，你还得费劲地去建匿名管道或命名管道把数值一个个传回来。如果主进程里有一个全局变量 <code>sum</code>，子进程能直接执行 <code>sum += ...</code>，父进程等所有人算完直接打开 <code>sum</code> 看结果，岂不是省事得多？</p>
+<hr />
+<h3 id="_3">实现共享内存的“进程”：线程状态机模型</h3>
+<p><em>(参考时间: 00:09:57)</em></p>
+<p>沿着这个非常自然的动机往下想：能不能让两个执行流<strong>能够独立地执行代码，同时又共享同一份内存</strong>？答案就是<strong>线程（Thread）</strong>。</p>
+<p>回到我们熟悉的 SimpleC 状态机模型：
+- 初始状态从 <code>main(argc, argv, envp)</code> 开始；
+- 状态由两部分构成：<strong>函数调用栈</strong>（栈底是 <code>main</code>，每次函数调用都会在栈顶压入一个新的栈帧，每个栈帧里都有自己的程序计数器 PC）和<strong>全局变量（Global）</strong>（以及代码段）；
+- 每次状态迁移，就是从最顶层栈帧（topmost frame）的 PC 取出一条语句执行。</p>
+<p>如果我们想把这个模型扩展成多个可以共享内存但又独立运行的实体，只需稍微想一下就会发现：<strong>全局变量和代码可以共享，但函数调用栈绝对不能共享</strong>——否则两个线程同时往同一个栈顶压帧、弹帧，整个程序立刻就会乱套。</p>
+<p>因此，多线程程序的状态机模型几乎是水到渠成的：
+1. 每个线程 $T_1, T_2, T_3, \dots$ 拥有<strong>各自独立的栈</strong>；
+2. 所有线程<strong>共享同一份全局数据与代码</strong>；
+3. 每次状态迁移，就是<strong>任选一个线程</strong>，把它自己的栈和共享的全局内存拼在一起（这在形式上就等价于一个单线程进程），向前执行一条语句（或指令）。</p>
+<div class="highlight"><pre><span></span><code>graph TD
+    subgraph 共享区域
+        Global["全局变量 (Global Data) &amp; 代码段 (Code)"]
+    end
+    subgraph 独立栈空间
+        S1["线程 T1 调用栈 (SP1 指向)"]
+        S2["线程 T2 调用栈 (SP2 指向)"]
+        S3["线程 T3 调用栈 (SP3 指向)"]
+    end
+    S1 &lt;--&gt; Global
+    S2 &lt;--&gt; Global
+    S3 &lt;--&gt; Global
+</code></pre></div>
+
+<p>为了管理这些线程，我们只需在系统里增加两个非常简单的 API（或系统调用）：
+- <code>spawn(fn)</code>：在已有线程状态保持不变的情况下，创建一个新的线程（例如 $T_4$），为其分配独立栈并在栈顶压入入口函数 <code>fn</code> 的栈帧；
+- <code>thread_exit()</code>：将当前线程从系统中抹除。</p>
+<p>如果把这个模型落到真实的指令集架构上，地址空间不过是一段从 0 开始到极大地址的平坦字节数组（由 <code>mmap</code> 等构造）。硬件 CPU 并不懂得什么高级语义，它只是无情地执行取指、Load、Store 和 System Call。我们只需在同一个平坦的地址空间里，为每个线程划分出互不重叠的栈区，再让 $T_1$ 运行时寄存器里的 Stack Pointer（<code>SP</code>）指向 $T_1$ 的栈，让 $T_2$ 运行时它的 <code>SP</code> 指向 $T_2$ 的栈，就大功告成了。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_13_45.avif" alt="多线程状态机扩展模型" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 多线程状态机扩展模型<br><a href="https://www.bilibili.com/video/BV1vgQGBREyJ/?t=825" target="_blank" rel="noopener">回到原视频 (00:13:45)</a></p>
+</div>
+
+<p>讲到这里，似乎可以说：“恭喜你，你已经了解了并发的全部——”因为后续整个并发章节的所有内容，全都可以从这个极其简单的模型上推导出来。<strong>真的全部讲完了吗？不，你其实刚刚打开了潘多拉魔盒（魔鬼的盒子）。</strong> 昨天备课时，我把这一页幻灯片发给 AI 让它评价一下，AI 直接“顺着补了几刀，把魔鬼具体化”，极其精准地预言了我接下来整堂课要讲的全部内容——讲到这儿我都忍不住怀疑，为什么还需要我来站在这个讲台上呢？</p>
+<hr />
+<h3 id="11-vs">1.1 概念辨析：并发 v.s. 并行</h3>
+<p><em>(参考时间: 00:16:26)</em></p>
+<p>在把魔鬼放出来之前，我们先澄清一对经常被混用的概念：<strong>并发（Concurrency）</strong> 与 <strong>并行（Parallelism）</strong>。</p>
+<ul>
+<li><strong>并发（Concurrency）</strong>：指的是<strong>逻辑上的“同时执行”</strong>。即便你的机器只有一个单周期 CPU、每个时钟周期严格只能执行一条指令，操作系统或运行库也可以通过快速切换，让线程 A 执行一会儿、线程 B 执行一会儿（<code>A B A B A B</code> 交错推进）。在宏观时间尺度上，两个任务都在同时向前进展，这就是并发。</li>
+<li><strong>并行（Parallelism）</strong>：指的是<strong>物理时间上真正意义上的“同时执行”</strong>。这要求系统具备多个共享内存的处理器，让多个线程同时在不同的 CPU 核心上执行指令（同时 Load/Store 共享内存）。</li>
+</ul>
+<p>二者的包含关系非常明确：<strong>如果程序是并行的，它一定是并发的；但并发的程序未必是并行的。</strong></p>
+<p>对应到刚才的状态机概念模型，我们可以有两种刻画方式：
+1. <strong>并发模型（交错语义）</strong>：每次状态迁移，从当前存活的线程 ${T_1, T_2, \dots}$ 中<strong>选出一个线程</strong>执行一条语句；
+2. <strong>并行模型（同时步进）</strong>：每次状态迁移，所有处于处理器上的线程<strong>同时</strong>向前执行一条语句。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_18_10.avif" alt="并发与并行的状态机理解" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 并发与并行的状态机理解<br><a href="https://www.bilibili.com/video/BV1vgQGBREyJ/?t=1090" target="_blank" rel="noopener">回到原视频 (00:18:10)</a></p>
+</div>
+
+<p>不过，第二种模型实际上是一种过度简化。在真实的处理器上，每条指令的执行速度大不相同：同样一条指令，如果发生 Cache Hit 就会执行得飞快，若发生 Cache Miss 则会慢得多；Load/Store 指令天生比寄存器算术指令慢，乘法和除法往往需要好几个周期。更准确地说，在物理并行时，每个线程只是“执行指令的一部分”，究竟谁快谁慢完全取决于当时系统内部极其复杂的微架构状态。<strong>——这正是我们为“魔鬼”埋下的第一个伏笔。</strong></p>
+<hr />
+<h3 id="12-threadh">1.2 迷你线程库 (<code>thread.h</code>) 与实验验证</h3>
+<p><em>(参考时间: 00:19:31)</em></p>
+<p>理论模型已经非常清晰，现在我们可以直接动手做实验了。真实操作系统提供的 <code>pthreads</code>（POSIX Threads，手册页 <code>man 7 pthreads</code>）功能繁杂，虽然作为标准化基座几乎所有操作系统（甚至与 Linux 不兼容的鸿蒙等系统，为了移植第三方库和应用）都会兼容它，但为了方便课堂演示，我把 <code>pthreads</code> 做了一点减法，封装了一个极其精简的教学库 <code>thread.h</code>（仅供理解原理，完全不具备工程实用性）。</p>
+<p>这个迷你线程库只有两个核心 API：
+1. <code>spawn(fn)</code>：创建一个以函数 <code>fn</code> 为入口的新线程并立即开始执行。<code>fn</code> 签名为 <code>void fn(int tid)</code>，线程编号 <code>tid</code> 从 <code>1</code> 开始递增；如果连续两次调用 <code>spawn(T)</code>，则会启动两个分别传入参数 <code>1</code> 和 <code>2</code> 的独立线程。
+2. <code>join()</code>：等待所有通过 <code>spawn</code> 创建的线程返回。你可以理解为内部维护了创建总数与已完成数，执行 <code>while (num_done != num_threads);</code> 等待所有线程结束；此外，为了代码简洁，这个迷你库里 <code>main</code> 函数返回时也会默认自动 <code>join</code> 所有线程（标准 <code>pthreads</code> 不会这么做）。</p>
+<h4 id="helloc">第一个多线程程序 (<code>hello.c</code>)</h4>
+<p>借助 <code>spawn</code>，我们可以写出一个在传统顺序编程模型里（不靠多进程）绝无可能实现的效果：两个死循环函数 <code>T_a</code> 和 <code>T_b</code> 分别不停打印字符 <code>A</code> 和 <code>B</code>。运行程序后，屏幕上不会一直把 <code>A</code> 打印到底或把 <code>B</code> 打印到底，而是出现随机交错的 <code>A</code> 和 <code>B</code>——因为我们既不知道操作系统何时调度哪个线程，也不知道各自在多核上谁跑得更快。这正是并发与并行执行的直观体现。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_23_20.avif" alt="hello.c 多线程随机交替打印 A 和 B" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 hello.c 多线程随机交替打印 A 和 B<br><a href="https://www.bilibili.com/video/BV1vgQGBREyJ/?t=1400" target="_blank" rel="noopener">回到原视频 (00:23:20)</a></p>
+</div>
+
+<h4 id="_4">自己动手验证线程的底层行为</h4>
+<p>有了 <code>thread.h</code>，作为多线程编程的初学者，完全不必盲从书本或老师的说法，而是可以自己写程序去提问并验证：</p>
+<ol>
+<li><strong>证明线程确实共享内存 (<code>inc_x</code> &amp; <code>inc_y</code>)</strong>：
+   ```c
+   #include <thread.h></li>
+</ol>
+<p>int x = 0, y = 0;</p>
+<p>void inc_x() { while (1) { x++; sleep(1); } }
+   void inc_y() { while (1) { y++; sleep(2); } }</p>
+<p>int main() {
+       spawn(inc_x);
+       spawn(inc_y);
+       while (1) {
+           printf("\033[2J\033[H");
+           printf("x = %d, y = %d", x, y);
+           fflush(stdout);
+       }
+   }
+   <code>``</code>inc_x<code>每秒将全局变量</code>x<code>加 1，</code>inc_y<code>每两秒将</code>y<code>加 1，而</code>main<code>线程不断读取</code>x<code>和</code>y<code>并清屏刷新输出。如果能观察到</code>x<code>增长的速度确实是</code>y` 的两倍，就证明了全局变量在线程间确确实实是共享的。不仅如此，因为所有线程共处同一个平坦的地址空间，你甚至可以把某个线程局部栈变量的指针直接传给另一个线程去读写（虽然工程上非常危险）。</p>
+<ol>
+<li><strong>探测每个线程是否拥有独立栈及栈的大小 (<code>test-stack.c</code>)</strong>：
+   既然教材声称每个线程在地址空间里有自己独立的栈，那每个线程的栈有多大？当然，现在你可以直接问 AI，它一秒就能告诉你答案；但我们也可以自己写一个 <code>probe()</code> 函数实测一下：在 <code>probe()</code> 里声明一个 64 字节的未用局部数组 <code>scratch</code>，通过无限递归不断压入新的栈帧（从高地址向低地址生长），每次递归调用 <code>update_range()</code> 记录当前线程观察到的局部变量地址最大值 <code>high</code> 与最小值 <code>low</code>，在最终触发栈溢出（Stack Overflow）崩溃前把不断扩大的范围打印出来。</li>
+</ol>
+<p>运行 <code>test-stack</code> 后，我们观察到三个线程各自推进自己的栈地址范围，其中 <code>T1</code> 在崩溃前最后打印出的栈大小是 <code>&gt;= 8183 KB</code>。离这个数字最近的 2 的幂整数是 <code>8192 KB</code>——也就是 <strong>8 MB</strong>！这揭示了一个与单线程进程截然不同的事实：在 Linux 默认单线程进程里，主栈几乎可以按需“无限”向下生长；但对于多线程，由于所有线程的栈都挤在同一个地址空间中，系统必须在创建线程时就预先划定一段固定大小的内存（默认 8 MB）作为它的栈。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_29_15.avif" alt="test-stack.c 实测线程独立栈大小为 8 MB" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 test-stack.c 实测线程独立栈大小为 8 MB<br><a href="https://www.bilibili.com/video/BV1vgQGBREyJ/?t=1755" target="_blank" rel="noopener">回到原视频 (00:29:15)</a></p>
+</div>
+
+<p><em>(编者注：课堂进行到约 10:45 时，讲师尝试调用 GLM-5.1 在终端中现场解读代码与运行结果，但正值程序员上班高峰期，模型服务 token/s 极慢、出现“serving 不过来”的翻车状况，讲师遂果断跳过这段 live coding。)</em></p>
+<h4 id="gdb">用 GDB 单步调试多线程程序</h4>
+<p>那么，多线程程序能否像普通程序一样用 GDB 单步调试呢？答案是肯定的。以前我们讲这门课，第一句话往往是“Read The Friendly Manual（去读 GDB 官方线程调试文档）”，因为熟练掌握底层调试工具曾经是做 System 领域的核心壁垒；但到了今天，AI 已经帮你们把手册读完了，甚至 Agent 都能直接替你操作工具，因此我们在这里直接演示核心用法：</p>
+<ol>
+<li>使用 <code>gcc -g</code> 编译带调试信息的二进制文件，启动 GDB；</li>
+<li>分别在两个线程入口函数 <code>T_a</code> 和 <code>T_b</code> 处打上断点；</li>
+<li>运行 <code>info threads</code>（<code>info</code> 配合 Tab 补全能看到大量有用信息），此时可以看到只有一个主线程（ID 为 1）；</li>
+<li>关键命令：<strong><code>set scheduler-locking on</code></strong>。默认情况下 <code>scheduler-locking</code> 是关闭的，这意味着你在 GDB 里单步调试线程 1 时，线程 2 和线程 3 会在后台继续往前跑，极大干扰排查。打开 <code>scheduler-locking</code> 后，调试器就退回到了“每次只选定一个线程往前执行一步，其余线程全部暂停”的理想模型！</li>
+<li>当 <code>main</code> 函数在 <code>join</code> 处等待子线程（此时子线程因被锁定而暂停，无法返回）时，按下 <code>Ctrl+C</code> 中断，再次 <code>info threads</code> 就能看到 3 个线程。接着用 <code>thread 2</code>、<code>thread 3</code> 切换当前线程并 <code>continue</code> / 单步执行，甚至查看反汇编指令。这样一来，一个真正在多核 CPU 上运行的多线程二进制程序，就被完美地映射回了我们最初的理论状态机模型。</li>
+</ol>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_34_15.avif" alt="GDB 中使用 set scheduler-locking on 调试多线程" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 GDB 中使用 set scheduler-locking on 调试多线程<br><a href="https://www.bilibili.com/video/BV1vgQGBREyJ/?t=2055" target="_blank" rel="noopener">回到原视频 (00:34:15)</a></p>
+</div>
+
+<hr />
+<h2 id="2-1">2. 放弃 (1)：状态迁移的确定性</h2>
+<p><em>(参考时间: 00:35:40)</em></p>
+<p>入门结束，现在正式进入“放弃”阶段。我们需要放弃的第一个直觉，就是<strong>状态迁移的确定性（Determinism）</strong>。</p>
+<h3 id="non-determinism">不确定性 (Non-determinism) 的魔鬼</h3>
+<p>什么是“确定性”？字面意思就是“绝对明确、没有分歧、只有一种可能”。
+- <strong>数学的确定性</strong>：来源于函数的定义 $f: X \mapsto Y$。比如 $f(x) = x^2 + 1$，无论你在什么时间、什么地点调用 $f(1)$，它都一定产生唯一确定的输出，正是这种共识支撑起了整个数学与计算机科学大厦。
+- <strong>程序的确定性</strong>：我们在 ICS（计算机系统基础）中实现的 NEMU 模拟器以及 SimpleC，本质上都是在实现一个确定性的状态转移函数 $s' = f(s)$。只要程序当前状态 $s$ 确定了，它的下一个状态 $s'$ 就被唯一确定；由数学归纳法可知，给定相同的初始状态，整个程序无论运行多少遍，执行轨迹与最终输出必然一模一样。虽然这学期我把过于偏数学的视角砍掉了，但在理解并发程序时，重新捡起“Everything is a state machine”的视角依然非常管用。</p>
+<p>确定性给了程序员一种<strong>“可控”的安全感</strong>：代码不改，今天测试通过的作业，明天交上去一定也通过，一切问题都可以稳定复现（reproducible）。这也是为什么大家在学习 SICP 时，会特别喜欢函数式编程（Functional Programming）里的纯函数（Pure Function）——它们是绝对确定、可复现的。</p>
+<p>即便是真实的单线程操作系统进程，其实也几乎是完全确定的：
+- 初始状态可能带有少量不确定性（如 <code>argv</code>、<code>envp</code>、地址空间随机化布局以及栈上加载器放入的 <code>auxv</code> 辅助向量与随机数种子）；
+- 与外界交互的系统调用结果是不确定的（如 <code>getpid</code>、从键盘 <code>read</code> 到的究竟是 A 还是 B）；
+- 极少数特殊硬件指令（如 <code>rdrand</code>、<code>rdtsc</code>）是不确定的；
+- 除此之外，只要初始状态和外部输入确定，程序内部所有的内存读写与计算指令全部都是确定性的。</p>
+<p><strong>然而，共享内存的并发彻底摧毁了这一点。</strong></p>
+<p>在多线程世界里，各个线程的执行速度是没有任何保证的——不仅操作系统的调度充满变数，就算同时跑在两个核上，处理器频率、缓存状态、指令延迟各不相同，执行速度也绝不可能齐步走。这意味每一次 <code>load</code> 操作，<strong>既可能读到其他线程刚执行完的 <code>store</code>，也可能刚好错过</strong>。</p>
+<p>于是，状态转移图不再是一条确定的单行线，而是变成了：当前拥有 $T_1$ 和 $T_2$，下一步我既可能选 $T_1$ 也可能选 $T_2$；再下一步又可以选 $T_1$ 或 $T_2$（<code>11</code>, <code>12</code>, <code>21</code>, <code>22</code>……）。每多走一步，可能的执行路径就会发生<strong>指数级爆炸</strong>！这就是为什么并发程序极难理解：哪怕你在本地把测试用例跑通了 100 万次，交到 Online Judge 上依然可能挂掉——大家马上就会在实验（minilab）里亲身体验到这种绝望。</p>
+<div class="highlight"><pre><span></span><code>graph TD
+    S0["初始状态 S0"] --&gt;|"选 T1 执行一步"| S1["状态 S1"]
+    S0 --&gt;|"选 T2 执行一步"| S2["状态 S2"]
+    S1 --&gt;|"选 T1"| S11["S11"]
+    S1 --&gt;|"选 T2"| S12["S12"]
+    S2 --&gt;|"选 T1"| S21["S21"]
+    S2 --&gt;|"选 T2"| S22["S22"]
+</code></pre></div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_41_55.avif" alt="不确定性导致的状态空间指数级爆炸" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 不确定性导致的状态空间指数级爆炸<br><a href="https://www.bilibili.com/video/BV1vgQGBREyJ/?t=2515" target="_blank" rel="noopener">回到原视频 (00:41:55)</a></p>
+</div>
+
+<h3 id="_5">确定性的丧失：现实中的灾难案例</h3>
+<p>让我们看一个看似人畜无害的“山寨支付宝”扣款函数：</p>
+<div class="highlight"><pre><span></span><code><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">balance</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">100</span><span class="p">;</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">T_alipay_withdraw</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">amount</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">balance</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="n">amount</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">balance</span><span class="w"> </span><span class="o">-=</span><span class="w"> </span><span class="n">amount</span><span class="p">;</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">SUCCESS</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">FAIL</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>假设账户里只剩 100 元，现在并发启动两个线程，同时试图从该账户转出 100 元。如果线程一先检查 <code>balance &gt;= 100</code>、成功扣款变成 0，线程二再检查发现余额不足走 <code>else</code> 分支，一切正常。但如果两个线程恰好“走得一样快”，<strong>同时在 <code>if (balance &gt;= amount)</code> 处判断为真</strong>，接着各自执行 <code>balance -= 100</code>——不仅钱被扣成了负数，更可怕的是 <code>balance</code> 是个 <code>unsigned int</code>（无符号整数），发生下溢之后，你的账户里瞬间多出了用之不竭的无穷巨款！</p>
+<p>这类并发 Bug 可不是教科书里的玩笑。讲义中提到的 <strong>Mt. Gox Hack</strong> 曾直接导致 650,000 枚比特币被盗（巅峰时值约 280 亿美元）；而就在你们入学前那几年，学校食堂附近某台刷卡/打印机器也曾被人用类似的并发或逻辑手法把余额扣成负数，从而无限次使用。</p>
+<p>即便是在非多核并行的<strong>单核事件并发</strong>系统里，只要“检查/读取”与“写入/更新”之间被打断，同样会酿成大祸。比如经典游戏 <strong>《暗黑破坏神 I》（Diablo I）的“物品复制（Item Clone）”Bug</strong>：先把要复制的物品丢在地上，再从背包的 100 块钱里分离出 1 块钱拿在手里或放好；点击地上的物品让角色走过去捡，就在角色弯腰捡起地上物品的那一瞬间点击那 1 块钱——鼠标点击事件试图将“拿起的物品”全局变量赋值为那 1 块钱，结果恰好覆盖或撞上了拾取地面物品的逻辑，1 块钱直接变成了两份 99 块（198 块），各种珍稀装备都可以借此无限复制。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_46_25.avif" alt="Diablo I 物品复制 Bug 视频演示" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Diablo I 物品复制 Bug 视频演示<br><a href="https://www.bilibili.com/video/BV1vgQGBREyJ/?t=2785" target="_blank" rel="noopener">回到原视频 (00:46:25)</a></p>
+</div>
+
+<hr />
+<h3 id="21">2.1 非确定性带来的并发控制难题</h3>
+<p><em>(参考时间: 00:47:00)</em></p>
+<h4 id="1-1">于是，你发现连 $1 + 1$ 都不会求了</h4>
+<p>把问题退回到最简单、最纯粹的运算：用两个线程各自执行 $N = 10^8$ 次 <code>sum++</code>，最后 <code>sum</code> 还是 $2N$ 吗？</p>
+<div class="highlight"><pre><span></span><code><span class="cp">#define N 100000000</span>
+<span class="kt">long</span><span class="w"> </span><span class="n">sum</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+
+<span class="kt">void</span><span class="w"> </span><span class="nf">T_sum</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">N</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">sum</span><span class="o">++</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">spawn</span><span class="p">(</span><span class="n">T_sum</span><span class="p">);</span>
+<span class="w">    </span><span class="n">spawn</span><span class="p">(</span><span class="n">T_sum</span><span class="p">);</span>
+<span class="w">    </span><span class="n">join</span><span class="p">();</span>
+<span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"sum = %ld</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="n">sum</span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>编译运行这个程序，每次跑出的结果都不一样，而且远远小于 200,000,000！原因在于高级语言里的一句 <code>sum++</code> 并不是原子的，在底层至少拆成三步：<strong>Load</strong>（把 <code>sum</code> 读入寄存器）$\rightarrow$ <strong>Add</strong>（寄存器加 1）$\rightarrow$ <strong>Store</strong>（把结果写回内存 <code>sum</code>）。</p>
+<p>假设线程 1 读到了 <code>1000</code>，正准备写回 <code>1001</code>；就在此时，线程 2 一路狂飙把 <code>sum</code> 连续加到了 <code>2000</code> 并写回内存；紧接着线程 1 恢复执行，一巴掌把自己的 <code>1001</code> 写回去，直接把线程 2 辛苦算出的 <code>2000</code> 给覆盖掉了。两个线程就这样互相读取旧值、互相覆盖彼此的写入，最终算出一堆莫名其妙的错误数字。（当然，后面我们会介绍如何用线程库里的 <code>mutex_lock</code> / <code>mutex_unlock</code> 来解决互斥问题。）</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_47_35.avif" alt="并发执行 sum++ 多次运行结果均不相同" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 并发执行 sum++ 多次运行结果均不相同<br><a href="https://www.bilibili.com/video/BV1vgQGBREyJ/?t=2855" target="_blank" rel="noopener">回到原视频 (00:47:35)</a></p>
+</div>
+
+<h4 id="np-complete">失去确定性的后果：连极简代码都看不懂（NP-Complete）</h4>
+<p>非确定性带来的更可怕后果是：<strong>你连仅有几行代码的极简程序都分析不明白了。</strong> 下面这道题曾经就是我某一年《操作系统》课的期中/期末考试与 Online Judge 题目：</p>
+<div class="highlight"><pre><span></span><code><span class="kt">void</span><span class="w"> </span><span class="nf">T_sum</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">3</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kt">int</span><span class="w"> </span><span class="n">t</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">load</span><span class="p">(</span><span class="n">sum</span><span class="p">);</span><span class="w">  </span><span class="c1">// 假设单行语句的执行是原子的</span>
+<span class="w">        </span><span class="n">t</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">        </span><span class="n">store</span><span class="p">(</span><span class="n">sum</span><span class="p">,</span><span class="w"> </span><span class="n">t</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>假设同时启动 <strong>3 个</strong> <code>T_sum</code> 线程，初始 <code>sum = 0</code>，严格按照“每次任选一个线程执行其中一行原子语句”的模型交错运行。请问，全部执行完毕后，<strong><code>sum</code> 的最小值是多少？</strong></p>
+<p>人的第一直觉通常都是 <code>3</code>。但正确答案是 <strong><code>2</code></strong>！为了证明 <code>2</code> 是可以达到的，我们可以构造出如下极端的调度序列：
+1. <strong>先让 $T_2$ 偷跑半步</strong>：$T_2$ 执行第 1 轮循环的 <code>load(sum)</code> 读到 <code>0</code>，然后立即挂起（仿佛睡着了一样），直到后面再写回 <code>1</code>；
+2. <strong>让 $T_1$ 跑完前两轮，并在第 3 轮中途挂起</strong>：$T_1$ 先完整执行前两轮（此时 <code>sum</code> 变为 <code>2</code>），但在第 3 轮其实还可以更巧妙——先让 $T_1$ 执行第 1 轮 <code>load(0)</code> $\rightarrow$ <code>store(1)</code>，第 2 轮 <code>load(1)</code> $\rightarrow$ <code>store(2)</code>（或者先让 $T_2$ 醒来把 <code>1</code> 覆盖回去：只要让 $T_1$ 跑两轮半，或直接让 $T_2$ 醒来 <code>store(1)</code> 后，再让 $T_1$ 在最后一轮循环 <code>load(1)</code> 后挂起）；
+3. <strong>清场并最终覆盖</strong>：趁着 $T_1$ 手里捏着刚读到的 <code>1</code> 挂起不动，让 $T_3$ 等其余所有线程把剩下的全部循环跑完（不管它们把 <code>sum</code> 加到了多少）；最后再唤醒 $T_1$，执行它的最后一句 <code>store(sum, 2)</code>，直接将 <code>sum</code> 定格在 <strong><code>2</code></strong>！事实上，无论你启动多少个线程，只要循环次数 $\ge 2$，总能用这种“先让一个线程读 0 垫底覆写 1、再让另一个线程读 1 最后覆写 2”的套路得出最小值 <code>2</code>。</p>
+<p>这道题的推理难度极其惊人。去年（2025 年）我拿它测试当时最强的推理大模型（禁用任何外部工具、纯靠文本推理），<strong>DeepSeek-R1 和 o3-mini 全军覆没</strong>；而到了今年（2026 年），国产顶尖模型 <strong>DeepSeek Expert、Qwen-3.5-max、GLM-5.1 终于都能做对了</strong>，不过稍微小一号的模型（DeepSeek Instant、Qwen-3.6-plus）依然答不对。</p>
+<p>为什么这个问题会如此之难？我在课程主页上用 vibe code 写了一个小游戏 <a href="https://jyywiki.cn/OS/2026/vsc.html"><code>vsc.html</code> (Verifying Sequential Consistency)</a>：屏幕上用红、蓝、绿三种颜色代表三个线程各自内部有序的一连串读/写操作（线程内的顺序不能打乱），玩家需要通过拖拽交错排列不同线程的操作，使得全局执行序列中<strong>每一次读操作都恰好读到最近一次写入的值</strong>。你会发现，哪怕只有短短十几条操作，也很容易卡半天绕不出来。事实上，学术界早已证明：<strong>Trace Recovery（轨迹恢复 / 顺序一致性验证）是一个 NP-Complete（NP 完全）问题</strong>！这就如同确定性图灵机（P）与非确定性图灵机（NP）之间的鸿沟，单线程模型与多线程模型在理论计算复杂度上有着本质的关联。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_51_40.avif" alt="Verifying Sequential Consistency 交互式小游戏" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Verifying Sequential Consistency 交互式小游戏<br><a href="https://www.bilibili.com/video/BV1vgQGBREyJ/?t=3100" target="_blank" rel="noopener">回到原视频 (00:51:40)</a></p>
+</div>
+
+<h4 id="_6">历史困境与对整个计算机系统的冲击</h4>
+<p>其实，在多线程上把 $1 + 1$ 做对这件事，整整困扰了人类计算机科学家很多年：
+- <strong>1960 年代</strong>，大家争先恐后地试图在共享内存上实现原子性与互斥，但几乎发表出来的所有算法都是错的；直到 <strong>Dekker's Algorithm</strong> 才首次给出了正确解，而且那还仅仅支持<strong>两个线程</strong>。
+- 在后来著名的 <strong>Peterson 算法</strong>论文中，作者甚至记录了一段颇具讽刺意味的话：<em>"Unfortunately, the authors believe the correct solution is incorrect..."</em>——连顶级的科研人员都会把正确的并发算法误判成错的，把错误的算法写进论文里。</p>
+<p>并发性一旦打开了魔鬼的盒子，<strong>就彻底影响了计算机系统世界里的一切</strong>，让我们过去习以为常的很多机制在某种意义上全部失效了。还记得前面课程讲 <code>fork</code> 时 <code>printf</code> 缓冲区的实验吗？当时终端输出和管道重定向输出的 <code>hello</code> 数量不一致，是因为 <code>printf</code> 内部维护了一个用户态缓冲区。现在试想：两个线程同时调用 <code>printf</code> 打印字符，它们共享同一个进程地址空间里的缓冲区，也就意味着两个线程在并发执行 <code>buf[pos++] = ch</code>！如果连并发 <code>sum++</code> 都写不对，各自往里打 100 万个字符，结果必然是有些位置被覆盖、有些位置空缺，变成一团乱麻。</p>
+<p>好在系统的设计者替我们兜了底。打开 <code>man 3 printf</code> 查看 <code>ATTRIBUTES</code> 一节，标准明确标注了 <code>printf</code> 是 <strong>MT-Safe（多线程安全）</strong> 的；而像 <code>memcpy</code>，虽然也被标注为安全（不会把内存结构搞崩溃），但如果两个线程同时往同一块内存拷贝数据，结果依然会支离破碎（一部分来自线程 1，一部分来自线程 2）。至于操作系统的系统调用（如 <code>read</code>、<code>write</code>），内核也已经做好了并发保护，在多线程下可以安全调用，只是语义上可能会出现交错等微小变化。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_57_20.avif" alt="Peterson 论文典故与 printf(3) 线程安全属性" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Peterson 论文典故与 printf(3) 线程安全属性<br><a href="https://www.bilibili.com/video/BV1vgQGBREyJ/?t=3440" target="_blank" rel="noopener">回到原视频 (00:57:20)</a></p>
+</div>
+
+<hr />
+<h2 id="3-2">3. 放弃 (2)：顺序执行的幻想</h2>
+<p><em>(参考时间: 00:58:41)</em></p>
+<p>如果仅仅是不确定性，我们已经足够头疼了；但接下来更糟糕的事情是：<strong>程序根本不会按照你写出来的顺序一句一句执行。</strong> 我们需要放弃的第二个幻想，就是<strong>代码会按源码顺序执行</strong>。</p>
+<h3 id="simplec-vs">SimpleC：幻想 v.s. 现实</h3>
+<p>一直到刚才，我们都在用 SimpleC 的模型思考问题：栈顶取一条语句、执行完再取下一条。这个模型非常清晰明确（clear-cut）——我甚至一直在想，不如招募一位同学做毕业设计或业余项目，用 vibe coding 写一个功能完备、支持 FFI 的 SimpleC 解释器，直接在源码级解释运行带图形界面的复杂 C 程序，那样用来做教学和调试一定会非常酷。</p>
+<p>然而现实世界绝不会用这种慢吞吞的方式运行程序，因为所有人都在追求极致的性能。<strong>性能就是金钱</strong>：如果你的服务能快一倍，解决同样的问题就只需一半的机器，成本直接减半——在 AI 时代尤其如此，在 DeepSeek 把大模型 token 价格打成“白菜价”之前，OpenAI 的 API 贵得惊人，一旦你开始大规模消耗 token，就会深刻体会到算力性能与成本有多么致命。正因如此，编译优化领域诞生了众多图灵奖得主（如 2006 年获奖的 Frances Allen）。</p>
+<p>从编译器的视角来看，除了 FFI 和系统调用（<code>syscall</code>）边界之外，纯粹的计算过程完全没有必要死板地按照 SimpleC 写出的语句顺序一条一条执行。比如连续三句 <code>x++; x++; x++;</code>，编译器大可以直接改写成 <code>x += 3;</code>；只要不跨过 <code>syscall</code> 边界（不能把 <code>syscall</code> 后面的 <code>x++</code> 合并到 <code>syscall</code> 前面去，否则传给内核的参数就错了），编译器就可以在基本块内大施拳脚：函数内联（Inline）、常量传播（Constant Propagation）、死代码消除（Dead Code Elimination）……</p>
+<p>但这里隐藏着一个致命的前提：<strong>编译器做所有“语义等价改写”时，都是基于“程序是单线程确定性的”这一假设！</strong> 如果内存随时可能被另一个线程改写，编译器还怎么敢把 <code>x++; x++;</code> 合并成 <code>x += 2;</code> 呢？</p>
+<h3 id="ad-hoc-synchronization">一个“聪明”的例子：Ad hoc synchronization</h3>
+<p><em>(参考时间: 01:03:04)</em></p>
+<p>为了理解编译优化与并发撞车会产生多么诡异的后果，让我们再次引入一个贯穿整个并发章节的重要视角：<strong>把每个线程想象成一个活生生的人</strong>。
+- 每个人（线程）的大脑就是自己私有的内存（栈与寄存器）——只要我不主动把指针泄露出去，别人就读不到我脑子里的想法；
+- 我们大家同处的这间教室物理空间，就是共享的全局内存——我可以去拿讲台上的物体，你也可以去拿。</p>
+<p>现在，你想用这个共享空间实现一个类似 <code>join</code> 的等待协议：交给一位同学一面旗子（全局变量 <code>flag</code>，初始为 0），你在原地死死盯着他：</p>
+<div class="highlight"><pre><span></span><code><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">flag</span><span class="p">);</span>
+</code></pre></div>
+
+<p>“只要你还没把旗子举起来（<code>flag == 0</code>），我就一直等；等你把事情算完，执行 <code>flag = 1</code> 举起旗子，我的循环条件退出，就可以继续往下走了！”看起来天衣无缝，对吧？</p>
+<p><strong>可惜，你很聪明，编译器比你更“聪明”。</strong></p>
+<p>编译器在优化这个 <code>while (!flag);</code> 循环时，环顾四周：在这个单线程循环体内，没有任何语句修改过 <code>flag</code>，也没有任何系统调用。于是编译器心想：“既然循环里 <code>flag</code> 绝对不会变，我何必傻乎乎地每次循环都去内存读一遍 <code>flag</code> 呢？不如把它提到循环外面只判断一次！”于是你的代码被等价改写成了：</p>
+<div class="highlight"><pre><span></span><code><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">flag</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="mi">1</span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>如果一开始 <code>flag</code> 是 1，什么也不用做直接通过；如果一开始 <code>flag</code> 是 0，<strong>直接原地进入死循环，哪怕另一个线程后来把旗子举断了，这个线程也永远不会再去读它！</strong> 这种靠自己手写全局标志位轮询的土办法被称为 <strong>Ad hoc synchronization</strong>，在上一代系统软件的历史上，它曾是无数资深系统工程师踩过的经典大坑（还催生了 OSDI 著名论文 <a href="https://www.usenix.org/conference/osdi10/ad-hoc-synchronization-considered-harmful">“Ad hoc synchronization considered harmful”</a>——好在到了 AI 时代，应该不太会再有人手写出这种低级错误了）。</p>
+<div class="highlight"><pre><span></span><code>graph TD
+    subgraph 程序员的幻想
+        A1["读取内存 flag"] --&gt; B1{"flag == 0?"}
+        B1 --&gt;|"是"| A1
+        B1 --&gt;|"否"| C1["退出循环继续执行"]
+    end
+    subgraph 编译器的等价改写
+        A2["仅读取一次内存 flag"] --&gt; B2{"flag == 0?"}
+        B2 --&gt;|"是"| D2["死循环 while(1)"]
+        B2 --&gt;|"否"| C2["继续执行"]
+    end
+</code></pre></div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_06_35.avif" alt="while(!flag) 循环等待被编译器优化为死循环" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 while(!flag) 循环等待被编译器优化为死循环<br><a href="https://www.bilibili.com/video/BV1vgQGBREyJ/?t=3995" target="_blank" rel="noopener">回到原视频 (01:06:35)</a></p>
+</div>
+
+<h3 id="sum">编译优化下的 <code>sum++</code> 惊悚实验</h3>
+<p>让我们重新回到刚才的双线程 <code>sum++</code> 求和程序，看看加上编译器优化选项 <code>-O1</code> 和 <code>-O2</code> 之后，同一份 C 代码会呈现出怎样截然不同的诡异行为：</p>
+<ul>
+<li><strong>加上 <code>-O1</code> 优化</strong>：输出居然稳定地变成了 <strong><code>100000000</code> ($N$)</strong>，连续跑多少次全都是 $N$！</li>
+<li><strong>原因</strong>：在 <code>-O1</code> 下，编译器做了循环优化。它发现循环里反复读写全局变量 <code>sum</code> 太慢，于是把 <code>load(sum)</code> 提到循环开始之前，把 <code>store(sum)</code> 放到循环结束之后，中间 1 亿次 <code>+1</code> 全部都在 CPU 寄存器里飞速完成。这就和前面“山寨支付宝”一模一样：两个线程一上来几乎同时读到 <code>sum = 0</code>，各自在自己寄存器里加了 1 亿次，最后无论谁先写回、谁后写回，后写回的一方都会把前一方的成果彻彻底底地覆盖掉，最终永远只剩一份 $N$。</li>
+<li><strong>加上 <code>-O2</code> 优化</strong>：输出竟然“奇迹般”地变成了完全正确的 <strong><code>200000000</code> ($2N$)</strong>！</li>
+<li><strong>原因</strong>：在 <code>-O2</code> 更加激进的优化下，编译器直接把整个 1 亿次的 <code>for</code> 循环给消除掉了！整个 <code>T_sum</code> 函数缩水成了一条指令序列：<code>load(sum)</code> $\rightarrow$ <code>add N</code> $\rightarrow$ <code>store(sum)</code>。这段代码执行完只需要几纳秒到几十纳秒；而操作系统创建、调度两个线程的启动时间差往往比这大得多，两个线程在时间轴上几乎错开，极难在几十纳秒的狭窄窗口里撞到一起——于是你得到了一个“看起来完全正确”的结果！</li>
+</ul>
+<p><strong>这才是并发编程里最恐怖的场景</strong>：用 <code>-O2</code> 编译完在本地测试了 100 万次全部通过，你开开心心把软件交付上线；直到某一天，两个线程在极低概率下恰好同时撞进了那几十纳秒的窗口，客户的生产环境直接崩溃，而你甚至无从复现。顺便一提，像这样两个线程在无同步的情况下同时访问同一内存地址（且至少一个是写操作），在并发里称为 <strong>Data Race（数据竞争）</strong>，在 C11/C++ 标准中属于极度危险的 <strong>Undefined Behavior（未定义行为）</strong>。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_07_35.avif" alt="-O1 和 -O2 编译优化下双线程 sum++ 的实验对比" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 -O1 和 -O2 编译优化下双线程 sum++ 的实验对比<br><a href="https://www.bilibili.com/video/BV1vgQGBREyJ/?t=4055" target="_blank" rel="noopener">回到原视频 (01:07:35)</a></p>
+</div>
+
+<h3 id="_7">控制编译器优化的行为（但不是推荐做法）</h3>
+<p><em>(参考时间: 01:08:50)</em></p>
+<p>如果你确实需要阻止编译器自作主张合并或提升内存访问，工程上有两种手段可以约束编译器：</p>
+<ol>
+<li>
+<p><strong>插入“不可优化”的代码块（Compiler Barrier / 编译器内存屏障）</strong>：
+   <code>c
+   while (!flag) {
+       asm volatile ("" ::: "memory");
+   }</code>
+   这条长度为零的空内联汇编通过 <code>"memory"</code> clobber 列表明确警告编译器：“此处汇编可能会读写任意内存”，从而禁止编译器将内存读写优化跨越这道边界（正如编译优化不能跨越 <code>syscall</code> 边界一样）。</p>
+</li>
+<li>
+<p><strong>将变量标记为 <code>volatile</code></strong>：
+   <code>c
+   int volatile flag;
+   while (!flag);</code>
+   <code>volatile</code> 告诉编译器该变量的值随时可能被外部改变，每次读写都必须老老实实访问内存、绝不能被优化或缓存在寄存器中。这在驱动开发访问内存映射的 I/O 设备寄存器时非常有用（例如协议规定必须先读一次设备端口并丢弃第一字节、再读一次获得真正数据，没有 <code>volatile</code> 的话编译器就会把两次读合并成一次）。</p>
+</li>
+</ol>
+<p>不过必须强调：<strong>以上两种方法都不是《操作系统》课推荐的并发编程做法——Don't play with shared memory.</strong> 在没有彻底吃透底层之前，不要试图用这些黑魔法去和编译器玩捉迷藏。</p>
+<hr />
+<h2 id="4-3">4. 放弃 (3)：指令顺序执行与宽松内存模型</h2>
+<p><em>(参考时间: 01:12:35)</em></p>
+<p>你以为按住编译器就算万事大吉了吗？可惜，真正可怕的事情还在后头——<strong>不仅编译器在乱改你的代码，连硬件处理器自己也是一个编译器！</strong></p>
+<h3 id="c-rightarrow-s-rightarrow-cpu">两层“编译”：<code>.c</code> $\rightarrow$ <code>.s</code> $\rightarrow$ CPU 内部微架构状态</h3>
+<p>在第一层编译（<code>.c</code> $\rightarrow$ <code>.s</code>）中，GCC 已经凭借内联、常量传播、死代码消除和指令调度“大杀四方”。但当我们拿到了编译好的汇编指令（<code>.s</code>），它们在 CPU 上就会老老实实地按照 NEMU 模拟器里 <code>fetch</code> $\rightarrow$ <code>decode</code> $\rightarrow$ <code>execute</code> 的单步顺序执行吗？</p>
+<p><strong>绝不可能，那样的 CPU 太慢了！</strong></p>
+<p>举个例子，假设汇编里有两条相邻指令：</p>
+<div class="highlight"><pre><span></span><code><span class="nf">mov</span><span class="w"> </span><span class="no">$1</span><span class="p">,</span><span class="w"> </span><span class="nv">%rax</span>
+<span class="nf">mov</span><span class="w"> </span><span class="no">$2</span><span class="p">,</span><span class="w"> </span><span class="nv">%rbx</span>
+</code></pre></div>
+
+<p>在顺序程序的眼里，先给 <code>RAX</code> 赋值 1 再给 <code>RBX</code> 赋值 2，还是反过来先给 <code>RBX</code> 赋值 2 再给 <code>RAX</code> 赋值 1，最终结果没有任何区别——只要在中断或 I/O 发生时对外呈现的结果一致即可。</p>
+<p>现代处理器极其“狡猾”：它从内存取指令时，一个 Cache Line 64 字节会把后续一串指令顺手全取进来，没有任何理由只译码一条。于是 CPU 内部可以同时译码（decode）一大堆指令（<code>inst 1</code>, <code>inst 2</code>, <code>inst 3</code>, ...），并在硬件电路上实时进行<strong>动态数据流分析</strong>：分析哪条指令依赖上一条的结果、哪条指令互相独立；如果某条 Load/Store 指令发生 Cache Miss 卡住了，CPU 还会依靠<strong>分支预测器</strong>猜出后面代码的走向，先挑不依赖它的指令乱序发射执行，甚至做到单周期同时执行 2 条、4 条乃至 8 条指令！换句话说，<strong>处理器在电路层面上把编译器干过的事情又动态地重做了一遍</strong>，而且它依然假设着“程序是单线程顺序执行的”。</p>
+<div class="highlight"><pre><span></span><code>graph LR
+    C["高级语言 (.c)"] --&gt;|"第一层编译: GCC/Clang (内联/常量传播/重排)"| S["汇编代码 (.s)"]
+    S --&gt;|"第二层编译: CPU 硬件 (多发射/乱序执行/分支预测)"| Micro["CPU 内部微架构状态"]
+</code></pre></div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_15_35.avif" alt="处理器也是编译器：两层编译与乱序执行" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 处理器也是编译器：两层编译与乱序执行<br><a href="https://www.bilibili.com/video/BV1vgQGBREyJ/?t=4535" target="_blank" rel="noopener">回到原视频 (01:15:35)</a></p>
+</div>
+
+<h3 id="relaxed-memory-model">宽松内存模型 (Relaxed Memory Model)</h3>
+<p><em>(参考时间: 01:16:30)</em></p>
+<p>当“编译器重排”叠加“处理器乱序执行”与“多级缓存”，SimpleC 那种“全局共享一块内存、每次选一个线程走一步”的并发模型彻底沦为一个不切实际的幻想。</p>
+<p>在真实的现代多核处理器上，根本不存在一块大家时刻实时共享的单一内存。出于对极致性能的追求，硬件架构师采用了<strong>宽松内存模型（Relaxed Memory Model）</strong>：每个处理器核心看似都有一份自己本地的内存副本（Store Buffer 与多级 Cache）。当核心执行 <code>Store</code> 时，数据先写进自己的本地缓存，再慢慢异步同步给其他核心；当核心执行 <code>Load</code> 时，硬件也允许它直接读到自己本地缓存里的旧值。硬件厂商只需保证在所有核心都停止读写后达到<strong>最终一致性（Eventual Consistency）</strong>，或者在程序显式执行特殊的内存屏障指令时才强制各方缓存通信对齐。</p>
+<h3 id="litmus-test">观测“无序”带来的后果：Litmus Test 实验</h3>
+<p>口说无凭，我们可以直接用一段被称为 <strong>Litmus Test（石蕊测试）</strong> 的极简程序在真机上观测这种“反直觉的无序”：</p>
+<div class="highlight"><pre><span></span><code><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+
+<span class="kt">void</span><span class="w"> </span><span class="nf">T_1</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w">     </span><span class="c1">// (1) Store(x, 1)</span>
+<span class="w">  </span><span class="kt">int</span><span class="w"> </span><span class="n">t</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">y</span><span class="p">;</span><span class="w"> </span><span class="c1">// (2) Load(y)</span>
+<span class="p">}</span>
+
+<span class="kt">void</span><span class="w"> </span><span class="nf">T_2</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w">     </span><span class="c1">// (3) Store(y, 1)</span>
+<span class="w">  </span><span class="kt">int</span><span class="w"> </span><span class="n">t</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">x</span><span class="p">;</span><span class="w"> </span><span class="c1">// (4) Load(x)</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>让我们用原本的顺序并发直觉来穷举一下 4 个操作的可能全局序列：
+- 按 <code>(1) -&gt; (2) -&gt; (3) -&gt; (4)</code> 执行：得到 <code>y = 0, x = 1</code>；
+- 按 <code>(1) -&gt; (3) -&gt; (2) -&gt; (4)</code> 或 <code>(1) -&gt; (3) -&gt; (4) -&gt; (2)</code> 执行：得到 <code>y = 1, x = 1</code>；
+- 按 <code>(3) -&gt; (4) -&gt; (1) -&gt; (2)</code> 执行：得到 <code>y = 1, x = 0</code>。</p>
+<p>请注意一条铁律：在各自的线程内部，<code>(2)</code> 绝不能排在 <code>(1)</code> 前面，<code>(4)</code> 绝不能排在 <code>(3)</code> 前面。这意味着 <code>(1)</code> 和 <code>(3)</code> 之中至少有一个必须先发生——因此，在理论直觉下，我们<strong>绝对不可能观测到 <code>(0, 0)</code></strong>！</p>
+<p>然而，当我们通过一个包含原子操作旗子的测试框架（<a href="https://jyywiki.cn/OS/demos/concurrency/mem-model">宽松内存模型演示 <code>mem-model</code></a>），让 $T_1$ 和 $T_2$ 反复同步起跑，并用经典的 UNIX 哲学管道组合（<code>./mem-model | head -n 100000 | sort | uniq -c</code>）统计 10 万次运行结果时，屏幕上的数字令人大跌眼镜：
+- 大约 <strong>6 万多次 <code>(0, 0)</code></strong>；
+- 大约 <strong>4 万次 <code>(0, 1)</code></strong>；
+- 极少数的 <code>(1, 0)</code>，几乎看不到 <code>(1, 1)</code>！</p>
+<p>之所以出现压倒性多数的 <code>(0, 0)</code>，正是因为处理器运行得太快、且写入先停留在本地缓冲区中：两个核心各自写完 <code>x = 1</code> 和 <code>y = 1</code> 后，来不及同步到对方核心，就迫不及待地去读了对方的 <code>y</code> 和 <code>x</code>，结果双方全都读到了 <code>0</code>！</p>
+<p>顺带一提一个体系结构史上的著名八卦：通过这类 Litmus Test，人们可以“逆向”探测出不同 CPU 的内存模型强度。当年 Intel 做了一个后来被证明相当错误的决定——给 x86 设计了一个非常强的内存模型（TSO，Total Store Order）。结果它既没有强到让人类程序员可以轻松写对并发程序，又严重拖累了硬件性能，甚至后来还给 Apple 在 ARM 芯片上通过 Rosetta 2 模拟运行 x86 软件制造了巨大的麻烦（以至于 Apple 不得不“作弊”，直接在 M 系列处理器硬件里做了一套隐秘的 TSO 模式切换开关，参见 <a href="https://github.com/saagarjha/TSOEnabler">TSOEnabler</a>）。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_21_10.avif" alt="mem-model 实测 10 万次运行出现约 6 万次 (0, 0)" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 mem-model 实测 10 万次运行出现约 6 万次 (0, 0)<br><a href="https://www.bilibili.com/video/BV1vgQGBREyJ/?t=4870" target="_blank" rel="noopener">回到原视频 (01:21:10)</a></p>
+</div>
+
+<hr />
+<h3 id="_8">总结：“图方便，把刀直接递给程序员”的过度开放机制</h3>
+<p><em>(参考时间: 01:21:30)</em></p>
+<p>到此为止，大家就理解了为什么这节课叫“从入门到放弃”——<strong>你要放弃的不是去做并发编程，而是放弃用单步、顺序、确定性的简化直觉去理解并发程序</strong>，否则必然会丢失大量真实可能发生的状态，埋下极难排查的灾难性隐患。</p>
+<p>放眼整个计算机系统，编程世界里充斥着大量“为了图方便，直接把锋利的刀子递到程序员手里”的过度开放机制：
+- <strong>共享内存多线程</strong>：用起来很方便，结果连 $1 + 1$ 都不会写了；
+- <strong>宽松内存模型</strong>：连 <code>1, 2, 3</code> 都数不对了；
+- <strong><code>malloc</code> / <code>free</code></strong>：动不动就 Use After Free（释放后使用）；
+- <strong><code>open</code> / <code>close</code></strong>：一不小心就忘了 <code>close</code> 导致文件描述符泄漏。</p>
+<p>正因如此，过去十几年里大家不断发明新的编程语言和框架，核心思路往往就是<strong>“把刀子没收吧”</strong>，不让程序员直接触碰危险的底层机制。但在 AI 时代，这件事实在值得我们重新思考：AI 是真正的<strong>“核动力牛马”</strong>——只要有电，它就能不知疲倦地跑下去，它根本不需要像人类一样“图方便”。未来我们或许不必彻底没收这些刀子，只需把关键路径（critical path）上压榨极限性能的能力恰当地开放给它，哪怕规则麻烦一点、细节繁琐一点，让 AI 去严谨地驾驭，也完全不是问题。</p>
+<h3 id="takeaways">本讲 Takeaways</h3>
+<ul>
+<li>将单线程状态机扩展为共享内存多线程模型在概念上非常简单：为每个线程保留独立栈、共享全局内存，提供 <code>spawn</code> 和 <code>join</code> 即可利用多核并行能力。</li>
+<li>然而，“单步顺序语义”只是一厢情愿的幻想。由于<strong>状态迁移的非确定性</strong>、<strong>编译器优化</strong>以及<strong>处理器乱序执行与宽松内存模型</strong>的层层交织，共享内存并发的行为远比表面看起来复杂得多。</li>
+<li>人类本质上是生活在物理宏观时间里的“顺序生物（sequential creature）”，主流编程语言的控制流（顺序、选择、循环）也都是围绕顺序思考设计的。因此，在《操作系统》课中，<strong>我们强烈反对大家直接在共享内存上“玩火”</strong>。在接下来的几节课中，我们将系统介绍互斥、同步等并发控制技术，帮助大家在需要的时候把并发退回到可控的顺序语义中去。</li>
+</ul>
+<hr />
+<h2 id="_9">附：官方参考与延伸阅读</h2>
+<ol>
+<li><strong>迷你线程库与线程行为演示（第 1.2 节）</strong>：</li>
+<li><a href="https://jyywiki.cn/OS/demos/concurrency/thread-lib">迷你线程库 (thread-lib)</a></li>
+<li><a href="https://jyywiki.cn/OS/demos/concurrency/thread-examples">通过线程库理解线程行为 (thread-examples)</a></li>
+<li>GDB 多线程调试官方文档：<a href="https://sourceware.org/gdb/onlinedocs/gdb/Threads.html">Debugging Programs with Multiple Threads (The Friendly Manual)</a></li>
+<li><strong>非确定性与并发 Bug 案例（第 2 节、第 2.1 节）</strong>：</li>
+<li><a href="https://jyywiki.cn/OS/demos/concurrency/alipay">山寨支付宝演示 (alipay)</a></li>
+<li><a href="https://jyywiki.cn/OS/demos/concurrency/sum-mutexapi">使用 mutex API 实现互斥 (sum-mutexapi)</a></li>
+<li><a href="https://jyywiki.cn/OS/img/diablo-item-clone.mp4">Diablo I 的“物品复制” Bug 视频</a></li>
+<li>理论证明论文：<a href="https://epubs.siam.org/doi/10.1137/S0097539794279614">Trace recovery is NP-Complete (Gibbons &amp; Korach, SIAM J. Comput.)</a></li>
+<li>课程交互小游戏：<a href="https://jyywiki.cn/OS/2026/vsc.html">Verifying Sequential Consistency (<code>vsc.html</code>)</a></li>
+<li>互斥算法历史参考：<a href="https://en.wikipedia.org/wiki/Dekker%27s_algorithm">Dekker's Algorithm (Wikipedia)</a></li>
+<li><strong>编译优化与宽松内存模型（第 3 节、第 4 节）</strong>：</li>
+<li>并发反模式论文：<a href="https://www.usenix.org/conference/osdi10/ad-hoc-synchronization-considered-harmful">Ad hoc synchronization considered harmful (OSDI '10)</a></li>
+<li>内存模型必读长文：Russ Cox, <a href="https://research.swtch.com/mm">Memory Models</a></li>
+<li>Rosetta 2 与硬件 TSO 开关分析：<a href="https://github.com/saagarjha/TSOEnabler">TSOEnabler (GitHub)</a></li>
+<li><a href="https://jyywiki.cn/OS/demos/concurrency/mem-model">宽松内存模型演示 (mem-model)</a></li>
+<li><strong>教科书《Operating Systems: Three Easy Pieces》对应章节</strong>：</li>
+<li>第 25 章 - Dialogue on Concurrency</li>
+<li>第 26 章 - Concurrency and Threads</li>
+<li>第 27 章 - Thread API</li>
+</ol>
+<hr />
+<p><em>本电子书由 <a href="https://github.com/Luke-Evan/videobook">videobook</a> 流水线生成。课程讲义与幻灯片版权归讲师所有，依 <a href="http://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a> 发布。</em></p>
+    </article>
+
+    <!-- Mermaid 图表引擎初始化 -->
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10.6.1/dist/mermaid.min.js"></script>
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            mermaid.initialize({ startOnLoad: false, theme: prefersDark ? 'dark' : 'default' });
+            
+            // 兼容普通代码块以及丢失 language-mermaid 类名的情况 (CodeHilite 干扰)
+            const codeNodes = document.querySelectorAll('pre code, .highlight code');
+            codeNodes.forEach(function(node) {
+                const text = node.textContent.trim();
+                // 匹配常见的 mermaid 图表前缀
+                if (text.startsWith('graph ') || text.startsWith('sequenceDiagram') || text.startsWith('gantt') || text.startsWith('pie') || text.startsWith('classDiagram') || text.startsWith('stateDiagram') || text.startsWith('mindmap')) {
+                    const tempDiv = document.createElement('div');
+                    tempDiv.className = 'mermaid';
+                    tempDiv.textContent = text;
+                    
+                    // 获取需要替换的最外层父节点 (比如 div.highlight 或者 pre)
+                    const wrapper = node.closest('.highlight') || node.parentNode;
+                    wrapper.replaceWith(tempDiv); 
+                }
+            });
+            
+            // 所有节点转换完成，统一进行图表动态绘制
+            mermaid.run();
+        });
+    </script>
+    <!-- Lightbox：截图点击放大 -->
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const lightbox = document.createElement('div');
+            lightbox.className = 'lightbox';
+            lightbox.innerHTML = '<img alt=""><div class="lightbox-caption"></div>';
+            document.body.appendChild(lightbox);
+            const lbImg = lightbox.querySelector('img');
+            const lbCap = lightbox.querySelector('.lightbox-caption');
+            function openLightbox(src, alt) {
+                lbImg.src = src; lbImg.alt = alt || '';
+                lbCap.textContent = alt || '';
+                lightbox.classList.add('open');
+                document.body.style.overflow = 'hidden';
+            }
+            function closeLightbox() {
+                lightbox.classList.remove('open');
+                lbImg.src = '';
+                document.body.style.overflow = '';
+            }
+            document.querySelectorAll('.screenshot-card img').forEach(function(img) {
+                img.addEventListener('click', function() { openLightbox(img.src, img.alt); });
+            });
+            lightbox.addEventListener('click', closeLightbox);
+            document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeLightbox(); });
+        });
+    </script>
+</body>
+</html>
