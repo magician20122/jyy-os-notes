@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>21 - 一个 Token 的旅程</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        /* ── 西文自托管字体：CaskaydiaCove Nerd Font Mono（中文无字形，自动回落到下面的 Noto Serif SC） ── */
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/caskaydia-nfm-regular.woff2') format('woff2'); }
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 600; font-display: swap; src: url('fonts/caskaydia-nfm-semibold.woff2') format('woff2'); }
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/caskaydia-nfm-bold.woff2') format('woff2'); }
+
+        /* ── 基础重置 ── */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            color-scheme: light dark;
+            --bg-primary: #f7f7f8;
+            --bg-secondary: #ffffff;
+            --bg-card: #eef0f3;
+            --bg-code: #f2f3f5;
+            --text-primary: #1f2328;
+            --text-strong: #0f172a;
+            --text-secondary: #57606a;
+            --text-muted: #6e7781;
+            --text-inverse: #f0f6fc;
+            --accent: #2563eb;
+            --accent-glow: rgba(37, 99, 235, 0.08);
+            --heading-gradient: linear-gradient(135deg, #2563eb 0%, #7c3aed 50%, #db2777 100%);
+            --code-text: #6d28d9;
+            --border: #d9dce1;
+            --border-subtle: #e7e9ec;
+            --radius: 12px;
+            --shadow: 0 4px 24px rgba(15, 23, 42, 0.08);
+            --shadow-hover: 0 8px 32px rgba(15, 23, 42, 0.12);
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg-primary: #0d1117;
+                --bg-secondary: #161b22;
+                --bg-card: #21262d;
+                --bg-code: #161b22;
+                --text-primary: #e6edf3;
+                --text-strong: #f0f6fc;
+                --text-secondary: #b1bac4;
+                --text-muted: #8b949e;
+                --accent: #58a6ff;
+                --accent-glow: rgba(88, 166, 255, 0.15);
+                --heading-gradient: linear-gradient(135deg, #60a5fa 0%, #a78bfa 50%, #f472b6 100%);
+                --code-text: #c4b5fd;
+                --border: #30363d;
+                --border-subtle: #21262d;
+                --shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+                --shadow-hover: 0 8px 32px rgba(0, 0, 0, 0.5);
+            }
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: 'CaskaydiaCove NFM', 'Inter', 'Noto Serif SC', -apple-system, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.8;
+            font-size: 16px;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ── 文章容器 ── */
+        .book-content {
+            max-width: 780px;
+            margin: 0 auto;
+            padding: 60px 32px 120px;
+        }
+
+        /* ── 标题 ── */
+        h1 {
+            font-size: 2.2em;
+            font-weight: 700;
+            margin: 0 0 12px;
+            background: var(--heading-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: -0.02em;
+        }
+
+        h2 {
+            font-size: 1.5em;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin: 56px 0 20px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        h3 {
+            font-size: 1.2em;
+            font-weight: 600;
+            color: var(--accent);
+            margin: 36px 0 12px;
+        }
+
+        /* ── 段落与文字 ── */
+        p {
+            margin: 0 0 16px;
+            color: var(--text-primary);
+        }
+
+        strong {
+            color: var(--text-strong);
+            font-weight: 600;
+        }
+
+        em {
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+
+        a {
+            color: var(--accent);
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: border-color 0.2s;
+        }
+        a:hover {
+            border-bottom-color: var(--accent);
+        }
+
+        /* ── 引用 ── */
+        blockquote {
+            margin: 24px 0;
+            padding: 16px 20px;
+            background: var(--bg-secondary);
+            border-left: 3px solid var(--accent);
+            border-radius: 0 var(--radius) var(--radius) 0;
+            color: var(--text-secondary);
+        }
+        blockquote p { margin: 0; }
+
+        /* ── 列表 ── */
+        ul, ol {
+            margin: 12px 0 20px 24px;
+            color: var(--text-primary);
+        }
+        li {
+            margin: 6px 0;
+        }
+
+        /* ── 分割线 ── */
+        hr {
+            border: none;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--border), transparent);
+            margin: 48px 0;
+        }
+
+        /* ── 表格 ── */
+        table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            margin: 24px 0;
+            border-radius: var(--radius);
+            overflow: hidden;
+            box-shadow: var(--shadow);
+        }
+        thead {
+            background: var(--bg-card);
+        }
+        th {
+            padding: 12px 16px;
+            font-weight: 600;
+            text-align: left;
+            color: var(--accent);
+            font-size: 0.9em;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        td {
+            padding: 12px 16px;
+            border-top: 1px solid var(--border-subtle);
+        }
+        tbody tr {
+            background: var(--bg-secondary);
+            transition: background 0.15s;
+        }
+        tbody tr:hover {
+            background: var(--bg-card);
+        }
+
+        /* ── 代码 ── */
+        code {
+            font-family: 'CaskaydiaCove NFM', 'JetBrains Mono', monospace;
+            background: var(--bg-code);
+            padding: 2px 7px;
+            border-radius: 5px;
+            font-size: 0.88em;
+            color: var(--code-text);
+        }
+
+        pre {
+            margin: 20px 0;
+            padding: 20px 24px;
+            background: var(--bg-code);
+            border-radius: var(--radius);
+            overflow-x: auto;
+            border: 1px solid var(--border);
+        }
+        pre code {
+            background: none;
+            padding: 0;
+            font-size: 0.9em;
+            color: var(--text-primary);
+        }
+
+        /* ── 视频嵌入卡片 ── */
+        .video-card {
+            margin: 32px 0;
+            border-radius: var(--radius);
+            overflow: hidden;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .video-card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-hover);
+        }
+
+        .video-wrapper {
+            position: relative;
+            padding-bottom: 56.25%; /* 16:9 */
+            height: 0;
+            overflow: hidden;
+        }
+        .video-wrapper iframe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .video-card img {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .video-caption {
+            padding: 12px 16px;
+            font-size: 0.88em;
+            color: var(--text-secondary);
+            text-align: center;
+            line-height: 1.6;
+            margin: 0;
+        }
+        .video-caption a {
+            color: var(--accent);
+        }
+
+        .video-card.fallback {
+            padding: 20px;
+            text-align: center;
+        }
+
+        /* ── Lightbox：截图点击放大 ── */
+        .screenshot-card img { cursor: zoom-in; transition: opacity 0.15s; }
+        .screenshot-card img:hover { opacity: 0.9; }
+        .lightbox {
+            position: fixed; inset: 0; z-index: 999;
+            display: none; align-items: center; justify-content: center;
+            background: rgba(5, 5, 8, 0.92); backdrop-filter: blur(4px);
+            cursor: zoom-out; padding: 24px;
+        }
+        .lightbox.open { display: flex; }
+        .lightbox img {
+            max-width: 96vw; max-height: 90vh;
+            border-radius: 8px; box-shadow: 0 12px 60px rgba(0,0,0,0.7);
+        }
+        .lightbox-caption {
+            position: absolute; bottom: 14px; left: 0; right: 0;
+            text-align: center; color: var(--text-inverse); font-size: 0.85em;
+        }
+
+        /* ── 顶部信息栏 ── */
+        .book-content > blockquote:first-of-type {
+            background: var(--accent-glow);
+            border-left-color: var(--accent);
+            border-radius: var(--radius);
+            margin-bottom: 32px;
+        }
+
+        /* ── 图表居中 ── */
+        .mermaid {
+            display: flex;
+            justify-content: center;
+            margin: 32px 0;
+            overflow-x: auto;
+        }
+
+        /* ── 滚动条 ── */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+        /* ── 响应式 ── */
+        @media (max-width: 640px) {
+            .book-content { padding: 32px 16px 80px; }
+            h1 { font-size: 1.7em; }
+            h2 { font-size: 1.3em; }
+        }
+    </style>
+</head>
+<body>
+    <article class="book-content">
+        <h1 id="21-token">21 - 一个 Token 的旅程</h1>
+<ul>
+<li><strong>课程</strong>：南京大学《操作系统原理》2026 春季学期</li>
+<li><strong>讲师</strong>：蒋炎岩 (jyy)</li>
+<li><strong>课程主页</strong>：https://jyywiki.cn/OS/2026/</li>
+<li><strong>官方讲义</strong>：https://jyywiki.cn/OS/2026/lect21.md</li>
+<li><strong>原视频</strong>：https://www.bilibili.com/video/BV1zS5R6tEWZ/</li>
+<li><strong>版权声明</strong>：CC BY-NC 4.0，署名归南京大学蒋炎岩</li>
+</ul>
+<h2 id="_1">目录</h2>
+<ol>
+<li><a href="#1">引言与回顾：并发编程的终章</a></li>
+<li><a href="#2-deepseek-api">用户的视角：一次 DeepSeek API 请求的起点</a></li>
+<li><a href="#3">进入数据中心：海量分布式处理与系统困境</a></li>
+<li><a href="#4-token-tensor-gpu">从 Token 到 Tensor：深入 GPU 推理的世界</a></li>
+<li><a href="#5">旅程的终点与未竟之路</a></li>
+<li><a href="#_8">附：官方参考与延伸阅读</a></li>
+</ol>
+<h2 id="1">1. 引言与回顾：并发编程的终章</h2>
+<p><em>(参考时间: 00:00:00)</em></p>
+<p>不知不觉，这门课程已经快要步入后半程。同学们在做 <code>mymalloc</code>（<code>malloc</code>/<code>free</code>）实验时，想必已经深切感受到了并发编程的“恶意”——要真正写好一个复杂的并发程序绝非易事。其实即便是一个无锁的 <code>mymalloc</code>，放在真实的复杂系统中也只是一个微不足道、非常底层的组件；然而只要里面藏着一丁点儿微小错误，后果就可能是致命的。经历过这一番折腾，大家对复杂系统设计者的敬畏之心应该油然而生：光靠人脑去硬写并发程序是很难做好的，必须依赖一整套方法与工具来兜底，比如前面讲过的各类并发 bug 检测工具（Sanitizers、Deadlock Detectors），正如同今天在 AI 时代人们需要做 Harness Engineering（为模型与 Agent 构建护栏和工程底座）一样。</p>
+<p>这一讲作为整个“并发编程”部分的收官总结，原本很想做成一节带大家现场写代码的 Hacking Day，但因为准备时间仓促，这一次没有大段现场编码演示，而是试图把过去整整五周所学的并发知识全部串联起来，带大家观察“真实的系统”是如何运转的。为此，我挑选了一个当代最具代表性的场景——<strong>“一个 Token 的旅程”</strong>：当你向大语言模型发起一次对话请求并陆续收到一个个返回的 Token 时，横跨客户端、互联网、数据中心与 GPU 推理集群的庞大系统栈里，究竟发生了什么？</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_01_05.avif" alt="开场与并发编程课程串联引入" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 开场与并发编程课程串联引入<br><a href="https://www.bilibili.com/video/BV1zS5R6tEWZ/?t=65" target="_blank" rel="noopener">回到原视频 (00:01:05)</a></p>
+</div>
+
+<h3 id="_2">回顾：并发编程的知识图谱</h3>
+<p><em>(参考时间: 00:01:30)</em></p>
+<p>在踏上这趟旅程之前，先让我们把前几周学过的并发编程模型重新理一遍。多处理器编程“从入门到放弃”的起点，就是 <code>spawn(T_worker)</code> 和 <code>join</code> 这对看似简单却打开了“魔鬼之盒”的原语。只要手握 <code>spawn</code> 和 <code>join</code>，理论上你就可以表达并实现任意形式的<strong>计算图（Computation Graph）</strong>——放出一个工作线程，再用互斥锁、条件变量、信号量等底层机制协调彼此的同步与共享内存访问，从而并行化任何程序。配套的 <code>gpt.c</code> 实验也正是让大家去剖析热点函数，动手把它改造成多线程并行。</p>
+<div class="highlight"><pre><span></span><code>graph TD
+    A["并发编程基础：spawn(T_worker) / join 计算图"] --&gt; B["底层机制：共享内存、互斥锁、条件变量、信号量"]
+    A --&gt; C["面向“异构”复杂 T_worker 的改进"]
+    A --&gt; D["面向“同构”小而短 T_worker 的改进"]
+    C --&gt; C1["管理状态、同步与复杂性"]
+    C1 --&gt; C2["Coroutine / goroutine（轻量切换 + 非阻塞 I/O）"]
+    C1 --&gt; C3["Promise / async/await（隐式表达计算图）"]
+    D --&gt; D1["最大化计算密度与能效比"]
+    D1 --&gt; D2["SIMD（单指令多数据：数据并行）"]
+    D1 --&gt; D3["CUDA / SIMT（共享 PC + 独立寄存器）"]
+</code></pre></div>
+
+<p>如果对原始线程模型的开销与复杂性不满意，业界沿着两个截然不同的方向做出了演化：</p>
+<ol>
+<li><strong>面向“异构”复杂 <code>T_worker</code> 的改进</strong>：这类任务往往包含大量状态管理、外部等待与同步逻辑，核心挑战在于降低编程复杂性与调度开销。于是人们构造了更加轻量级的执行流——比如协程（Coroutine）配合非阻塞 I/O（Non-blocking I/O），以及 Go 语言中的 <code>goroutine</code>，既能像协程那样轻量切换，又能在多核处理器上真正并行执行，非常适合编写高并发的后端业务代码；而在 JavaScript 等语言里，则通过 <code>Promise</code> 与 <code>async</code>/<code>await</code> 直接在语法层描述计算图。本质上，它们都可以理解成某种“隐式的 <code>spawn</code>/<code>join</code>”，只不过底层的运行时框架接管了调度与并行的全部脏活累活。</li>
+<li><strong>面向“同构”小而短 <code>T_worker</code> 的改进</strong>：在上一讲中，我们回顾了微架构历史：从 20 世纪 90 年代末到 21 世纪初，单核 CPU 内部其实早就通过乱序执行（如同内置了一个动态编译器）在暗中并行执行看似顺序的指令流，以此维持摩尔定律的增长；但到 2005—2006 年左右，继续堆砌单核性能遇到了严重的功耗与收益瓶颈，芯片设计者不得不在同一块硅片上放置更多核心来挽救能效比。如果想将计算密度和能效比压榨到极致，最好的办法就是把取指、译码电路消耗的能量摊薄乃至接近于零。由此催生了两条路：</li>
+<li><strong>SIMD（Single Instruction, Multiple Data）</strong>：一条指令同时操纵高达 512 bit 的宽数据，切分成若干小块同步运算；</li>
+<li><strong>CUDA / SIMT（Single Instruction, Multiple Threads）</strong>：在 GPU 中准备大量 ALU 执行单元与各自独立的寄存器组，但让一个<strong>线程束（Thread Warp）</strong>共享同一个程序计数器（PC）。</li>
+</ol>
+<p>SIMT 的设计非常巧妙：哪怕遇到 <code>if-else</code> 分支，一个 Warp 内的线程也会顺序走过条件分支 A 和 B，只是执行 A 时仅激活满足条件的线程、其余线程按兵不动。它依靠每个线程寄存器里保存的不同线程 ID（例如 <code>threadIdx.x</code>、<code>threadIdx.y</code>），用同一条指令各自算出不同的屏幕坐标或数组下标（<code>0, 1, 2, ...</code>）。当下一条指令是内存读写时，整个线程束合起来就表现为对一段连续内存发起高带宽的突发读/写（Burst Read/Write）。今天后面我们还会进一步追问：即便 SIMT 已经如此精巧，在面对大语言模型时，人们又是如何继续压榨那最后一点点性能的？</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_03_45.avif" alt="回顾并发编程知识体系幻灯片" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 回顾并发编程知识体系幻灯片<br><a href="https://www.bilibili.com/video/BV1zS5R6tEWZ/?t=225" target="_blank" rel="noopener">回到原视频 (00:03:45)</a></p>
+</div>
+
+<hr />
+<h2 id="2-deepseek-api">2. 用户的视角：一次 DeepSeek API 请求的起点</h2>
+<p><em>(参考时间: 00:05:58)</em></p>
+<p>作为并发部分的最后一课，让我们从大家最熟悉的<strong>用户视角</strong>出发，看一次大语言模型对话究竟是怎么启动的。</p>
+<h3 id="curl-envp">从 <code>curl</code> 与环境变量 <code>envp</code> 说起</h3>
+<p><em>(参考时间: 00:06:06)</em></p>
+<p>翻开 DeepSeek 的官方 API 文档，上面给出了一个极其简洁的 <code>curl</code> 请求示例（之所以选 DeepSeek，一是因为它确实足够便宜，二是因为也相当好用）。文档会引导你在 Shell 里配置一个环境变量 <code>DEEPSEEK_API_KEY</code>，然后运行如下命令：</p>
+<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>https://api.deepseek.com/chat/completions<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-H<span class="w"> </span><span class="s2">"Content-Type: application/json"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer </span><span class="si">${</span><span class="nv">DEEPSEEK_API_KEY</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-d<span class="w"> </span><span class="s1">'{</span>
+<span class="s1">        "model": "deepseek-v4-flash",</span>
+<span class="s1">        "messages": [</span>
+<span class="s1">          {"role": "user", "content": "Hooo."}</span>
+<span class="s1">        ],</span>
+<span class="s1">        "stream": true</span>
+<span class="s1">      }'</span>
+</code></pre></div>
+
+<p>只要在地球上任何一个接入互联网的角落发出这段文本，大语言模型的回复就会源源不断地传回你的终端。短短几年间，这种全人类都在使用的新基础设施竟然已经悄悄搭建完毕。</p>
+<p>别小看第一行里出现的环境变量——这正是我们期中考试刚考过的操作系统知识：<code>execve</code> 的第三个参数 <code>envp</code>。进程加载时，<code>envp</code> 会被放置在栈上的特定区域，并沿着进程树在父子进程之间不断继承传递下去。正因为这种继承机制，你在 Shell 中导出一个变量，之后启动的任何子进程（包括 <code>curl</code>、Python 脚本，乃至兼容 Anthropic API 协议的 Claude Code）都能顺理成章地读到同一个 <code>DEEPSEEK_API_KEY</code>。请求体里则是标准的 JSON 数据，指定模型版本（如 <code>deepseek-v4-flash</code>）、对话消息以及流式传输开关（<code>"stream": true</code>），执行后就能收到一条条 HTTP 响应。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_06_50.avif" alt="DeepSeek 官方 API 文档与 curl 请求示例" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 DeepSeek 官方 API 文档与 curl 请求示例<br><a href="https://www.bilibili.com/video/BV1zS5R6tEWZ/?t=410" target="_blank" rel="noopener">回到原视频 (00:06:50)</a></p>
+</div>
+
+<p>事实上，这种“用 <code>curl</code> 与远端服务交互”的模式在日常计算机使用中无处不在。大家交实验作业用的 <code>make submit</code>，如果好奇的话，完全可以让 AI 帮你读一读背后的脚本。课程主页上的 <code>https://jyywiki.cn/submit.sh</code> 同样依赖 <code>curl</code>——如果你的机器上缺少它，终端就会报 <code>curl: command not found</code> 导致提交失败。每逢学期初实验尚未开放时，哪怕 OJ 后台的上传接口（<code>--api-upload</code>）其实已经就绪，我只要把服务器上的 <code>submit.sh</code> 脚本改掉，大家执行 <code>make submit</code> 就会看到“not open”的提示；很多现代软件（比如 Homebrew）的安装命令，也都是把 <code>curl</code> 下载下来的脚本通过管道直接喂给 Shell 执行。</p>
+<p>为了把黑盒拆开，我准备了一个极简却能真正工作的 Python 程序 <code>chat.py</code>（演示地址见讲义链接 <a href="https://jyywiki.cn/OS/demos/concurrency/llm-request">一个 LLM Request</a>），通过 <code>requests</code> 库向 <code>deepseek-v4-flash</code> 发起 <code>chat/completions</code> 请求。在命令行里聊天有个天然的好处：你可以随时把各种标准输入通过管道喂给模型，无需在浏览器网页间来回切换。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_08_50.avif" alt="命令行运行 chat.py 调用 DeepSeek-V4-Flash" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 命令行运行 chat.py 调用 DeepSeek-V4-Flash<br><a href="https://www.bilibili.com/video/BV1zS5R6tEWZ/?t=530" target="_blank" rel="noopener">回到原视频 (00:08:50)</a></p>
+</div>
+
+<h3 id="strace">用 <code>strace</code> 拆开客户端的黑盒</h3>
+<p><em>(参考时间: 00:09:15)</em></p>
+<p>程序跑通了，对普通用户而言事情到此结束；但作为计算机科学专业的学生，学完操作系统后应该多一分探究底层的精神——<strong>你永远可以把任何一个看似正常的程序“剖开”</strong>。</p>
+<p>大家这学期应该正在同步修读《计算机网络》课程。网络课从头讲到尾，核心结论无非是告诉你：本地程序发出的一份 HTTP 数据，究竟是如何跨越山海抵达地球另一端服务器的（比如 TCP 拥塞控制、BGP 路由等机制）。不过在操作系统课上，我们可以先用系统级工具“偷懒窥探”一下：还记得前面给过的 <code>strace</code> 吗？我们直接让 AI Agent 调用 <code>strace</code> 去追踪 <code>chat.py</code> 所有的系统调用，并筛选分析其中的网络相关操作（只希望它在读取日志时别顺手把我的真实 <code>API Key</code> 泄露到屏幕上——当然现场用了个无效的 key，正好返回 <code>401</code>，倒也不用担心翻车）。</p>
+<p><code>strace</code> 的日志很快就精简并保存到了 <code>/tmp/strace.log</code> 中。对照这份日志，操作系统课与计算机网络课的知识立刻严丝合缝地联动在了一起：</p>
+<ul>
+<li><strong>第一步：DNS 查询与本地系统调用</strong>：日志里首先出现向 <strong>53 号端口</strong> 发起的通信。哪怕平时记不住端口号，只要亲手 <code>strace</code> 观察几次实际程序的运行，选择题里看到 <code>53</code> 时你自然会有肌肉记忆。</li>
+<li><strong>第二步：建立 TCP 连接</strong>：紧接着能看到标志性的 <code>connect</code> 系统调用，目标指向远端某个 IPv4（<code>AF_INET</code>）地址的 <strong>443 端口</strong>（HTTPS 默认端口），在内核与远端之间悄悄完成 TCP 三次握手。</li>
+<li><strong>第三步：收发字节流</strong>：握手完成后，应用程序对文件描述符执行读写操作（如 <code>sendto</code>、<code>recvfrom</code>、<code>read</code>、<code>write</code>），在网络协议栈层层“交税”（加上各层协议头与协议尾）后发往远方；返回时，应用程序最终读到的就是纯文本格式的 HTTP 响应数据。</li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_10_55.avif" alt="使用 strace 追踪 chat.py 的网络系统调用" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 使用 strace 追踪 chat.py 的网络系统调用<br><a href="https://www.bilibili.com/video/BV1zS5R6tEWZ/?t=655" target="_blank" rel="noopener">回到原视频 (00:10:55)</a></p>
+</div>
+
+<h3 id="_3">数据是如何跨越互联网到达另一台机器的？</h3>
+<p><em>(参考时间: 00:12:40)</em></p>
+<p>把镜头继续从本机推向广域网，你会发现真实世界的互联网基础设施远比教科书里的“一个域名对应一台服务器”复杂得多。</p>
+<p>首先是 <strong>DNS 解析（域名 → IP）</strong>。我们在终端执行：</p>
+<div class="highlight"><pre><span></span><code>dig<span class="w"> </span>api.deepseek.com<span class="w"> </span>+short
+</code></pre></div>
+
+<p>如果把 <code>dig</code> 的结果展示给模型看，你会立刻发现 <code>api.deepseek.com</code> 返回的<strong>不止一个 IP 地址</strong>（比如同时返回了 <code>58.49.197.113</code>、<code>218.92.146.107</code> 等多个地址）。而且如果你在地球的另一端执行完全相同的命令，拿到的很可能是另一组截然不同的 IP。这是因为像 DeepSeek 这样面向全球提供服务的大型厂商，甚至在 DNS 这一层就已经开始做<strong>负载均衡</strong>与就近调度了——请求并非直接连向所谓的“唯一源站”，而是先被导向腾讯云的 CDN（内容分发网络）边缘节点。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_14_05.avif" alt="dig api.deepseek.com 解析出多个负载均衡与 CDN IP" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 dig api.deepseek.com 解析出多个负载均衡与 CDN IP<br><a href="https://www.bilibili.com/video/BV1zS5R6tEWZ/?t=845" target="_blank" rel="noopener">回到原视频 (00:14:05)</a></p>
+</div>
+
+<p>其次是 <strong>Packet Forwarding（数据包逐跳转发）</strong>。数据包离开你的网卡后，要经历“本机 → 路由器（默认网关 Gateway，即‘不知道往哪扔就往这扔’的出口）→ ISP 运营商 → …… → 数据中心 → 目标服务器”的漫长接力。执行：</p>
+<div class="highlight"><pre><span></span><code>traceroute<span class="w"> </span>api.deepseek.com
+</code></pre></div>
+
+<p><code>traceroute</code> 巧妙地操纵 IP 报头中的 <strong>TTL（Time to Live）</strong> 字段，让数据包寿命从 1 跳、2 跳、3 跳逐步递增，沿途每一跳路由器耗尽 TTL 后都会乖乖回送一个 <code>ICMP Time Exceeded</code> 报文，从而把整条网络链路测绘出来。通常情况下，局域网延迟小于 <code>1 ms</code>，同城约 <code>5 ms</code> 以内，而跨国链路则可能达到约 <code>200 ms</code>。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_15_05.avif" alt="traceroute 探测数据包逐跳转发路径" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 traceroute 探测数据包逐跳转发路径<br><a href="https://www.bilibili.com/video/BV1zS5R6tEWZ/?t=905" target="_blank" rel="noopener">回到原视频 (00:15:05)</a></p>
+</div>
+
+<div class="highlight"><pre><span></span><code>sequenceDiagram
+    participant App as 本地进程 (chat.py / curl)
+    participant DNS as 分布式 DNS (端口 53)
+    participant Net as 路由器 / ISP 链路
+    participant LB as 边缘代理 / Load Balancer (openresty)
+    participant Worker as 数据中心业务节点
+    App-&gt;&gt;DNS: 解析 api.deepseek.com
+    DNS--&gt;&gt;App: 返回就近 CDN / 多个均衡 IP
+    App-&gt;&gt;Net: connect(IP:443) + TCP 三次握手
+    Net-&gt;&gt;LB: 数据包逐跳转发到达机房入口
+    LB-&gt;&gt;Worker: 按策略分发至空闲业务 Worker
+    Worker--&gt;&gt;App: 鉴权、推理并沿原路流式返回 HTTP/2 响应
+</code></pre></div>
+
+<h3 id="_4">到达数据中心：代理、网关与业务节点</h3>
+<p><em>(参考时间: 00:15:40)</em></p>
+<p>千辛万苦穿越大半个互联网，数据包终于抵达了数据中心的某一台物理机器。然而，这台机器大概率依然不是真正处理你请求的业务服务器，而是一台<strong>负载均衡器（Load Balancer）</strong>或 <strong>API 网关</strong>。</p>
+<p>负载均衡器每秒钟可能涌入成千上万个请求，它自己并不做繁重的业务逻辑，而是手里攥着比如 16 个甚至 32 个后端 Worker，按照随机或轮询等策略把请求迅速转发出去——毕竟“转发”的代价比“处理”小得多。经过这样一层又一层的拆解与转发，系统才得以扛住海量访问压力。</p>
+<p>我们可以用 <code>curl -i</code> 直接查看 DeepSeek 返回的 HTTP 响应头（在未提供有效 Key 时它会返回 <code>401</code>）：</p>
+<div class="highlight"><pre><span></span><code><span class="kr">HTTP</span><span class="o">/</span><span class="m">2</span> <span class="m">200</span>
+<span class="na">server</span><span class="o">:</span> <span class="l">openresty</span>
+<span class="na">content-type</span><span class="o">:</span> <span class="l">text/event-stream</span>
+<span class="na">cache-control</span><span class="o">:</span> <span class="l">no-cache</span>
+<span class="na">connection</span><span class="o">:</span> <span class="l">keep-alive</span>
+</code></pre></div>
+
+<p>仔细观察 <code>server</code> 字段，会发现一个有趣的事实：<code>https://api.deepseek.com/chat/completions</code> 和 <code>https://www.deepseek.com/</code> 背后其实是完全不同的两套服务。API 端点暴露出来的 <code>server</code> 是 <code>openresty</code>（一个基于 Nginx 的高性能 API 网关）；而如果你去访问官网 <code>www.deepseek.com</code>，背后走的是腾讯云对象存储（<code>tencent-cos</code>），甚至还会经过 Cloudflare 之类的安全代理——一旦它发现你用 <code>curl</code> 默认的 <code>User-Agent</code> 来抓网页，就会直接给你甩出一个 <code>error: request blocked</code> 把访问拦下来。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_16_45.avif" alt="curl -i 查看 DeepSeek 响应头中的 openresty 网关信息" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 curl -i 查看 DeepSeek 响应头中的 openresty 网关信息<br><a href="https://www.bilibili.com/video/BV1zS5R6tEWZ/?t=1005" target="_blank" rel="noopener">回到原视频 (00:16:45)</a></p>
+</div>
+
+<p>直到穿越重重网关与代理，请求才算真正到达实际干活的<strong>业务节点</strong>。业务节点拿到了你的请求头（里面装着从本机环境变量继承来的 <code>DEEPSEEK_API_KEY</code>）以及请求体里的 JSON（<code>model</code>、<code>messages</code>、<code>stream</code> 等参数）。</p>
+<p>很多同学可能会想：“到这儿总该直接算 Token 了吧？就像 Web 1.0 时代或刷淘宝、微信那样，无非就是查一下数据库，或者根据 URL 哈希从 CDN 取走一张图片嘛！”但在大语言模型服务里，<strong>真正的麻烦才刚刚开始</strong>：</p>
+<ul>
+<li>服务端首先要做<strong>鉴权（Authentication/Authorization）</strong>，校验你的 API Key 是否合法、是否已被禁用；</li>
+<li>接着要做<strong>计费（Billing）</strong>与<strong>限流（Rate Limit）</strong>，记录这次请求消耗了多少额度；</li>
+<li>模型开始吐字后还要做实时<strong>内容审计（Auditing）</strong>——大家想必都见过那种情景：你好不容易用提示词“破甲”让模型回答一个敏感问题，看着它刚输出了几行，突然间画面一闪，已经吐出来的内容瞬间消失、戛然而止——这就是后端审计在发挥作用；</li>
+<li>而这一切的背后，还密密麻麻连着数据库、缓存系统、消息队列……</li>
+</ul>
+<p>回头想想我们这学期做过的操作系统实验，把它们拼在一起，其实就是一张相当完整的 Computer Systems 全景图。就拿最近刚发布的 <code>httpd</code> 实验来说，大家需要亲手写一个真正能支持动态请求（如 CGI）的 HTTP 后端。放在早年 BBS 盛行的年代，哪怕只是这样一个课程实验作业，只要稍微打磨好，就真的足以支撑起一个能挣不少钱的创业网站（尽管放在今天，AI 几乎一秒钟就能替你把整套网站写完）。</p>
+<p>接下来，我们将顺着 Token 的轨迹深入数据中心内部，从<strong>数据中心里的并发与分布式系统</strong>和<strong>从 Token 到 Tensor 的算力世界</strong>两个部分，继续拆解整个故事。</p>
+<hr />
+<h2 id="3">3. 进入数据中心：海量分布式处理与系统困境</h2>
+<p><em>(参考时间: 00:20:43)</em></p>
+<h3 id="web-ai">数据中心的上下半场：从 Web 应用到 AI 推理</h3>
+<p><em>(参考时间: 00:21:03)</em></p>
+<p>所谓<strong>数据中心（Datacenter）</strong>，借用思科（CISCO）的经典定义，就是一个“能够交付共享应用与数据的计算与存储资源网络”（<em>A network of computing and storage resources that enable the delivery of shared applications and data</em>）。全世界成千上万的用户之所以能够同时访问同一个 <code>api.deepseek.com</code> 端点，全靠背后成片的数据中心在支撑。</p>
+<p>纵观互联网至今三十年的演进，数据中心恰好经历了“上半场”与“下半场”两次浪潮：</p>
+<ul>
+<li><strong>上半场：应用后端（199X — 至今）</strong>：从早年静态网页（Yahoo!）、Web 2.0 社交网络（Facebook），到移动互联网时代的微信、淘宝与抖音，核心都是把应用与状态搬上云端。数据全部放在云端的好处显而易见：你在手机和电脑上看到的消息永远是实时同步的，你的整个“数字人格（Personality）”都完整地留存在云端。当然，硬币的另一面是——某种意义上我们其实没有任何隐私可言。哪怕聊天双方在本地都把微信记录删干净了，只要涉及刑事案件并在法律授权之下，后台数据库依然能将所有对话完整恢复出来。</li>
+<li><strong>下半场：AI 推理（2022 — 至今）</strong>：近几年大语言模型彻底引爆了数据中心的下半场。看一组具体的参数规模：DeepSeek-V4 Flash 是 <strong>284B-A13B</strong>（总参数 2840 亿，每个 Token 激活 130 亿参数）；而 DeepSeek-V4 Pro 更是达到了惊人的 <strong>1.6T-A49B</strong>（总参数 1.6 万亿，每个 Token 激活 490 亿参数）。请注意，这仅仅是生成<strong>每一个 Token</strong> 所需的前馈计算量，甚至还不包括 Attention 机制的开销！在 DeepSeek 官方微信公告的配图角落里，还有一行不太起眼的小字：等华为昇腾 950（Ascend 950）计算节点上线之后，推理价格还会进一步下调。</li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_23_02.avif" alt="数据中心上下半场与 DeepSeek-V4 参数规模及昇腾节点预告" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 数据中心上下半场与 DeepSeek-V4 参数规模及昇腾节点预告<br><a href="https://www.bilibili.com/video/BV1zS5R6tEWZ/?t=1382" target="_blank" rel="noopener">回到原视频 (00:23:02)</a></p>
+</div>
+
+<h3 id="_5">题外话：数据中心产业链与“世界模型”</h3>
+<p><em>(参考时间: 00:23:20)</em></p>
+<p>当你面对一个需要服务全人类的系统时，事情就绝不再是一道 Online Judge 编程题——提交代码、拿到一个 <code>Accepted</code> 就万事大吉了。建造与运营数据中心背后是一条极其庞大的产业链：选址拿地、工业用水、稳定电力供应、机房运维甚至保洁人员，每一个环节都盘根错节，没有任何一个人能掌握其中的全部细节。</p>
+<p>在这里我想多聊几句学校教育很少触及的话题。在学校里，我们整天教大家“怎么解题”——操作系统课教你用这个系统调用、那个同步原语——却很少去讲<strong>“这些题目最初是怎么来的”</strong>。虽然在这门课上操作系统好像是天底下最重要的东西，但在真实世界里，真正驱动系统技术演进的永远是<strong>市场的供需关系</strong>：</p>
+<ul>
+<li>朝阳产业必然需要更多人才，而夕阳产业注定陷入残酷内卷；</li>
+<li>大家平时刷公众号常常被各种“字节系又开出让人无法拒绝的年薪”制造出不少焦虑，可焦虑的背后，往往是因为缺乏学校不教的<strong>“世界模型”</strong>——不了解产业结构、市场环境、企业的商业本质、供应链如何运转，也不理解股权与激励机制。</li>
+</ul>
+<p>“做题家”们走出校门进入社会后，迟早还要经历一次痛并快乐的重新学习。具体技术总有一天会过时，真正宝贵、能让你获得远见（Visions）的，是在学习某个技术时去体会它诞生的历史节点与市场契机，培养出<strong>“推导出这些技术是如何被发明出来”</strong>的能力。不妨现在就想一想：等你们毕业那天世界会变成什么样？十年前，掌握 Google 搜索技巧的人就是拥有十倍生产力的“超级个体”；而今天，熟练驾驭生成式 AI（Generative AI）的人与普通人之间已经拉开了一百倍甚至一千倍的效率鸿沟。在课堂上你们已经切身感受到，有时我的某些演示甚至不如 AI Agent 好用——如果不让自己进化成这样的“超级个体”，毕业那一刻或许就面临被快速淘汰的风险。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_25_15.avif" alt="数据中心产业链与“世界模型”思考" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 数据中心产业链与“世界模型”思考<br><a href="https://www.bilibili.com/video/BV1zS5R6tEWZ/?t=1515" target="_blank" rel="noopener">回到原视频 (00:25:15)</a></p>
+</div>
+
+<h3 id="_6">数据中心里的三类海量分布式数据处理</h3>
+<p><em>(参考时间: 00:27:00)</em></p>
+<p>言归正传。在这样一个时代背景下，数据中心每天究竟在忙些什么？无论是豆包、千问、Google 搜索、微信支付还是游戏后台，所有大型应用无一例外都在处理着三类规模递进的数据任务：</p>
+<ol>
+<li><strong>实时的“小数据处理”（CRUD 增删改查）</strong>：包括淘宝下单、论坛发帖、查询聊天记录、用户鉴权（校验 API Key 是否有效）、视频网站实时发送弹幕、按峰谷定价实时计费与缓存命中判断（如今单纯写业务 CRUD 的“增删改查工程师”基本已经被 AI 取代了）。就像 <code>www.deepseek.com</code> 网页版不仅调用模型，还完整保存着你的历史会话，让你明天点开还能继续追问，背后全靠这套实时读写支撑。</li>
+<li><strong>半离线的“中数据处理”</strong>：最典型的例子就是<strong>周期性记账</strong>、定时数据备份与业务数据看板。大家写过并发实验就知道，哪怕只是在单机多线程里写一个高并发可扩展的 <code>sum++</code> 都很头疼；放到分布式系统里，想精确汇总全球用户秒级消耗的 Token 数更是难上加难。因此你常常会发现，刚用完 API 刷新控制台账单时数字并不会立刻精确更新，而是存在几秒甚至一分钟的延迟，真正的日账单、月账单需要靠后台半离线任务定期对账清算。</li>
+<li><strong>离线的“大数据处理”</strong>：例如全网内容索引（当年 Google 正是因为有能力用分布式集群存下整个互联网，才急需跑一遍离线程序将其构建为搜索索引）、流量深度分析以及动辄耗资数百万美元一轮的大模型预训练。</li>
+</ol>
+<h3 id="c10k-c10m">从 C10K 到 C10M：数据中心的并发挑战</h3>
+<p><em>(参考时间: 00:30:30)</em></p>
+<p>当用户规模呈指数级膨胀时，系统首先撞上的就是著名的 <strong>C10K 问题</strong>。1999 年，软件工程师 Dan Kegel 敏锐地提出：互联网已经足够庞大，Web 服务器是时候同时应付 <strong>一万个（10K）并发客户端</strong> 了（<em>It's time for web servers to handle ten thousand clients simultaneously, don't you think? After all, the web is a big place now.</em>）。</p>
+<p>那时的单台服务器硬件其实勉强能扛得住一万个并发的计算量，真正拖后腿的是软件与编程模型。如果还沿用前面讲过的朴素多线程模型——每收到一个请求就 <code>pthread_create</code> 派生一个新线程去处理：</p>
+<div class="highlight"><pre><span></span><code><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="nb">true</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">Request</span><span class="w"> </span><span class="o">*</span><span class="n">rq</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">get_request</span><span class="p">();</span>
+<span class="w">    </span><span class="n">pthread_create</span><span class="p">(</span><span class="o">&amp;</span><span class="n">tid</span><span class="p">,</span><span class="w"> </span><span class="nb">NULL</span><span class="p">,</span><span class="w"> </span><span class="n">handle_request</span><span class="p">,</span><span class="w"> </span><span class="n">rq</span><span class="p">);</span>
+<span class="w">    </span><span class="c1">// 如果软件架构写得不好，绝对无法支撑 C10K</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>一旦并发数冲上一万，线程上下文切换与内存开销就会瞬间把系统压垮。正是在 C10K 的倒逼之下，Linux 上从早期性能受限的 <code>select</code>/<code>poll</code> 演进出了高效的 <code>epoll</code> 系统调用，进而催生了 Nginx、事件驱动架构，以及后来 Go 语言的 <code>goroutine</code> 等并发模型。</p>
+<p>然而 C10K 刚刚解决，人们很快意识到：既然能服务 1 万个用户，为什么不能服务 <strong>1000 万（C10M）</strong> 甚至上亿个用户？当单机性能受限于摩尔定律（每 18 个月才缓慢增长一次），而请求量瞬间从 10K 跃迁到 10M 时，靠单台机器无论如何也扛不住了——2003 年前后以 Google 为代表，整个行业彻底走向了<strong>分布式系统</strong>。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_31_45.avif" alt="C10K 问题与分布式数据中心并发挑战" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 C10K 问题与分布式数据中心并发挑战<br><a href="https://www.bilibili.com/video/BV1zS5R6tEWZ/?t=1905" target="_blank" rel="noopener">回到原视频 (00:31:45)</a></p>
+</div>
+
+<p>在分布式数据中心里，即便有了协程和异步事件驱动，也远远不够，因为产品体验就是生命线：</p>
+<ul>
+<li><strong>高吞吐（QPS）与低延迟（P99/P999 Latency）</strong>：在真实业务里，一次简单的点击背后可能是一个极其庞大的计算图。比如在淘宝下单，背后会一连串拉起支付宝、各家银行乃至上千个微服务模块。很多程序的性能直到今天依然没做好（比如很多微信小程序在弱网下的流畅度就明显不如原生 App）。哪怕平均响应很快，只要最慢的那 1% 或 0.1% 的长尾请求（P99/P999）发生卡顿，一样会出重大性能事故。举个最直观的例子：假如你在并发服务端里偷懒“一把大锁保平安”，用全局锁保护一个几十兆字节的哈希表。一旦触发哈希表扩容（<code>resize</code>），就得重新分配几十兆内存、执行 <code>memcpy</code> 或遍历迁移老数据并释放旧表——这个过程动辄卡住 <strong>100 ms</strong>，意味着成千上万个并发请求集体陪跑等待这 100 毫秒！行业调研早已证明，响应延迟每增加 100 ms，用户就会成倍流失。</li>
+<li><strong>突发流量与 DoS 效应</strong>：有时哪怕没有黑客恶意攻击，正常业务也可能酿成“拒绝服务（DoS）”事故。前几年小米汽车发布会上有个极其经典的真实一幕：雷军在台上演示车载“小爱同学”，由于关注发布会的米粉家里大都摆着小米智能音箱，当时正在电视上看直播的千万台音箱瞬间同时被电视里的那声“小爱同学”唤醒，海啸般的并发请求同一秒砸向小米数据中心，直接导致全国小爱音箱在发布会上同步瘫痪！数据中心并发编程真正追求的，正是在巨大的弹性范围内扛住突发洪峰，并在峰值退去后优雅释放资源。</li>
+<li><strong>超高可靠性</strong>：不仅要快，还必须保证 99.9999% 的可用性与绝对的数据正确性——任谁也无法容忍自己的微信聊天记录或银行余额莫名其妙丢失。</li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_36_40.avif" alt="哈希表扩容延迟与小爱音箱并发瘫痪案例" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 哈希表扩容延迟与小爱音箱并发瘫痪案例<br><a href="https://www.bilibili.com/video/BV1zS5R6tEWZ/?t=2200" target="_blank" rel="noopener">回到原视频 (00:36:40)</a></p>
+</div>
+
+<h3 id="cap">分布式系统的铁壁：CAP 定理与微信拉黑案例</h3>
+<p><em>(参考时间: 00:37:40)</em></p>
+<p>上节课我们见识了芯片里的功耗墙、内存墙；而踏入分布式系统的大门，我们迎面撞上的是一堵更加令人绝望的铁壁——<strong>CAP 不可能定理（CAP Theorem）</strong>。该定理指出，在一个分布式系统中，以下三个特性<strong>不可兼得</strong>：</p>
+<ol>
+<li><strong>一致性（Consistency）</strong>：无论请求打到哪个节点，全局看起来都像按照严格的先后顺序原子地完成操作（操作 1 → 操作 2 → 操作 3）。</li>
+<li><strong>可用性（Availability）</strong>：只要发送请求，服务端就必须尽快给出非错误的响应，不能无限期卡住等待。</li>
+<li><strong>分区容错性（Partition Tolerance）</strong>：数据中心往往横跨南京、北京、杭州等多个地理区域（大家租用阿里云、腾讯云时都能选不同地域），彼此之间靠物理光缆相连。谁也无法保证施工队不会一铲子挖断某条光缆，或者网络出现剧烈延迟与抖动——只要机房之间发生网络隔离（分区），系统依然要能容忍并维持运转。</li>
+</ol>
+<p>为什么这三者注定是一场不可能三角？我举一个贴近生活的例子，大家一听就能明白：</p>
+<p>假设今天你想发一条朋友圈炫耀“又和女朋友出去玩了”，但唯独不想让你妈看到。作为一名合格的计算机系学生，你的操作流程非常标准：第一步，先打开隐私设置<strong>把妈妈拉黑/屏蔽</strong>；第二步，发送那条朋友圈。</p>
+<p>别忘了，“拉黑”和“发朋友圈”本质上都是通过 HTTPS 向后端发送的 CRUD 请求！如果你严格要求强一致性（C），服务器就必须等“拉黑”这条记录在南京、北京、杭州全球所有数据中心全部同步落盘之后，才敢给你返回“拉黑成功”——但这样延迟实在太高，体验极差。为了保证可用性（A），服务器在南京数据中心收到拉黑请求后，往往先立刻告诉手机界面“搞定了”，然后在后台慢慢往外异步同步。</p>
+<p>偏偏就在下一秒，你从南京大学校园网切换到了 5G 移动网络，然后点下了“发布朋友圈”。由于网络路由变化，5G 觉得杭州数据中心更近，于是这条朋友圈直接发到了杭州机房！而此时，你妈手里恰好也有两部手机，一部在南京刷朋友圈，另一部在杭州刷朋友圈。如果此时南京到杭州的光缆恰好发生了延迟或网络分区（P），南京机房那条“拉黑妈妈”的同步消息还没来得及传到杭州，结果杭州那部手机一刷新——<strong>你妈还是清清楚楚地看到了那条朋友圈！</strong></p>
+<div class="highlight"><pre><span></span><code>sequenceDiagram
+    participant U as 你的手机
+    participant NJ as 南京数据中心
+    participant HZ as 杭州数据中心
+    participant Mom as 妈妈的手机 (杭州节点)
+    U-&gt;&gt;NJ: 1. 校园网发送请求：拉黑妈妈
+    NJ--&gt;&gt;U: 立刻返回成功（保证高可用性 A）
+    NJ--)HZ: 后台异步同步拉黑状态（网络延迟/分区 P）
+    Note over U,HZ: 手机切换 5G 网络，路由至杭州机房
+    U-&gt;&gt;HZ: 2. 5G 发送请求：发布朋友圈
+    Mom-&gt;&gt;HZ: 刷新朋友圈动态
+    HZ--&gt;&gt;Mom: 拉黑尚未同步到达，朋友圈暴露！（牺牲一致性 C）
+</code></pre></div>
+
+<p>这就是 CAP 定理的残酷现实：
+- 想要 <strong>C + A</strong>？那就只能回到单机系统，祈祷这台机器永远不宕机；
+- 想要大规模分布式容错（<strong>A + P</strong>）？就必须在一定程度上牺牲强一致性（正如前面讲过的 Sloppy Counter 那样以轻微的计数误差换取极高可用性）；
+- 如果死守 <strong>C + P</strong>？那拉黑请求必须卡住等到全网同步确认后才能发下一步，可用性和响应速度就必然受损。</p>
+<p>现代系统的厉害之处在于，工程师们前前后后花了十多年时间精心打磨架构，做到让你在日常使用微信或 DeepSeek 时<strong>几乎感觉不到 CAP 定理的存在</strong>——它从未消失，只是被各种巧妙的补偿与折中机制藏在了幕后。</p>
+<p>回到我们追踪的 <strong>DeepSeek LLM Request</strong>，它同样一头撞上了 CAP 这堵墙：请求头里带着 <code>DEEPSEEK_API_KEY</code>，服务端必须反查账户做鉴权、限流（如返回 <code>429 Rate Limit</code>）和异步计费（大家在控制台 Dashboard 看到的 Token 账单往往要等几秒到一分钟才刷新，正是延迟汇总的体现）。更重要的是，<strong>同一个 API Key 可以在多台客户端机器上真正并行地发起推理请求，而用户又随时可能在网页端点击 <code>Disable</code> 禁用这个 Key</strong>——这不正是前面“先拉黑妈妈再发朋友圈”的翻版吗？你在单机 <code>mymalloc</code> 里写并发就已经够痛苦了，而在分布式系统里，除了共享内存，还要面对毫秒级的跨机网络锁开销、随时可能翻倍的网络延迟，以及服务器随时断电、拔网线导致的崩溃（Crash）。想象一下：如果多线程程序里的每一个线程不仅随时抢你的内存，还随时随地会在执行到任意一行时突然“蒸发消失”，你该如何保证系统照常运转？</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_45_10.avif" alt="CAP 定理与 API Key 并发鉴权冲突" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 CAP 定理与 API Key 并发鉴权冲突<br><a href="https://www.bilibili.com/video/BV1zS5R6tEWZ/?t=2710" target="_blank" rel="noopener">回到原视频 (00:45:10)</a></p>
+</div>
+
+<h3 id="serverless">破局之道：重新设计系统接口与 Serverless 编程</h3>
+<p><em>(参考时间: 00:46:50)</em></p>
+<p>每当计算机系统撞上旧抽象的瓶颈，出路往往不是在泥潭里硬写补丁，而是<strong>重新设计一层更高级的编程抽象</strong>。</p>
+<p>当年 UNIX 之所以大获成功，靠的就是“一切皆文件”以及管道组合复用的抽象——<code>open</code>、<code>read</code>、<code>write</code> 配上 <code>grep</code>、<code>cat</code>，在单机多核环境下运转得如鱼得水。但它有两个隐含假设在分布式世界里彻底失效了：
+1. <strong>数据 vs. 计算</strong>：UNIX 的管道流式模型是<strong>“把数据带到计算”</strong>，程序员围绕程序逻辑写代码，把数据喂进去处理完再吐出来；但在分布式系统里，数据动辄以 PB（Petabyte）计，而程序随时可能因为机器宕机而消失，因此必须扭转思维（Mindset Change），变成<strong>“把计算带到数据”</strong>。
+2. <strong>容错假设</strong>：UNIX 假设机器和进程总体上是可靠的；而分布式系统必须从接口层就原生支持透明的网络延迟与节点故障重算。</p>
+<div class="highlight"><pre><span></span><code>graph TD
+    subgraph 单机时代：UNIX 抽象
+        U1["核心接口：open / read / write / 管道"] --&gt; U2["范式：把数据带到计算（假设硬件可靠）"]
+    end
+    subgraph 分布式时代：Google 三驾马车与接口重构
+        G1["GFS：分布切分与多副本，对外仍是 byte array 文件抽象"] --&gt; G2["BigTable：基于 GFS 构建 KV 数据库，解决实时 CRUD (OLTP)"]
+        G1 --&gt; G3["MapReduce：限定可横向扩展 (Scale-out) 的计算，解决离线索引 (OLAP)"]
+    end
+    subgraph 现代云原生：Serverless / FaaS
+        S1["事件驱动 + 计算图 (Promise/async) + 分布式存储"] --&gt; S2["Write Once, Planet Scale（幂等性保证安全重算）"]
+    end
+    U2 --&gt; G1
+    G2 --&gt; S1
+    G3 --&gt; S1
+</code></pre></div>
+
+<p>Google 在本世纪初发表的三篇经典论文，堪称手把手示范了如何扩展 UNIX 的哲学：
+- <strong>Google File System (GFS)</strong>：延续“一切皆文件（Byte Array）”的信仰。哪怕单台 PC 根本存不下 1 PB 的文件，GFS 也会悄悄把文件切片分散存储到成百上千台普通服务器上并做好副本，但对外暴露给程序员的依然是一个统一、可靠的“大文件”抽象，彻底屏蔽底层机器的生老病死；
+- <strong>BigTable</strong>：在 GFS 文件之上构建键值对（Key-Value）数据库，专门解决实时增删改查（OLTP 事务型处理，如 API Key 鉴权与删除），C10M 的高并发读写问题随之迎刃而解；
+- <strong>MapReduce</strong>：把离线计算（OLAP 分析型处理，如全网搜索索引）约束成易于横向扩展（Scale-out）的 Map 与 Reduce 算子，由框架把计算任务自动派发到存有对应数据切片的机器上执行。</p>
+<p>顺着这条思路走到今天，我们如何为如此庞大的分布式系统编写代码？答案竟然可以直接“抄前面 <code>Promise</code> 的作业”！既然所有并发本质上都是计算图，只要基础设施提供了足够可靠的分布式存储，编程语言只需要提供一套优雅描述事件与计算图的语法（如 JavaScript 的 <code>async/await</code>），剩下的调度、扩容与容错全权交给云厂商——这就是 <strong>Serverless Computing（无服务器计算）</strong> 与 <strong>FaaS（Function as a Service）</strong>。</p>
+<p>过去我们自己租阿里云服务器搭网站，得申请固定 IP、买个 <code>.xyz</code> 域名、SSH 连上去配 Nginx——一切思维仍停留在“以服务器为中心”。而 Serverless 让你彻底忘掉服务器，直接以“数据与事件”为中心写出一段后端处理函数（Handler）：</p>
+<div class="highlight"><pre><span></span><code><span class="kd">const</span><span class="w"> </span><span class="nx">dynamo</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">AWS</span><span class="p">.</span><span class="nx">DynamoDB</span><span class="p">.</span><span class="nx">DocumentClient</span><span class="p">();</span>
+<span class="nx">exports</span><span class="p">.</span><span class="nx">handler</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="p">(</span><span class="nx">event</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">apiKey</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">event</span><span class="p">.</span><span class="nx">headers</span><span class="p">[</span><span class="s1">'Authorization'</span><span class="p">]</span><span class="o">?</span><span class="p">.</span><span class="nx">replace</span><span class="p">(</span><span class="s1">'Bearer '</span><span class="p">,</span><span class="w"> </span><span class="s1">''</span><span class="p">);</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">user</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">dynamo</span><span class="p">.</span><span class="nx">send</span><span class="p">(</span><span class="ow">new</span><span class="w"> </span><span class="nx">GetCommand</span><span class="p">({</span>
+<span class="w">        </span><span class="nx">TableName</span><span class="o">:</span><span class="w"> </span><span class="s1">'APIKeys'</span><span class="p">,</span><span class="w"> </span><span class="nx">Key</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">apiKey</span><span class="w"> </span><span class="p">}</span>
+<span class="w">    </span><span class="p">})).</span><span class="nx">Item</span><span class="p">;</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">user</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">user</span><span class="p">.</span><span class="nx">disabled</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">statusCode</span><span class="o">:</span><span class="w"> </span><span class="mf">401</span><span class="p">,</span><span class="w"> </span><span class="nx">body</span><span class="o">:</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">};</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">statusCode</span><span class="o">:</span><span class="w"> </span><span class="mf">200</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">body</span><span class="o">:</span><span class="w"> </span><span class="nx">do_llm_inference</span><span class="p">(...),</span><span class="w">  </span><span class="c1">// 鉴权通过后，就剩下它了</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>写完这个函数直接部署到云平台上，你就获得了 <strong>“Write Once, Planet Scale”</strong> 的超能力：哪怕下一秒突然涌入百万级流量，云厂商会自动预测并为你动态拉起成千上万个实例，按函数调用次数极低廉地计费；至于 C10M 的噩梦，全归基础设施团队去头疼！</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_54_05.avif" alt="Serverless 函数与 Amazon DynamoDB 事件处理代码" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Serverless 函数与 Amazon DynamoDB 事件处理代码<br><a href="https://www.bilibili.com/video/BV1zS5R6tEWZ/?t=3245" target="_blank" rel="noopener">回到原视频 (00:54:05)</a></p>
+</div>
+
+<p>当然，FaaS 并非毫无代价。因为运行你代码的底层容器随时可能崩溃并被框架从头重启执行一遍，绝大多数 Serverless 函数必须满足离散数学里学过的<strong>幂等性（Idempotence）</strong>——同一个操作执行一次和执行十次结果必须完全一致。举个计费的例子：如果你按照共享内存的习惯写成 <code>t = load(sum); t++; store(sum, t)</code>，一旦 <code>store</code> 完成而函数在返回前崩溃，框架重试一遍就会把用户的钱扣成两倍！为了实现幂等计数，在请求刚进入系统时可以生成一个唯一的幂等键（Idempotency Key），计费操作不再直接做加法，而是把这个唯一键插入一个集合 <code>Set</code> 中，最终账单总额就是集合的元素个数 <code>|Set|</code>——哪怕重试一百次，集合里也只会保留一份记录。</p>
+<p>另外顺带揭秘一个现代云厂商（如阿里云、AWS）的<strong>存算分离与“赚钱秘诀”</strong>。当你在云上租了一台 Linux 主机往磁盘里写入一个 <code>a.txt</code> 时，计算节点其实是通过超高速网络将写入请求发往远端庞大的 <strong>SSD 存储集群</strong>。一方面，集群会自动为你保存两份甚至三份物理副本，保障数据极高的可靠性；另一方面，云厂商暗中赌大多数用户的文件系统都不会开启加密，于是它在集群底层默默做起了<strong>数据压缩</strong>与<strong>去重（Deduplicate）</strong>：全云成千上万台虚拟机里都有一份一模一样的 <code>libc</code>，集群压根不会存一万份，而是只在物理介质上保留三份副本，其余全部改成引用计数加一！靠着这招，云厂商甚至能做到在提供三副本高可靠性的同时，实际存储空间放大率<strong>小于 1</strong>——收你 1 GB 的钱，底盘上实际只占不到 1 GB 的空间，我们买到了省心的可靠服务，厂商也赚得盆满钵满，算是各取所需了。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_59_15.avif" alt="云数据中心存算分离与 SSD 集群去重机制" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 云数据中心存算分离与 SSD 集群去重机制<br><a href="https://www.bilibili.com/video/BV1zS5R6tEWZ/?t=3555" target="_blank" rel="noopener">回到原视频 (00:59:15)</a></p>
+</div>
+
+<hr />
+<h2 id="4-token-tensor-gpu">4. 从 Token 到 Tensor：深入 GPU 推理的世界</h2>
+<p><em>(参考时间: 01:00:40)</em></p>
+<p>现在，HTTP 请求的鉴权、限流与外部框架已经全部就位，整个系统终于来到了最核心的那一行函数调用——<code>do_llm_inference()</code>。我们的旅程也由此切入“从 Token 到 Tensor”的硬核算力世界。</p>
+<h3 id="simt-gptc">进入 SIMT 与 <code>gpt.c</code>：巨大的计算图与极短的生成器</h3>
+<p><em>(参考时间: 01:00:45)</em></p>
+<p>相信大部分同学已经看过了课程实验里的 <code>gpt.c</code>（源码见 <a href="https://git.nju.edu.cn/jyy/os2026/-/blob/M6/gpt/gpt.c?ref_type=heads">gpt.c</a>）。大语言模型推理的本质其实非常纯粹——<strong>Next-token Prediction</strong>，也就是从一个通过海量数据“学出来”的庞大数学函数中进行采样。</p>
+<p>正如图灵奖得主 Richard Sutton 在经典文章 <a href="https://www.cs.utexas.edu/~eunsol/courses/data/bitter_lesson.pdf"><em>The Bitter Lesson</em></a> 中深刻指出的：通用方法加上算力规模最终总是战胜精巧的人工先验知识。打开 <code>gpt.c</code> 中的核心函数 <code>gpt2_forward()</code>，你会惊讶地发现：虽然整个模型运行起来展开了一张极其庞大的计算图（比如实验里加载了 1.24 亿个参数），但描述它的源码“生成器（Generator）”却出奇地短！</p>
+<p>无非就是一个大循环，每一轮代表一层 Transformer。所谓“一层”，脱去高大上的外衣，不过就是把内存里的一大堆数字塞进数学函数里算出另一大堆数字，写回内存再喂给下一层。在源码中反复出现、占据了绝大多数计算时间的热点函数，主要就是两个：
+- <code>matmul_forward</code>（矩阵乘法前向传播）
+- <code>attention_forward</code>（注意力机制前向传播）</p>
+<p>观察这些函数的内部结构，你会发现它们写得极其工整，基本都是 <code>for (int b = 0; b &lt; B; b++) for (int t = 0; t &lt; T; t++) for (int h = 0; h &lt; NH; h++)</code> 这样规整的多重循环，最内层反复执行的往往就是一次向量内积（Inner Product）。这与我们之前用多线程或 CUDA 渲染 Mandelbrot 分形集合（<code>for</code> 遍历屏幕上的每一个像素点）简直如出一辙，天生就是 <strong>SIMD</strong> 与 <strong>SIMT</strong> 最钟爱的计算形态。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_01_25.avif" alt="gpt.c 源码结构与矩阵乘法热点分析" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 gpt.c 源码结构与矩阵乘法热点分析<br><a href="https://www.bilibili.com/video/BV1zS5R6tEWZ/?t=3685" target="_blank" rel="noopener">回到原视频 (01:01:25)</a></p>
+</div>
+
+<h3 id="tensor">究竟什么是 Tensor（张量）？</h3>
+<p><em>(参考时间: 01:03:55)</em></p>
+<p>很多同学觉得 PyTorch、TensorFlow 里的 <strong>Tensor（张量）</strong> 这个词听起来很玄乎，其实它一点也不神秘：
+- 单独一个数字，叫 <strong>Scalar（标量）</strong>；
+- 一维数组，叫 <strong>Vector（向量）</strong>；
+- 二维数组，叫 <strong>Matrix（矩阵）</strong>；
+- 三维乃至更高维度的多维数组，统统叫 <strong>Tensor（张量）</strong>。</p>
+<p>为什么深度学习非要用高维张量不可？回想深度学习爆火的起点——Geoffrey Hinton 团队用 <strong>AlexNet</strong> 刷爆 ImageNet 图像识别竞赛，宣告传统手工特征工程走向终结。在图形学早期（前两讲我们也提过），曾有人想出巧招：把二维矩阵伪装成纹理图像，利用 GPU 的 Pixel Shader 来算加法和向量外积；但到了深度神经网络里，一张彩色图像本身就带有 R、G、B 三个颜色通道，经过网络卷积和池化（Pooling）后通道数成倍增加，再加上为了并行训练把多份样本打包成一个 <code>Batch</code>——这就自然而然形成了一个 <code>Batch × Channel × Height × Width</code> 的四维数组，也就是 Tensor。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_06_20.avif" alt="从标量到高维张量的直观演进" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 从标量到高维张量的直观演进<br><a href="https://www.bilibili.com/video/BV1zS5R6tEWZ/?t=3980" target="_blank" rel="noopener">回到原视频 (01:06:20)</a></p>
+</div>
+
+<h3 id="attention-is-all-you-need-transformer">Attention is All You Need：用“看书”理解 Transformer</h3>
+<p><em>(参考时间: 01:06:48)</em></p>
+<p>随着模型从卷积网络演进到 Transformer 架构，诞生了跨时代的 <strong>Self-Attention（自注意力）</strong> 机制。今天我特意花时间想了一个通俗的比喻，来帮大家理解当今大模型内部究竟在干什么：</p>
+<p><strong>你可以把每一层 Transformer（或每一个 Attention Head）想象成“一本书”</strong>：</p>
+<ul>
+<li><strong>Q（Query）</strong>：当前等待补全的句子、你脑海里正在寻找答案的问题（例如 <code>"answer my question ..."</code> 中的下一个词应该是什么）。这是每次推理动态变化的；</li>
+<li><strong>K（Key）</strong>：这本书的<strong>目录</strong>（标记书里有哪些索引内容）；</li>
+<li><strong>V（Value）</strong>：这本书里具体的<strong>正文内容</strong>。</li>
+</ul>
+<p>推理时发生了什么呢？
+1. <strong>查书匹配</strong>：拿当前的问题 <code>Q</code> 去和整本书的目录 <code>K</code> 做匹配，通过 <code>Softmax</code> 算出权重，把书中与当前问题高度相关的正文 <code>V</code> 高权重提取出来，不重要的噪音全部过滤掉；
+2. <strong>形成短时记忆</strong>：加权求和之后得到一个巨大的向量，它就像你读完这一页书后脑中凝结出的“瞬时记忆 / 短时记忆”——此刻你已经消化了上下文，暂时不需要再回头翻原始文本了；
+3. <strong>重写记忆</strong>：让这股短时记忆穿过几层稠密的全连接神经网络（Dense Layers），消化、提炼并重写成一个信息密度更高的向量，作为新的输入继续传给下一层 Transformer 去“读下一本书”。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_07_50.avif" alt="Q/K/V 自注意力机制“看书与重写短时记忆”模型" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Q/K/V 自注意力机制“看书与重写短时记忆”模型<br><a href="https://www.bilibili.com/video/BV1zS5R6tEWZ/?t=4070" target="_blank" rel="noopener">回到原视频 (01:07:50)</a></p>
+</div>
+
+<p>这样一层接一层地“读书、记笔记、重写”，每往上走一层，向量的信息密度就越接近最终要预测的那个 Next Token，宛如逐层逼近“天书”的答案。最奇妙的地方在于：在最底层时，每个向量还能隐约对应回输入的某个 Token；越往高层走，我们越来越看不懂向量里究竟编码了什么，甚至连那一本本“书”（K 和 V 的权重）本身也全都是神经网络自己从海量语料里学出来的！</p>
+<h3 id="cuda-train_gpt2_fp32cu-flashattention">CUDA 实现与算子融合：从 <code>train_gpt2_fp32.cu</code> 到 FlashAttention</h3>
+<p><em>(参考时间: 01:09:50)</em></p>
+<p>看懂了原理，我们再打开 Andrej Karpathy 的 <code>llm.c</code> 项目（我的教学用 <code>gpt.c</code> 正是从中裁剪出来的），看看其中的 CUDA 实现 <code>train_gpt2_fp32.cu</code>。无论是 <code>attention_forward</code> 还是 <code>matmul_forward</code>，最内层循环都是极其标准的乘加（FMA, Fused Multiply-Add）向量内积，不仅能轻松用 CPU 上的 SIMD 指令加速，搬到 GPU 的 SIMT 架构上更是游刃有余：</p>
+<div class="highlight"><pre><span></span><code><span class="kt">void</span><span class="w"> </span><span class="nf">matmul_forward</span><span class="p">(</span><span class="kt">float</span><span class="o">*</span><span class="w"> </span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="p">...,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">B</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">T</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">C</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">OC</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">sqrt_block_size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">16</span><span class="p">;</span>
+
+<span class="w">    </span><span class="kt">dim3</span><span class="w"> </span><span class="nb">gridDim</span><span class="p">(</span><span class="n">CEIL_DIV</span><span class="p">(</span><span class="n">B</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">T</span><span class="p">,</span><span class="w"> </span><span class="mi">8</span><span class="o">*</span><span class="n">sqrt_block_size</span><span class="p">),</span><span class="w"> </span><span class="n">CEIL_DIV</span><span class="p">(</span><span class="n">OC</span><span class="p">,</span><span class="w"> </span><span class="mi">8</span><span class="o">*</span><span class="n">sqrt_block_size</span><span class="p">));</span>
+<span class="w">    </span><span class="kt">dim3</span><span class="w"> </span><span class="nb">blockDim</span><span class="p">(</span><span class="n">sqrt_block_size</span><span class="p">,</span><span class="w"> </span><span class="n">sqrt_block_size</span><span class="p">);</span>
+<span class="w">    </span><span class="n">matmul_forward_kernel4</span><span class="o">&lt;&lt;&lt;</span><span class="nb">gridDim</span><span class="p">,</span><span class="w"> </span><span class="nb">blockDim</span><span class="o">&gt;&gt;&gt;</span><span class="p">(</span><span class="n">out</span><span class="p">,</span><span class="w"> </span><span class="n">inp</span><span class="p">,</span><span class="w"> </span><span class="n">weight</span><span class="p">,</span><span class="w"> </span><span class="n">bias</span><span class="p">,</span><span class="w"> </span><span class="n">C</span><span class="p">,</span><span class="w"> </span><span class="n">OC</span><span class="p">);</span>
+<span class="w">    </span><span class="n">cudaCheck</span><span class="p">(</span><span class="n">cudaGetLastError</span><span class="p">());</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>当 CPU 执行到带有三重尖括号 <code>&lt;&lt;&lt;gridDim, blockDim&gt;&gt;&gt;</code> 的 Kernel 启动语句时，它会把计算参数打包发往 GPU 并立刻返回，不会傻等；而 GPU 内部则维护着一条执行队列，按顺序逐个排期运行这些 Kernel（Kernel 1 → Kernel 2 → Kernel 3……）。</p>
+<p>但只要你用系统工程师的眼光稍微审视一下这个流程，立刻就能察觉到性能漏洞：每个 Kernel 内部虽然能同时起上百万个 SIMT 线程把 GPU 跑满，可由于调度和内存访存的随机性，临近收尾时总有那么几个“掉队”的慢线程拖住全局，导致整张 GPU 的利用率在末尾骤降，必须等最后一个慢线程收工才能启动下一个 Kernel！既然下一个 Kernel 往往只需要上一阶段计算图里的局部结果，为什么不把多个连续 Kernel 拼接打包成一个大的融合算子（Kernel Fusion），直接送进 GPU 一次性跑完呢？恭喜你，沿着这个朴素的直觉往下推演，你就独立构想出了大名鼎鼎的 <strong>FlashAttention</strong> 核心思想！</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_11_30.avif" alt="train_gpt2_fp32.cu 与算子融合优化思路" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 train_gpt2_fp32.cu 与算子融合优化思路<br><a href="https://www.bilibili.com/video/BV1zS5R6tEWZ/?t=4290" target="_blank" rel="noopener">回到原视频 (01:11:30)</a></p>
+</div>
+
+<h3 id="tensor-cores">压榨极致性能：Tensor Cores 与内存布局的暗战</h3>
+<p><em>(参考时间: 01:14:10)</em></p>
+<p>回到本节课开头留下的那个终极问题：<strong>即便用上了 SIMT，如果还要继续压榨那最后一点点性能与能效比，该怎么办？</strong></p>
+<p>回顾一下前文：在普通 SIMT 模式下，为了算准每个线程在矩阵中的内存地址，线程束里的所有线程都必须反复执行诸如 <code>base + row * stride + col</code> 的地址计算指令，然后再去 Load/Store。可是对于 <code>gpt.c</code> 这样高度规整的矩阵乘法而言，连这几条算地址指令的译码和算术电路能耗都是多余的！能不能把 <strong>SIMD 直接引入到 GPU 的 PTX 底层指令集里</strong>，干脆发明一条“一条指令直接吃进两个小矩阵、吐出一个乘加结果矩阵”的硬件级指令，把译码能耗直接逼近于零？</p>
+<p>恭喜你，这就是今天 NVIDIA GPU 里最核心的杀手锏——<strong>Tensor Cores</strong>（如混合精度矩阵乘加指令 <code>D (m×n) += A (m×k) × B (k×n)</code>）。</p>
+<p>这里还有个十分好玩的工业界命名梗：从数学上讲，这条指令干的明明只是二维矩阵乘加，跟高维张量根本不沾边。当年 Intel 在奔腾处理器上推出多媒体 SIMD 扩展时，老老实实把它叫做 <strong>MMX（MultiMedia Extension）</strong>；按理说 NVIDIA 完全也可以叫它 <strong>MMX（Matrix Multiplication Extension）</strong>，但显然 Intel 前车之鉴太“土”了，NVIDIA 吸取教训，给矩阵乘加单元起了个既科幻又时髦的名字——<strong>Tensor Cores</strong>！</p>
+<p>然而，“单靠加一条矩阵乘法指令就大功告成”了吗？<strong>不，你远远没有！</strong> 真正让 GPU 架构师掉光头发的难题，根本不是算术单元，而是<strong>内存移动与数据布局优化</strong>。</p>
+<p>别忘了，物理内存永远是一维线性编址的（Linear Addressing），根本不存在原生的“二维内存”。两个大矩阵相乘需要“一行乘以一列”，这意味着无论你按行优先（Row-major）还是列优先（Column-major）存矩阵，总有一个矩阵在遍历时跳着访问内存，彻底破坏缓存局部性（Cache-friendly）！为了破解这一物理限制，业界不得不把大矩阵切成一个个恰好能塞进高速缓存的小方阵——<strong>Tile（分块）</strong>，于是你在各种技术博客里频繁看到 <code>cuTile</code>、<code>TileLang</code> 等术语。而在现代 NVIDIA GPU 的 PTX 指令集里，诸如 <code>cp.async.bulk.tensor</code> 这样的硬件级异步张量拷贝指令（参见官方 <a href="https://docs.nvidia.com/cuda/parallel-thread-execution/index.html#tensorcore-5th-generation-instructions">PTX Tensor Cores 文档</a>），背后真正解决的是多维跨步寻址、异步屏障同步、<strong>稀疏数据硬件解压缩</strong>以及 <strong>零开销（Zero-overhead）硬件转置</strong> 等棘手问题——只为在数据塞进计算单元的一瞬间，完美改写成连续高效的矩阵乘加。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_19_10.avif" alt="Tensor Cores 矩阵分块与异步张量内存搬运优化" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Tensor Cores 矩阵分块与异步张量内存搬运优化<br><a href="https://www.bilibili.com/video/BV1zS5R6tEWZ/?t=4750" target="_blank" rel="noopener">回到原视频 (01:19:10)</a></p>
+</div>
+
+<h3 id="ai">十万亿美元的 AI 产业生态栈</h3>
+<p><em>(参考时间: 01:20:12)</em></p>
+<p>写到这儿，恰好看到一则新闻：<strong>NVIDIA 的公司市值已经超越了印度整个国家的股市总和</strong>。一个围绕人工智能加速计算构建的十万亿美元级产业生态，正是在上述这些枯燥的硬件指令与内存布局之上拔地而起。</p>
+<p>如果把它与大家熟悉的 UNIX/Linux 系统栈做个横向对比，你会惊叹历史竟如此惊人地相似：</p>
+<div class="highlight"><pre><span></span><code>graph TD
+    L1["硬件与指令层：GPU / 昇腾 950 等加速器，PTX / Tensor Cores"] --&gt; L2["底层编程与基础库：CUDA, cuBLAS, DeepGEMM, NCCL（类比系统调用与 libc）"]
+    L2 --&gt; L3["编译器与训推框架：FlashAttention, Triton, Megatron, vLLM（类比 coreutils）"]
+    L3 --&gt; L4["开发者生态：PyTorch, TensorFlow, HuggingFace"]
+    L4 --&gt; L5["本地与用户接口：Ollama, OpenWebUI"]
+    L5 --&gt; L6["上层 AI 应用：Claude Code, OpenClaw, Manus, NotebookLM"]
+</code></pre></div>
+
+<ol>
+<li><strong>最底层（加速器与基础库）</strong>：硬件之上是 CUDA，紧接着是 <code>cuBLAS</code>（基础线性代数库 BLAS）、DeepSeek V3 发布时开源的 <code>DeepGEMM</code>（通用矩阵乘法库），以及负责多卡通信的 <code>NCCL</code>。为什么每代新 GPU 都要同步更新 <code>cuBLAS</code>？这就和 Linux 每次更新 CPU 架构都要重写 <code>libc</code> 里的 <code>memcpy</code>（用最新的 XMM/YMM 宽寄存器做长负载读写）一模一样——因为最优的分块尺寸和内存访问模式是死死绑定在具体硬件上的，没有这层“汇编级优化库”，新显卡的性能根本发挥不出来；正因如此，DeepSeek 这次尝试适配国产昇腾芯片做推理，即便传闻曾因此导致发布延期，也绝对是极具战略价值的艰难突破；</li>
+<li><strong>中层（算子编译与训推框架）</strong>：对应操作系统里的 <code>coreutils</code> 系统工具生态，AI 领域需要 <code>FlashAttention</code>、<code>Triton</code> 这样的算子融合编译器，以及 <code>Megatron</code>（训练框架）、<code>vLLM</code>（推理框架）；</li>
+<li><strong>开发者生态</strong>：往上就是 <code>PyTorch</code>、<code>TensorFlow</code> 等高级计算图描述语言，以及分发模型的 <code>HuggingFace</code>；</li>
+<li><strong>用户接口与上层应用</strong>：再往上，则是面向极客与普通用户的 <code>Ollama</code>、<code>OpenWebUI</code>，直到今天大家天天都在用的 <code>Claude Code</code>、<code>OpenClaw</code>、<code>Manus</code>、<code>NotebookLM</code>……你能想到的生态位，全都有顶尖工程师在激烈角逐。这也是为什么我希望大家在日常“做题”之余，一定要抬起头看看这幅宏大的 Big Picture。</li>
+</ol>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_21_10.avif" alt="NVIDIA 市值新闻与 AI 全栈生态图谱" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 NVIDIA 市值新闻与 AI 全栈生态图谱<br><a href="https://www.bilibili.com/video/BV1zS5R6tEWZ/?t=4870" target="_blank" rel="noopener">回到原视频 (01:21:10)</a></p>
+</div>
+
+<h3 id="tokenpd-kv-cache">生成一个 Token：PD 分离与 KV Cache</h3>
+<p><em>(参考时间: 01:24:55)</em></p>
+<p>生态搭好了，回到数据中心的推理集群里：如果我们运行的全都是 GPT2-XL（1.5B 参数、1K 上下文长度）这样的小模型，事情其实非常简单——HTTP 请求到达业务节点后，几乎就像单机起一个 <code>goroutine</code>、发起一次数据库增删改查那样，直接扔给 GPU 跑一个 Kernel 就完事了。</p>
+<p>但面对今天动辄 <strong>1.6 万亿参数（1.6T）、百万级上下文（1M context）</strong> 的超级大模型，情况截然不同：单张 GPU 的显存根本装不下整个模型权重，必须拆分到成百上千张卡上协同运算；同时由于全注意力（Full Attention）存在 $O(n^2)$ 的恐怖计算复杂度，工程上不得不引入稀疏化（Sparsify）、低秩近似（Low-rank）等种种技巧。回想 ChatGPT 爆火之初，看懂这套计算图开销的人其实早已能预见 NVIDIA 股价必然一飞冲天。</p>
+<p>如今像水与电一样运转的现代大模型推理基础设施，普遍采用了一项核心架构——<strong>PD 分离（Prefill / Decode 分离）</strong>：</p>
+<ul>
+<li><strong>Prefill（预填充阶段）</strong>：负责把用户输入的整段长长提示词一次性喂给模型，算出每一层所有注意力“书库”里的目录 <code>K</code> 和内容 <code>V</code>，并把它们完整保存在显存中的 <strong>KV Cache</strong> 里；</li>
+<li><strong>Decode（解码阶段）</strong>：真正逐个生成输出 Token。每吐出一个新 Token，只需读取已有的完整 KV Cache，用当前问题 <code>Q</code> 去查书算出“短时记忆”，进而采样出下一个 Token，并把新产生的一条 K/V 追加更新回 KV Cache 中。</li>
+</ul>
+<p>这也就解释了为什么你在 DeepSeek API 账单里会看到 <strong>Cache Hit（缓存命中）</strong> 和 <strong>Cache Miss（缓存未命中）</strong> 两种截然不同的价格：如果上次请求的 Prefill 结果还热乎乎地留在显存 KV Cache 里没被其他用户的请求挤出去，后续追问直接命中缓存，省去了海量重复 Prefill 算力，价格自然便宜得多；一旦隔太久被淘汰换出，就只能花钱重新 Prefill 一遍。</p>
+<p>去年在 ChinaSys 大会上，一位 DeepSeek 的推理系统工程师（MLSyser）一上台就抛出了一句极其震撼的开场白：<strong>“你们在计算机体系结构、操作系统课上所学过的关于存储层次（Memory Hierarchy）、通信带宽与延迟的所有经典概念，在这里全都过时了！”</strong> 在超大规模 AI 集群里，互联拓扑、显存层级、通信延迟早已与经典教科书大相径庭。但请注意，真正永远不会过时的，是你在课堂上锤炼出的<strong>“用 Profiler 剖开系统每一层、从第一性原理（First Principles）出发还原分析问题”的肌肉记忆</strong>。</p>
+<hr />
+<h2 id="5">5. 旅程的终点与未竟之路</h2>
+<p><em>(参考时间: 01:27:55)</em></p>
+<h3 id="token">回到起点：Token 的归途与流式输出</h3>
+<p><em>(参考时间: 01:27:55)</em></p>
+<p>在规模庞大的 MoE（Mixture of Experts）推理集群内部，经过张量并行（<strong>TP</strong>, Tensor Parallelism）、流水线并行（<strong>PP</strong>, Pipeline Parallelism）与专家并行（<strong>EP</strong>, Expert Parallelism）等一连串眼花缭乱的协同计算后，GPU 终于吐出了一个平凡却无比珍贵的返回值——<strong>一个整数（即下一个 Token 的 ID）</strong>。</p>
+<div class="highlight"><pre><span></span><code>sequenceDiagram
+    participant Client as 客户端 (chat.py)
+    participant GW as Serverless 后端网关
+    participant Prefill as Prefill 节点 (KV Cache)
+    participant Decode as Decode 集群 (TP / PP / EP)
+    participant Log as 审计与异步记账日志
+    Client-&gt;&gt;GW: 发送 HTTP 请求 + API Key + Prompt
+    GW-&gt;&gt;GW: 鉴权校验 (401 / 429)
+    GW-&gt;&gt;Prefill: 触发大模型推理 Prefill
+    Prefill--&gt;&gt;Decode: 计算全层 K / V 并存入 KV Cache
+    Decode-&gt;&gt;Decode: 循环读取 KV Cache 生成整数 Token ID
+    Decode--&gt;&gt;GW: 返回生成的 Token
+    GW-&gt;&gt;Log: 实时内容审计（违规即“闭嘴”截断）+ 追加计费日志
+    GW--&gt;&gt;Client: 封装 HTTP/2 SSE (text/event-stream) 逐块流式返回
+</code></pre></div>
+
+<p>这个整数离开推理集群传回后端，先前介绍过的 Serverless 后端代码再次接管接力棒：先过一遍内容审计（一旦撞上红线模型立刻闭嘴截断），同时向后台 Append 一条计费日志（稍后异步延迟刷新到你的控制台 Dashboard），最后把它封装成一段标准的 <strong>HTTP Server-Sent Events（SSE）</strong> 响应（JSON Lines 格式），顺着来时的 TCP 隧道原路流式传回你的终端：</p>
+<div class="highlight"><pre><span></span><code><span class="kr">HTTP</span><span class="o">/</span><span class="m">1.1</span> <span class="m">200</span> <span class="ne">Connection established</span>
+
+HTTP/2 200 
+content-type: text/event-stream; charset=utf-8 ...
+
+data: {"id":"8fd70919-7f53-4a75-a959-bb6851d542dc","object":"chat.completion.chunk","created":1778726742,"model":"deepseek-v4-flash","system_fingerprint":"fp_8b330d02d0_prod0820_fp8_kvcache_20260402","choices":[{"index":0,"delta":{"role":"assistant","content":null,"reasoning_content":""},"logprobs":null,"finish_reason":null}]}
+</code></pre></div>
+
+<p>仔细看那行 <code>system_fingerprint</code> 字段：<code>fp_8b330d02d0_prod0820_fp8_kvcache_20260402</code>——连它背后使用的 FP8 量化与 KV Cache 版本指纹都悄悄藏在响应里。至此，一个 Token 跨越整个计算机系统栈的奇幻漂流，终于画上了一个完整的圆。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_28_35.avif" alt="最终返回的 HTTP SSE 流式响应数据结构" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 最终返回的 HTTP SSE 流式响应数据结构<br><a href="https://www.bilibili.com/video/BV1zS5R6tEWZ/?t=5315" target="_blank" rel="noopener">回到原视频 (01:28:35)</a></p>
+</div>
+
+<h3 id="_7">没有终点的旅程：反对“学术裁缝”</h3>
+<p><em>(参考时间: 01:28:50)</em></p>
+<p>然而，这段旅程其实<strong>没有终点</strong>。</p>
+<p>回望历史，在 UNIX 诞生的年代，单机系统调用就是最前沿的技术；到了云计算与 Web 2.0 时代，数据中心里的高并发 CRUD 成了最先进的技术；而在今天这个 AI 时代，PD 分离与分布式集群推理站上了舞台中央。但历史给我们的唯一确定性就是：<strong>今天我们视为金科玉律的一切，总有一天会过时、甚至被证明是错的</strong>。</p>
+<p>哪怕是眼下备受推崇的 <strong>Scaling Law（缩放定律）</strong>，它也仅仅在实验上证明了“在长上下文场景下，Transformer 架构比 LSTM 表现得更好”；至于人类真正应该追求的“最优模型架构”究竟藏在哪里，至今没有人知道。</p>
+<p>今天趁着课程小结，我也想对未来打算投身人工智能或系统研究的同学们说几句心里话：在刚刚展示的十万亿美元庞大产业生态里，无数生态位依然存在巨大的空白。希望大家<strong>千万不要“错上加错”</strong>——去跟风做那种“找几篇论文、拼出一个 <code>A + B + C + D</code>”的无意义“学术裁缝”。每年各大 AI 顶会动辄收到数万篇投稿，其中绝大部分灌水论文在某种意义上对学术界其实是有害的。当象牙塔里的一些既得利益者在忙着权力寻租，让年轻人在无休止的“服从性测试”中备受折磨时（这是最近参加各种答辩与评教的真切感触），我希望你们不要被这些条条框框消耗掉灵气，而是敢于跳出来，用<strong>第一性原理</strong>去追问：“这片辽阔的生态版图里，现在全世界到底还有什么事情做错了？”然后大胆地去创造真正有价值的新东西。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_30_10.avif" alt="关于 Scaling Law 与反思“学术裁缝”的结语画面" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 关于 Scaling Law 与反思“学术裁缝”的结语画面<br><a href="https://www.bilibili.com/video/BV1zS5R6tEWZ/?t=5410" target="_blank" rel="noopener">回到原视频 (01:30:10)</a></p>
+</div>
+
+<h3 id="takeaways">课程总结 (Takeaways)</h3>
+<p><em>(参考时间: 01:30:30)</em></p>
+<p>一个 Token 的旅程，带我们纵穿了整部现代计算机系统栈：从本机进程的环境变量、系统调用与网络协议栈，到数据中心的负载均衡、API 网关、CAP 权衡与 Serverless 分布式存储，最终直抵 GPU 芯片上极度压缩能耗的矩阵乘法与算子融合。课程的意义从来不是让你死记硬背几项终将过时的具体技术，而是在亲手剖开、理解这些系统的过程中，领悟一套属于自己的<strong>“还原方法论”</strong>——带着它，去从容面对未来未知的新挑战。</p>
+<hr />
+<h2 id="_8">附：官方参考与延伸阅读</h2>
+<ul>
+<li><strong>课程主页</strong>：<a href="https://jyywiki.cn/OS/2026/">南京大学《操作系统原理》2026 春季学期</a>（导言与课程全貌）</li>
+<li><strong>本讲官方讲义</strong>：<a href="https://jyywiki.cn/OS/2026/lect21.md">Lecture 21：一个 Token 的旅程</a>（全文参考基准）</li>
+<li><strong>课程实验与代码演示</strong>：</li>
+<li><a href="https://jyywiki.cn/OS/demos/concurrency/llm-request">一个 LLM Request (jyywiki.cn Demo)</a>（第 2 章：<code>chat.py</code> 请求示例与分析）</li>
+<li><a href="https://git.nju.edu.cn/jyy/os2026/-/blob/M6/gpt/gpt.c?ref_type=heads">gpt.c 源码 (NJU OS 2026 Git 仓库 M6 分支)</a>（第 4 章：大模型前向传播热点分析）</li>
+<li><strong>经典论文与硬件文档</strong>：</li>
+<li><a href="https://www.cs.utexas.edu/~eunsol/courses/data/bitter_lesson.pdf">Richard Sutton: <em>The Bitter Lesson</em></a>（第 4 章：通用方法与算力规模演进）</li>
+<li><a href="https://docs.nvidia.com/cuda/parallel-thread-execution/index.html#tensorcore-5th-generation-instructions">NVIDIA CUDA PTX 文档：Tensor Cores 第五代指令集</a>（第 4 章：Tensor Cores 与异步张量搬运指令）</li>
+</ul>
+<hr />
+<p><em>本电子书由 <a href="https://github.com/Luke-Evan/videobook">videobook</a> 流水线生成。课程讲义与幻灯片版权归讲师所有，依 <a href="http://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a> 发布。</em></p>
+    </article>
+
+    <!-- Mermaid 图表引擎初始化 -->
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10.6.1/dist/mermaid.min.js"></script>
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            mermaid.initialize({ startOnLoad: false, theme: prefersDark ? 'dark' : 'default' });
+            
+            // 兼容普通代码块以及丢失 language-mermaid 类名的情况 (CodeHilite 干扰)
+            const codeNodes = document.querySelectorAll('pre code, .highlight code');
+            codeNodes.forEach(function(node) {
+                const text = node.textContent.trim();
+                // 匹配常见的 mermaid 图表前缀
+                if (text.startsWith('graph ') || text.startsWith('sequenceDiagram') || text.startsWith('gantt') || text.startsWith('pie') || text.startsWith('classDiagram') || text.startsWith('stateDiagram') || text.startsWith('mindmap')) {
+                    const tempDiv = document.createElement('div');
+                    tempDiv.className = 'mermaid';
+                    tempDiv.textContent = text;
+                    
+                    // 获取需要替换的最外层父节点 (比如 div.highlight 或者 pre)
+                    const wrapper = node.closest('.highlight') || node.parentNode;
+                    wrapper.replaceWith(tempDiv); 
+                }
+            });
+            
+            // 所有节点转换完成，统一进行图表动态绘制
+            mermaid.run();
+        });
+    </script>
+    <!-- Lightbox：截图点击放大 -->
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const lightbox = document.createElement('div');
+            lightbox.className = 'lightbox';
+            lightbox.innerHTML = '<img alt=""><div class="lightbox-caption"></div>';
+            document.body.appendChild(lightbox);
+            const lbImg = lightbox.querySelector('img');
+            const lbCap = lightbox.querySelector('.lightbox-caption');
+            function openLightbox(src, alt) {
+                lbImg.src = src; lbImg.alt = alt || '';
+                lbCap.textContent = alt || '';
+                lightbox.classList.add('open');
+                document.body.style.overflow = 'hidden';
+            }
+            function closeLightbox() {
+                lightbox.classList.remove('open');
+                lbImg.src = '';
+                document.body.style.overflow = '';
+            }
+            document.querySelectorAll('.screenshot-card img').forEach(function(img) {
+                img.addEventListener('click', function() { openLightbox(img.src, img.alt); });
+            });
+            lightbox.addEventListener('click', closeLightbox);
+            document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeLightbox(); });
+        });
+    </script>
+</body>
+</html>

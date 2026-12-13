@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>19 - 协程、Goroutine、异步编程</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        /* ── 西文自托管字体：CaskaydiaCove Nerd Font Mono（中文无字形，自动回落到下面的 Noto Serif SC） ── */
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/caskaydia-nfm-regular.woff2') format('woff2'); }
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 600; font-display: swap; src: url('fonts/caskaydia-nfm-semibold.woff2') format('woff2'); }
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/caskaydia-nfm-bold.woff2') format('woff2'); }
+
+        /* ── 基础重置 ── */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            color-scheme: light dark;
+            --bg-primary: #f7f7f8;
+            --bg-secondary: #ffffff;
+            --bg-card: #eef0f3;
+            --bg-code: #f2f3f5;
+            --text-primary: #1f2328;
+            --text-strong: #0f172a;
+            --text-secondary: #57606a;
+            --text-muted: #6e7781;
+            --text-inverse: #f0f6fc;
+            --accent: #2563eb;
+            --accent-glow: rgba(37, 99, 235, 0.08);
+            --heading-gradient: linear-gradient(135deg, #2563eb 0%, #7c3aed 50%, #db2777 100%);
+            --code-text: #6d28d9;
+            --border: #d9dce1;
+            --border-subtle: #e7e9ec;
+            --radius: 12px;
+            --shadow: 0 4px 24px rgba(15, 23, 42, 0.08);
+            --shadow-hover: 0 8px 32px rgba(15, 23, 42, 0.12);
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg-primary: #0d1117;
+                --bg-secondary: #161b22;
+                --bg-card: #21262d;
+                --bg-code: #161b22;
+                --text-primary: #e6edf3;
+                --text-strong: #f0f6fc;
+                --text-secondary: #b1bac4;
+                --text-muted: #8b949e;
+                --accent: #58a6ff;
+                --accent-glow: rgba(88, 166, 255, 0.15);
+                --heading-gradient: linear-gradient(135deg, #60a5fa 0%, #a78bfa 50%, #f472b6 100%);
+                --code-text: #c4b5fd;
+                --border: #30363d;
+                --border-subtle: #21262d;
+                --shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+                --shadow-hover: 0 8px 32px rgba(0, 0, 0, 0.5);
+            }
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: 'CaskaydiaCove NFM', 'Inter', 'Noto Serif SC', -apple-system, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.8;
+            font-size: 16px;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ── 文章容器 ── */
+        .book-content {
+            max-width: 780px;
+            margin: 0 auto;
+            padding: 60px 32px 120px;
+        }
+
+        /* ── 标题 ── */
+        h1 {
+            font-size: 2.2em;
+            font-weight: 700;
+            margin: 0 0 12px;
+            background: var(--heading-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: -0.02em;
+        }
+
+        h2 {
+            font-size: 1.5em;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin: 56px 0 20px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        h3 {
+            font-size: 1.2em;
+            font-weight: 600;
+            color: var(--accent);
+            margin: 36px 0 12px;
+        }
+
+        /* ── 段落与文字 ── */
+        p {
+            margin: 0 0 16px;
+            color: var(--text-primary);
+        }
+
+        strong {
+            color: var(--text-strong);
+            font-weight: 600;
+        }
+
+        em {
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+
+        a {
+            color: var(--accent);
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: border-color 0.2s;
+        }
+        a:hover {
+            border-bottom-color: var(--accent);
+        }
+
+        /* ── 引用 ── */
+        blockquote {
+            margin: 24px 0;
+            padding: 16px 20px;
+            background: var(--bg-secondary);
+            border-left: 3px solid var(--accent);
+            border-radius: 0 var(--radius) var(--radius) 0;
+            color: var(--text-secondary);
+        }
+        blockquote p { margin: 0; }
+
+        /* ── 列表 ── */
+        ul, ol {
+            margin: 12px 0 20px 24px;
+            color: var(--text-primary);
+        }
+        li {
+            margin: 6px 0;
+        }
+
+        /* ── 分割线 ── */
+        hr {
+            border: none;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--border), transparent);
+            margin: 48px 0;
+        }
+
+        /* ── 表格 ── */
+        table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            margin: 24px 0;
+            border-radius: var(--radius);
+            overflow: hidden;
+            box-shadow: var(--shadow);
+        }
+        thead {
+            background: var(--bg-card);
+        }
+        th {
+            padding: 12px 16px;
+            font-weight: 600;
+            text-align: left;
+            color: var(--accent);
+            font-size: 0.9em;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        td {
+            padding: 12px 16px;
+            border-top: 1px solid var(--border-subtle);
+        }
+        tbody tr {
+            background: var(--bg-secondary);
+            transition: background 0.15s;
+        }
+        tbody tr:hover {
+            background: var(--bg-card);
+        }
+
+        /* ── 代码 ── */
+        code {
+            font-family: 'CaskaydiaCove NFM', 'JetBrains Mono', monospace;
+            background: var(--bg-code);
+            padding: 2px 7px;
+            border-radius: 5px;
+            font-size: 0.88em;
+            color: var(--code-text);
+        }
+
+        pre {
+            margin: 20px 0;
+            padding: 20px 24px;
+            background: var(--bg-code);
+            border-radius: var(--radius);
+            overflow-x: auto;
+            border: 1px solid var(--border);
+        }
+        pre code {
+            background: none;
+            padding: 0;
+            font-size: 0.9em;
+            color: var(--text-primary);
+        }
+
+        /* ── 视频嵌入卡片 ── */
+        .video-card {
+            margin: 32px 0;
+            border-radius: var(--radius);
+            overflow: hidden;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .video-card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-hover);
+        }
+
+        .video-wrapper {
+            position: relative;
+            padding-bottom: 56.25%; /* 16:9 */
+            height: 0;
+            overflow: hidden;
+        }
+        .video-wrapper iframe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .video-card img {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .video-caption {
+            padding: 12px 16px;
+            font-size: 0.88em;
+            color: var(--text-secondary);
+            text-align: center;
+            line-height: 1.6;
+            margin: 0;
+        }
+        .video-caption a {
+            color: var(--accent);
+        }
+
+        .video-card.fallback {
+            padding: 20px;
+            text-align: center;
+        }
+
+        /* ── Lightbox：截图点击放大 ── */
+        .screenshot-card img { cursor: zoom-in; transition: opacity 0.15s; }
+        .screenshot-card img:hover { opacity: 0.9; }
+        .lightbox {
+            position: fixed; inset: 0; z-index: 999;
+            display: none; align-items: center; justify-content: center;
+            background: rgba(5, 5, 8, 0.92); backdrop-filter: blur(4px);
+            cursor: zoom-out; padding: 24px;
+        }
+        .lightbox.open { display: flex; }
+        .lightbox img {
+            max-width: 96vw; max-height: 90vh;
+            border-radius: 8px; box-shadow: 0 12px 60px rgba(0,0,0,0.7);
+        }
+        .lightbox-caption {
+            position: absolute; bottom: 14px; left: 0; right: 0;
+            text-align: center; color: var(--text-inverse); font-size: 0.85em;
+        }
+
+        /* ── 顶部信息栏 ── */
+        .book-content > blockquote:first-of-type {
+            background: var(--accent-glow);
+            border-left-color: var(--accent);
+            border-radius: var(--radius);
+            margin-bottom: 32px;
+        }
+
+        /* ── 图表居中 ── */
+        .mermaid {
+            display: flex;
+            justify-content: center;
+            margin: 32px 0;
+            overflow-x: auto;
+        }
+
+        /* ── 滚动条 ── */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+        /* ── 响应式 ── */
+        @media (max-width: 640px) {
+            .book-content { padding: 32px 16px 80px; }
+            h1 { font-size: 1.7em; }
+            h2 { font-size: 1.3em; }
+        }
+    </style>
+</head>
+<body>
+    <article class="book-content">
+        <h1 id="19-goroutine">19 - 协程、Goroutine、异步编程</h1>
+<ul>
+<li><strong>课程</strong>：南京大学《操作系统原理》2026 春季学期</li>
+<li><strong>讲师</strong>：蒋炎岩 (jyy)</li>
+<li><strong>课程主页</strong>：<a href="https://jyywiki.cn/OS/2026/">https://jyywiki.cn/OS/2026/</a></li>
+<li><strong>官方讲义</strong>：<a href="https://jyywiki.cn/OS/2026/lect19.md">https://jyywiki.cn/OS/2026/lect19.md</a></li>
+<li><strong>原视频</strong>：<a href="https://www.bilibili.com/video/BV1dVRdBpEze/">https://www.bilibili.com/video/BV1dVRdBpEze/</a></li>
+<li><strong>版权声明</strong>：CC BY-NC 4.0，署名归南京大学蒋炎岩</li>
+</ul>
+<h2 id="_1">目录</h2>
+<ol>
+<li><a href="#mallocfree">一、课程回顾与实验收尾：从计算图到 <code>malloc</code>/<code>free</code></a></li>
+<li><a href="#_2">二、线程的代价：为什么线程不是免费的</a></li>
+<li><a href="#goroutine">三、方案一：线程的轻量化——从协程到 Goroutine</a></li>
+<li><a href="#promise">四、方案二：描述计算图——前端世界、Promise 与异步编程</a></li>
+<li><a href="#_3">附：官方参考与延伸阅读</a></li>
+</ol>
+<h2 id="mallocfree">一、课程回顾与实验收尾：从计算图到 <code>malloc</code>/<code>free</code></h2>
+<p><em>(参考时间: 00:00:00)</em></p>
+<p>在前面的几节课中，课程围绕“如何编写各类并发程序”以及“如何应对并发 Bug”做了大量展开。在这个过程中，我们反复引入了一个非常核心的概念——<strong>计算图（Computation Graph）</strong>。到了今天这节课，大家终于能将前面几周铺垫的多线程并发知识串联起来，看清现代软件世界（无论是数据中心里的后端服务，还是每个人每天都在使用的网络浏览器）在并发编程模型上究竟是如何演进与实现的。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_00_45.avif" alt="开场回顾：计算图、并行算法与并行数据结构" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 开场回顾：计算图、并行算法与并行数据结构<br><a href="https://www.bilibili.com/video/BV1dVRdBpEze/?t=45" target="_blank" rel="noopener">回到原视频 (00:00:45)</a></p>
+</div>
+
+<h3 id="11-workload">1.1 并行算法、局部性与真实世界中的 Workload</h3>
+<p>上一节课讲到了并行算法，尤其是 Mandelbrot Set 那种“天然并行（Embarrassingly Parallel）”的问题；同时也讨论了并行数据结构的设计——例如并行哈希表实现起来非常棘手，而采用 <strong>Sloppy Counter</strong> 的思路，允许一定程度的延迟，尽可能把计算留在线程本地（thread-local），就能让程序在多核环境下真正 Scale Up。</p>
+<p>在并发实验里，还有一项与大家息息相关的任务，就是多线程安全的 <code>malloc</code> 和 <code>free</code> 实现。做性能调优时，“一把大锁保平安”固然能通过几个简单测试用例，但在高压的 Hard Test Case 下必然受挫。面对这种情况，在保证正确性的基础上，务必牢记高德纳（D. E. Knuth）的名言：</p>
+<blockquote>
+<p>“Premature optimization is the root of all evil.”（过早优化是万恶之源。）</p>
+</blockquote>
+<p>如果只是拍脑袋想当然地去优化，结果往往与预期南辕北辙。甚至有同学在群里反馈“让 GPT-5 帮我修性能问题，结果还是过不了测试”。这里要提醒一点：如今的大语言模型已经被强化学习调教成了“彻头彻尾的舔狗”——只要你给它的指令前提不对，它就会强行顺着你的错误方向往下写，因为顺从用户的 Prompt 正是它获得高 Reward 的方式。</p>
+<p>因此，<strong>脱离 Workload 做优化就是耍流氓</strong>。在性能优化之前，必须先搞清楚实际系统面对的究竟是什么样的负载分布：</p>
+<ul>
+<li><strong>算法课与系统课的思维差异</strong>：算法和数据结构课程总是盯着最坏情况（Worst Case），要求无论输入怎样都能保证 $O(1)$、$O(n)$ 或 $O(n \log n)$ 的上界；而实际系统面对的输入（例如内存分配/释放序列、集合的插入/删除序列）通常服从现实物理世界中的某种概率分布。系统设计首要的目标是在这个<strong>真实分布</strong>下表现得尽可能好。</li>
+<li><strong>不能忽视恶意最坏情况（Adversarial Worst Case）</strong>：尽管日常看重平均分布，但如果最坏情况坏到指数级，就会给攻击者留下 <strong>拒绝服务（Denial of Service, DoS）</strong> 的机会。例如曾经长期支撑互联网核心的 <code>Apache httpd</code> 就出现过著名的哈希表复杂度攻击漏洞：HTTP 请求可以携带 <code>?a=b&amp;c=d</code> 这样的查询参数，这些键会被插入哈希表中；攻击者只要精心构造大量哈希碰撞到同一个桶（Bucket）的字符串，就能把服务器拖入极慢的状态。</li>
+</ul>
+<h3 id="12-malloc-slab">1.2 从观察出发：<code>malloc()</code> 的对象大小规律与 Slab 分配</h3>
+<p><em>(参考时间: 00:04:00)</em></p>
+<p>在考虑优化 <code>malloc()</code> 之前，直觉可能会认为“所有 <code>malloc(size)</code> 都差不多，只是传入一个整数罢了”。但仔细观察实际程序的行为，不同大小的对象截然不同：</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_04_05.avif" alt="malloc() 的负载观察与对象大小分类" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 malloc() 的负载观察与对象大小分类<br><a href="https://www.bilibili.com/video/BV1dVRdBpEze/?t=245" target="_blank" rel="noopener">回到原视频 (00:04:05)</a></p>
+</div>
+
+<ol>
+<li><strong>大对象的访问密度定律</strong>：如果你向系统申请了一个 1 MB、10 MB 甚至 100 MB 的大对象，它通常是一个需要扩容的哈希表（比如装不下时按 1.5 倍 Resize），或者是一块映射磁盘文件、维护系统全局状态的大缓冲区。这意味着<strong>大对象分配后，对其的读写次数应当远大于它的大小</strong>。假如申请了 100 MB 内存，只读写了几个字节（或者开了百万级哈希表只存了三个元素）就 <code>free</code> 掉，这本身就是一个 Performance Bug——程序本就应该换用 <code>set</code> 或 <code>map</code> 等更紧凑的数据结构。</li>
+<li><strong>核心推论：越小的对象，创建/分配越频繁，生命周期往往越短</strong>：</li>
+<li><strong>小对象</strong>：临时字符串、局部辅助节点等，创建与销毁极为频繁，生命周期可长可短；</li>
+<li><strong>中对象</strong>：容器、拼装完成的 HTTP 请求或响应对象等，生存周期相对更长；</li>
+<li><strong>大对象</strong>：巨型容器、全局状态表或分配器本身，往往长期驻留在内存中。</li>
+</ol>
+<p>基于这一观察可以得出一个极有价值的工程结论：<strong>只要管好小对象，性能就解决了一大半</strong>。小对象分配与回收的可扩展性（Scalability）才是真正的核心瓶颈；至于大对象，直接交由 <code>mmap()</code> 向操作系统申请（正如 <code>glibc</code> 所做的那样）即可。</p>
+<p>这和之前优化 <code>sum++</code>（用 <code>list_append</code> 想象成一个本地缓存列表，定时归并到全局结构）的哲学如出一辙：<strong>把计算尽量留在线程本地，严格区分 Fast Path 与 Slow Path</strong>。</p>
+<div class="highlight"><pre><span></span><code>graph TD
+    A["调用 malloc(size)"] --&gt; B{"判断对象大小"}
+    B -- "大对象 (如 &gt; 1MB)" --&gt; C["Slow Path: 加锁 / 直接调用 mmap() 分配"]
+    B -- "小对象" --&gt; D["查找线程本地对应大小的 Slab (如 16B / 32B 桶)"]
+    D --&gt; E{"本地 Free List 是否有空闲块?"}
+    E -- "有 (Fast Path)" --&gt; F["加线程本地锁 -&gt; O(1) 弹出链表头块 -&gt; 解锁返回"]
+    E -- "无 (Slow Path)" --&gt; G["加全局锁申请新 Slab 并切分 -&gt; 挂载到本地 Free List"]
+</code></pre></div>
+
+<p>具体到 <strong>Segregated Lists（分级空闲链表 / Slab 分配器）</strong> 的设计上：</p>
+<ul>
+<li><strong>分配策略</strong>：将申请来的一块较大内存（Slab，例如 4 KB、8 KB 乃至实验里宽松一些的 1 MB）按固定尺寸切分成等大的小块——比如 16 字节切一串、32 字节切一串——并用空闲链表（Free List）串接起来。</li>
+<li><strong>Fast Path</strong>：每个线程（或每个 CPU）本地持有若干不同尺寸规格的 Slab。由于绝大多数临时小对象（如拼装 HTTP 响应的临时字符串）都是由本线程分配、本线程释放，每次分配或 <code>free</code> 只需要先找到对应大小规格的桶，对本地 Slab 上锁并做一次 $O(1)$ 的链表弹出/插入即可。这好比线程 <code>T1</code> 自己专属桌子上放着一把钥匙，绝大多数时候只有 <code>T1</code> 会去拿，只有在 <code>T1</code> 把对象跨线程转交出去并由别的线程 <code>free</code> 时才会有锁竞争（甚至类比 Sloppy Counter，连全局读者都不需要）。</li>
+<li><strong>Slow Path</strong>：只有当本地某个规格的 Slab 耗尽时，才加全局大锁向系统批量要一块新的 Slab（或直接 <code>mmap()</code>）。</li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_08_30.avif" alt="Segregated Lists (Slab) 分配与 O(1) 回收示意" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Segregated Lists (Slab) 分配与 O(1) 回收示意<br><a href="https://www.bilibili.com/video/BV1dVRdBpEze/?t=510" target="_blank" rel="noopener">回到原视频 (00:08:30)</a></p>
+</div>
+
+<p>早在 1964 年，Segregated Free Lists 就已经提出了；而在 1995 年，Paul R. Wilson 等人发表了经典的长篇综述论文 <a href="http://jyywiki.cn/OS/manuals/malloc-survey.pdf"><em>Dynamic Storage Allocation: A Survey and Critical Review</em></a>。建议大家在 AI 的辅助下（比如丢给 AI 助手一点点梳理）读一读这篇论文，体会什么才是真正扎实的工程研究：</p>
+<blockquote>
+<p>“Understanding real program behavior still remains the most important first step in formulating a theory of memory management. Without doing that, we cannot hope to develop the science of memory management; we can only fumble around doing ad hoc engineering, in the too-often-used pejorative sense of the word. At this point, the needs of good science and of good engineering in this area are the same—a deeper qualitative understanding. We must try to discern what is relevant and characterize it; this is necessary before formal techniques can be applied usefully.”</p>
+</blockquote>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_11_45.avif" alt="1995 年内存分配综述论文与工程方法论" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 1995 年内存分配综述论文与工程方法论<br><a href="https://www.bilibili.com/video/BV1dVRdBpEze/?t=705" target="_blank" rel="noopener">回到原视频 (00:11:45)</a></p>
+</div>
+
+<p>像 OSTEP 这样优秀的教材能帮我们建立概念骨架，但如果只看教材，很容易误以为现实世界就那么简单。现实的计算机系统极其“内卷”——只要一个问题有实际价值，人们就会把它打磨到极致。因为在计算机系统里，性能就是真金白银：如果你能通过分配器或编译器优化让全业务性能提升 10%，对于拥有上百万台服务器、上百万颗 CPU 的公司来说，节省下来的机器成本甚至相当于裁减大量人力的开销。</p>
+<hr />
+<h2 id="_2">二、线程的代价：为什么线程不是免费的</h2>
+<p><em>(参考时间: 00:13:24)</em></p>
+<p>既然性能如此重要，我们自然希望充分利用多处理器实现并行；但回过头看，之前我们在代码里只需 <code>#include "thread.h"</code>、调用 <code>spawn()</code> 就能轻松拉起多线程，这很容易让人产生一种错觉——仿佛线程是免费的。</p>
+<p>事实远非如此。<strong>每一个操作系统线程都在悄悄消耗大量资源</strong>：</p>
+<ol>
+<li><strong>内存开销</strong>：首先，每个线程都需要独立的用户态栈（Linux 下默认栈空间预留高达 8 MB；虽然采用按需分配，不会立刻把 8 MB 物理内存全占满，但栈顶附近依然要消耗实打实的内存），在进程地址空间里用 <code>pmap</code> 就能一块块看到这些线程栈。</li>
+<li><strong>内核数据结构与 <code>/proc/[pid]/</code> 的投射</strong>：大家在做 <code>pstree</code> 实验时可能注意过，<code>/proc/[pid]/</code> 目录下有很多文件（如 <code>cmdline</code>、<code>environ</code> 等），某些线程对应的目录平时在列表里被隐藏了，但你依然能 <code>cd</code> 进去并 <code>read</code> 出内容。本质上，<code>/proc/[pid]/</code> 下的所有文件都是操作系统内核为进程/线程维护的数据结构在文件系统中的投射。除此之外，系统里还有全局维护的数据结构，例如每个线程都要分配并循环复用的 PID / TID 号。</li>
+<li><strong>上下文切换开销</strong>：如果 CPU 数量少于可运行线程数，无论是时间片耗尽触发的中断，还是线程执行 <code>read</code> 遇到无数据而阻塞，切换线程都必须陷入操作系统内核走一圈——把当前 CPU 唯一那组寄存器保存下来，再把另一个线程的寄存器状态恢复到 CPU 上。这些全都是额外的指令与时间成本。</li>
+</ol>
+<p><img alt="通过 /proc/[pid]/ 观察线程与内核数据结构" src="SCREENSHOT:00:14:20" /></p>
+<h3 id="21-linux">2.1 实证测量：Linux 下一个线程究竟占多少资源？</h3>
+<p>教了这么多年操作系统，以前课堂上甚至很少直接抛出这个问题：“Linux 下的一个线程到底要占用多少资源？”过去人们不测它，往往是因为本能地觉得“写脚本统计各种内核指标太麻烦，收益又不明确”；但在今天有了 AI 的时代，只要你能提出好问题，让 AI 写实验代码、做交叉验证（Cross-check），探究任何底层事实的成本都降到了极低。</p>
+<p>我们可以通过 <a href="https://jyywiki.cn/OS/demos/concurrency/thread-cost">thread-cost 实验</a> 来实测：写一个最简单的程序（函数体几乎不主动申请额外内存），根据命令行参数 <code>N</code> 创建 <code>N</code> 个线程，在创建前后采集系统内各类可用资源的状态变化，将差值除以线程数量即可估算单线程的资源占用。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_17_05.avif" alt="测量 Linux 单线程资源占用的实验设计" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 测量 Linux 单线程资源占用的实验设计<br><a href="https://www.bilibili.com/video/BV1dVRdBpEze/?t=1025" target="_blank" rel="noopener">回到原视频 (00:17:05)</a></p>
+</div>
+
+<p>在创建 1000 个最简线程的实测中，算出来每个线程大约要消耗 <strong>16.9 KB</strong> 的内核与内存资源（当你只创建一个线程时很难察觉，但批量创建上千上万个时，内核数据结构的增长就会清晰显现；而如果继续尝试创建 10000 个线程，在内存受限的环境下甚至会直接创建失败）。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_18_33.avif" alt="实验结果：每个线程约占用 16.9 KB 资源" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 实验结果：每个线程约占用 16.9 KB 资源<br><a href="https://www.bilibili.com/video/BV1dVRdBpEze/?t=1113" target="_blank" rel="noopener">回到原视频 (00:18:33)</a></p>
+</div>
+
+<h3 id="22">2.2 理想与现实的冲突：我们想要“随时随地”的并行计算</h3>
+<p><em>(参考时间: 00:20:11)</em></p>
+<p>回想我们的理想模型：<strong>计算图</strong>。如果能把程序随心所欲地拆成计算图，每个节点只管写一个计算函数，然后毫无顾忌地并发出去——在 Mandelbrot Set 的例子中，如果图像有 100 万个像素块就拆出 100 万个节点，系统自动帮我们调度好且几乎没有额外开销——那该多美妙！</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_21_05.avif" alt="理想中的计算图并行映射" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 理想中的计算图并行映射<br><a href="https://www.bilibili.com/video/BV1dVRdBpEze/?t=1265" target="_blank" rel="noopener">回到原视频 (00:21:05)</a></p>
+</div>
+
+<p>可现实是：<strong>启动一个操作系统线程的代价，远远大于一次普通的函数调用</strong>（一条 <code>call</code> 指令而已）。为了不让线程开销逼着程序员手动去做繁琐的粒度切分（比如小心翼翼地估算要切 4 份还是 8 份），计算机科学家和工程师们沿着两条截然不同的道路展开了探索：</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_23_25.avif" alt="降低并发代价的两种方案：轻量化线程 vs 异步编程" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 降低并发代价的两种方案：轻量化线程 vs 异步编程<br><a href="https://www.bilibili.com/video/BV1dVRdBpEze/?t=1405" target="_blank" rel="noopener">回到原视频 (00:23:25)</a></p>
+</div>
+
+<ol>
+<li><strong>方案一：线程的轻量化（Approach I）</strong></li>
+<li>核心思路：保持 <code>spawn</code> 和 <code>join</code> 这套大家早已熟悉的多线程编程心智模型不变，想办法把 <code>spawn</code> 和 <code>join</code> 的代价压低到接近普通函数调用的水平。代表技术：<strong>Coroutine（协程）</strong>、<strong>Goroutine</strong> 等。
+   <code>c
+   t1 = spawn(f); t2 = spawn(g); t3 = spawn(h);
+   join(t1); join(t2); join(t3);</code></li>
+<li><strong>方案二：异步编程 / 直接描述计算图（Approach II）</strong></li>
+<li>核心思路：C 语言等传统语言是沿袭 Fortran、Pascal 等顺序执行时代的遗产设计的，语言本身根本没有“描述计算图”的原语。既然如此，不如直接改变程序的执行模型，让代码原生支持描述并行/并发的计算图，把任务（Job）丢进队列再等待完成。代表技术：<strong>Promise / Future</strong>、<strong><code>async</code> / <code>await</code></strong> 等。
+   <code>c
+   j1 = enqueue_job(f); j2 = enqueue_job(g); j3 = enqueue_job(h);
+   wait_job_complete(j1); wait_job_complete(j2); wait_job_complete(j3);</code></li>
+</ol>
+<hr />
+<h2 id="goroutine">三、方案一：线程的轻量化——从协程到 Goroutine</h2>
+<p><em>(参考时间: 00:25:29)</em></p>
+<p>先走进第一条看似疯狂的路线：<strong>如果操作系统完全不提供 <code>pthread</code>、没有 <code>pthread_create</code>、也没有 <code>mutex_lock</code>，我们还能不能在用户空间自己实现 <code>spawn</code> 和 <code>join</code>？</strong></p>
+<h3 id="31">3.1 在用户空间实现“线程”：无栈与有栈协程</h3>
+<p>答案是肯定的，甚至在 Python 这样高级的语言里，不用任何操作系统线程 API，单靠 <strong>Generator（生成器）</strong> 机制就能在一个 OS 线程里同时维持 100 万个“执行流”：</p>
+<div class="highlight"><pre><span></span><code><span class="n">threads</span> <span class="o">=</span> <span class="p">[</span><span class="n">T_worker</span><span class="p">(</span><span class="n">i</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1000000</span><span class="p">)]</span>
+<span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+    <span class="n">random</span><span class="o">.</span><span class="n">choice</span><span class="p">(</span><span class="n">threads</span><span class="p">)</span><span class="o">.</span><span class="n">send</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span>
+</code></pre></div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_26_20.avif" alt="Python Generator 实现 100 万个用户态“线程”" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Python Generator 实现 100 万个用户态“线程”<br><a href="https://www.bilibili.com/video/BV1dVRdBpEze/?t=1580" target="_blank" rel="noopener">回到原视频 (00:26:20)</a></p>
+</div>
+
+<p>设想 <code>T_worker</code> 内部是一个无穷无尽的 <code>while True</code> 死循环（<code>i = 0; i += 1</code>），每次循环体里调用一次神奇的 <code>yield</code> 关键字。按顺序程序的逻辑，调用一个死循环函数就再也出不来了；但有了 <code>yield</code>，执行流一碰到它，就会把当前函数的运行时状态原封不动地封存起来，并立刻返回给调用方（<code>send(None)</code> 处）。下一次调度器再次向同一个 <code>T_worker</code> 发送 <code>send(None)</code> 时，它又能从上次暂停的那一行接着往下跑。</p>
+<p>如果用我们之前学过的 <strong>SimpleC 模型</strong> 来理解，一切就豁然开朗了：</p>
+<ul>
+<li>普通的单线程 C 程序只有<strong>一个调用栈</strong>，函数调用时栈帧（Stack Frame）向上压入（Push），返回时弹出（Pop），每个栈帧里记录着自己的程序计数器（PC）。</li>
+<li>多线程的 SimpleC 程序，本质上就是同时存在<strong>多个独立的栈</strong>。</li>
+<li>当这多个执行流是由操作系统内核借助中断维护时，我们叫它<strong>线程（Thread）</strong>；而如果是在单个进程、单个线程内，靠应用程序自己在用户空间主动 <code>yield</code> 切换、并在暂停时不销毁栈帧/状态，我们就可以把它叫做<strong>协程（Coroutine）</strong>——就像在进程内部自己模拟了一个迷你的“合作式操作系统”。</li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_28_40.avif" alt="用 SimpleC 多栈模型理解协程与 yield" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 用 SimpleC 多栈模型理解协程与 yield<br><a href="https://www.bilibili.com/video/BV1dVRdBpEze/?t=1720" target="_blank" rel="noopener">回到原视频 (00:28:40)</a></p>
+</div>
+
+<p>实际运行上述 Python 程序时可以看到：前面用 C 语言创建 1 万个系统线程都可能因资源耗尽而失败，而这里一口气创建了 100 万个 <code>T_worker</code>，按下回车后几乎只等了一小会儿，终端里就立刻看到编号各异的“线程”（如 <code>46846</code> 跑到 <code>i=1</code>、<code>289320</code> 跑到 <code>i=2</code>、<code>450740</code> 跑到 <code>i=3</code>）开始交替并发输出。唯一的不同在于：它们的切换不是操作系统时钟中断强制抢占的，而是每个协程主动 <code>yield</code> 让出的。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_30_35.avif" alt="运行 100 万个 Python 协程并发输出演示" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 运行 100 万个 Python 协程并发输出演示<br><a href="https://www.bilibili.com/video/BV1dVRdBpEze/?t=1835" target="_blank" rel="noopener">回到原视频 (00:30:35)</a></p>
+</div>
+
+<p>这并非 Python 的专利。即使退回到最底层的 C/C++，只要理解了函数调用的本质，也能轻松做到——具体可见 <a href="https://jyywiki.cn/OS/demos/concurrency/coroutine">coroutine 演示项目</a>：</p>
+<ul>
+<li><strong>有栈协程（Stackful Coroutine）</strong>：C 程序编译成汇编后，函数调用无非就是 <code>call</code> 和 <code>ret</code>，CPU 并不关心你的栈内存是从哪里来的。我们完全可以用 <code>malloc()</code> 在堆上申请一块独立内存作为协程栈，借助 <code>setjmp</code> 保存寄存器现场，再用一条极简的汇编指令（如 <code>x86-64</code> 或 <code>ARM64</code> 下的 <code>mov</code>）把栈顶指针 <code>sp</code> 挪到另一块内存，最后 <code>longjmp</code> 跳过去——切换全程完全不进入操作系统内核，彻底由进程内的指令序列掌控。只要在自己的 <code>coroutine_create</code> 和 <code>coroutine_entry</code> 里跑循环并主动 <code>yield</code>，就能实现完全相同的多执行流切换（过去南京大学 OS 课程还曾把用 <code>setjmp</code>/<code>longjmp</code> 实现协程作为实验作业，后来因为难度偏高从必做实验集中移除了）。</li>
+<li><strong>无栈协程（Stackless Coroutine）</strong>：现代支持 <strong>闭包（Closure）</strong> 的编程语言（如 C++20 引入的 <code>co_yield</code>、Python Generator）走的是另一条路。既然闭包本身就能捕获当前作用域的局部变量并存放在堆内存中，那么只要再顺手记下当前的 PC 位置，函数的运行时状态就已经被封存成了一个对象。这类实现不需要为每个协程分配独立的完整调用栈，因此被称为“无栈协程”（代价是嵌套函数调用时的 <code>nested yield</code> 实现起来会相当麻烦）。</li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_32_35.avif" alt="C 语言基于 setjmp/longjmp 与栈切换的协程实现" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 C 语言基于 setjmp/longjmp 与栈切换的协程实现<br><a href="https://www.bilibili.com/video/BV1dVRdBpEze/?t=1955" target="_blank" rel="noopener">回到原视频 (00:32:35)</a></p>
+</div>
+
+<h3 id="32-io">3.2 协程的致命缺陷与操作系统的解药：异步 I/O</h3>
+<p><em>(参考时间: 00:36:15)</em></p>
+<p>虽然用户空间已经成功拉起了 100 万个协程，而且只要 <code>yield</code> 足够频繁，就能营造出“雨露均沾”的并发假象；但一旦放弃了中断驱动的抢占式切换，两个致命问题马上就会暴露出来：<strong>只要有一个协程在内核里等，剩下的 999,999 个协程全都得陪着一起干等！</strong></p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_36_15.avif" alt="协程的两大缺陷：阻塞系统调用与 mutex_lock 死锁" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 协程的两大缺陷：阻塞系统调用与 mutex_lock 死锁<br><a href="https://www.bilibili.com/video/BV1dVRdBpEze/?t=2175" target="_blank" rel="noopener">回到原视频 (00:36:15)</a></p>
+</div>
+
+<ol>
+<li><strong>缺陷一：阻塞式系统调用（Blocking I/O）拖垮全局</strong>
+   因为整个进程在操作系统眼里其实<strong>只有一个 OS 线程</strong>。如果协程 <code>T1</code> 发起了一个普通的 <code>read()</code> 系统调用（执行 <code>syscall</code> 指令陷入内核），而此时管道或网络套接字里恰好没有数据，操作系统就会让这唯一一个 OS 线程陷入休眠等待。此时 <code>T1</code> 根本没有机会再去执行 <code>yield()</code>，哪怕旁边的 <code>T2</code> 满肚子计算任务急着要跑，也只能跟着一起被挂起。</li>
+<li><strong>缺陷二：<code>mutex_lock</code> + <code>yield</code> = AA 型死锁</strong>
+   如果协程之间依然需要同步与互斥，能直接拿操作系统的互斥锁（<code>mutex_lock</code>）来用吗？绝对不行！假设当前只有一个 OS 线程，<code>T1</code> 调用 <code>mutex_lock</code> 把“桌上的钥匙”拿走了，随后执行 <code>yield()</code> 切换到 <code>T3</code>；接着 <code>T3</code> 也尝试去拿同一把锁，发现拿不到，于是 <code>mutex_lock</code>（底层经由 <code>futex</code>）让这唯一的 OS 线程陷入内核沉睡等待。可原本拿着锁的 <code>T1</code> 根本不是一个独立的 OS 线程，它和 <code>T3</code> 共享同一个 OS 线程——主线程都睡死了，<code>T1</code> 永远不可能再被调度起来释放那把锁！这就是典型的 <strong>AA 型死锁</strong>。</li>
+</ol>
+<p>要解决这两个难题，操作系统与编程语言必须协同演化。站在操作系统设计者的视角，解法非常自然：<strong>引入非阻塞与异步 I/O（Asynchronous I/O）</strong>。</p>
+<ul>
+<li><strong><code>O_NONBLOCK</code> 与 <code>-EAGAIN</code></strong>：查阅 <code>man 2 open</code> 手册就会发现一个标志位叫 <code>O_NONBLOCK</code>。一旦以非阻塞方式打开文件描述符（fd），<code>read()</code> 系统调用就不再与 I/O 完成强绑定：如果有数据，它立刻返回读到的字节数 <code>nread</code>；如果没数据，它不再让线程休眠，而是立刻返回一个错误码 <code>EAGAIN</code>（<code>-EAGAIN</code>，“请稍后再试”）。这样一来，协程只要发现返回 <code>EAGAIN</code>，就可以自己主动 <code>yield()</code> 让出 CPU 给其他计算协程了！</li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_39_50.avif" alt="O_NONBLOCK 非阻塞 I/O 与 EAGAIN 返回值" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 O_NONBLOCK 非阻塞 I/O 与 EAGAIN 返回值<br><a href="https://www.bilibili.com/video/BV1dVRdBpEze/?t=2390" target="_blank" rel="noopener">回到原视频 (00:39:50)</a></p>
+</div>
+
+<ul>
+<li><strong><code>epoll</code>、<code>eventfd</code> 与 <code>timerfd</code></strong>：光靠轮询 <code>EAGAIN</code> 还不够优雅，Linux 在水面之下还准备了庞大的 I/O 多路复用基础设施（可用 <code>man -P cat 7 epoll | claude -p Explain</code> 让 AI 帮你系统梳理）：</li>
+<li><strong><code>epoll</code></strong>：允许程序手里捏着一大把（哪怕 10 万、100 万个）文件描述符，由内核帮忙高效监听；只要其中任何一个 fd 就绪可读写，<code>epoll</code> 就会返回通知，避免盲目空转。</li>
+<li><strong><code>eventfd</code>、<code>timerfd</code>、<code>io_uring</code> 等</strong>：操作系统把事件通知、定时器全都抽象成了文件描述符（fd）！因为一切皆为 fd，它们就能统一塞进 <code>epoll</code> 里监听。主循环跑着 <code>epoll</code>，甚至还能借助 <code>eventfd</code> 替代传统的 <code>mutex_lock</code> 实现跨协程（甚至跨线程/跨进程）的同步——相当于对一个 fd 做信号量式的 <code>V</code> 操作来唤醒等待方，彻底摆脱了 <code>mutex_lock</code> 的 AA 型死锁阴影。</li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_41_50.avif" alt="epoll 多路复用与 eventfd / timerfd 机制" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 epoll 多路复用与 eventfd / timerfd 机制<br><a href="https://www.bilibili.com/video/BV1dVRdBpEze/?t=2510" target="_blank" rel="noopener">回到原视频 (00:41:50)</a></p>
+</div>
+
+<div class="highlight"><pre><span></span><code>graph TD
+    A["用户态调度主循环"] --&gt; B["调用 epoll_wait 监听大量 fd (socket / eventfd / timerfd)"]
+    B --&gt; C["某些 fd 就绪 (有数据 / 定时器到期 / 事件到达)"]
+    C --&gt; D["将对应的就绪协程加入可运行队列"]
+    D --&gt; E["从队列取出协程执行"]
+    E --&gt; F{"执行非阻塞 read(O_NONBLOCK)"}
+    F -- "返回 nread &gt; 0" --&gt; G["协程拿到数据继续计算"]
+    F -- "返回 -EAGAIN" --&gt; H["注册 fd 到 epoll 并执行 yield()"]
+    H --&gt; A
+</code></pre></div>
+
+<h3 id="33-goroutine">3.3 编译器魔法：恭喜你，发明了 Goroutine！</h3>
+<p><em>(参考时间: 00:43:33)</em></p>
+<p>虽然异步 I/O 和 <code>epoll</code> 非常精妙，但平心而论，直接手写这套 API 对程序员的心智负担太重了。所有优秀系统设计的出发点都是为了让人用得更爽——既然程序员脑子里觉得最舒服的依然是顺序的、阻塞式的线程代码（想睡一秒就写 <code>sleep(1)</code>，想读数据就写 <code>read(fd, buf, size)</code>），那么<strong>如果允许我们自己设计一门编程语言和编译器，完全可以把这份脏活累活丢给编译器去 Hack</strong>：</p>
+<div class="highlight"><pre><span></span><code><span class="c1">// 程序员写下的舒适代码（看似阻塞）</span>
+<span class="n">sleep</span><span class="p">(</span><span class="mi">1</span><span class="p">);</span><span class="w">                 </span><span class="c1">// wait_until(T &gt;= cur + 1s);</span>
+<span class="n">read</span><span class="p">(</span><span class="n">fd</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="n">size</span><span class="p">);</span><span class="w">      </span><span class="c1">// wait_until(fd has data);</span>
+</code></pre></div>
+
+<p>编译器在后台自动将其改写为异步非阻塞形态：</p>
+<div class="highlight"><pre><span></span><code><span class="c1">// 编译器自动转换后的底层实现</span>
+<span class="n">put_myself_into_sleep</span><span class="p">(</span><span class="mi">1</span><span class="p">);</span><span class="w"> </span><span class="n">yield</span><span class="p">();</span>
+<span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">read_async</span><span class="p">(</span><span class="n">fd</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="n">size</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="o">-</span><span class="n">EAGAIN</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">yield</span><span class="p">();</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_44_50.avif" alt="编译器将同步阻塞 I/O 自动改写为异步 yield 循环" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 编译器将同步阻塞 I/O 自动改写为异步 yield 循环<br><a href="https://www.bilibili.com/video/BV1dVRdBpEze/?t=2690" target="_blank" rel="noopener">回到原视频 (00:44:50)</a></p>
+</div>
+
+<p>把这一步推向极致，我们就发明了 <strong>Goroutine</strong>！它的运行机制（即经典的多对多 M:N 调度模型）可以这样构建：</p>
+<ol>
+<li>在每个 CPU 核心上启动一个真正由操作系统调度的工作线程（Go Worker Thread，相当于协程调度器），这些工作线程在一个死循环里不断从队列中捞取可运行的 Goroutine 来执行。</li>
+<li>当某个 Goroutine 调用标准库里的 <code>sleep</code> 或网络/文件 I/O（注意必须是语言标准库接管的 API，如果你自己用汇编强行发起阻塞系统调用，还是会把底层工作线程卡死）而暂时无法继续时，运行时系统会将其标记为阻塞、移出可执行队列并 <code>yield</code>，转而把等待的 fd 交给后台的 <code>epoll</code> 统一监听；一旦超时到期或数据到达，调度器再把这个 Goroutine 重新放回就绪队列，分配到空闲的 Worker Thread 上继续跑。</li>
+</ol>
+<div class="highlight"><pre><span></span><code>graph TD
+    subgraph UserSpace ["Go 运行时 (用户空间调度)"]
+        G1["Goroutine 1"]
+        G2["Goroutine 2"]
+        G3["Goroutine 3 (I/O 阻塞中)"]
+        G4["Goroutine N"]
+        Q["可运行 Goroutine 队列"]
+        EP["epoll / 定时器监听"]
+        G1 --&gt; Q
+        G2 --&gt; Q
+        G4 --&gt; Q
+        G3 -- "EAGAIN / 移出队列" --&gt; EP
+        EP -- "fd 就绪 / 重新入队" --&gt; Q
+    end
+    subgraph KernelSpace ["操作系统内核 (多核并行)"]
+        W1["OS Worker Thread 1 (CPU 0)"]
+        W2["OS Worker Thread 2 (CPU 1)"]
+    end
+    Q --&gt; W1
+    Q --&gt; W2
+</code></pre></div>
+
+<p>于是，Goroutine 既保留了用户态协程的极度轻量，又能借助多个底层 OS 线程<strong>真正跑在多核 CPU 上实现硬件级并行</strong>，同时对程序员暴露的接口依然如同普通线程般直观。</p>
+<h3 id="34-go-channels-mandelbrot-go">3.4 Go 语言的同步与通信：Channels 与 Mandelbrot-Go</h3>
+<p><em>(参考时间: 00:48:45)</em></p>
+<p>除了 Goroutine 本身，Go 语言在同步机制上也做了一个令人拍案叫绝的设计。尽管所有 Goroutine 都跑在同一个进程里、彼此共享内存，但 <em>Effective Go</em> 却提出了这样一句传世名言：</p>
+<blockquote>
+<p>“Do not communicate by sharing memory; instead, share memory by communicating.”（不要通过共享内存来通信；相反，要通过通信来共享内存。）—— <em>Effective Go</em></p>
+</blockquote>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_48_50.avif" alt="Effective Go 并发哲学与 UNIX 管道的类比" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Effective Go 并发哲学与 UNIX 管道的类比<br><a href="https://www.bilibili.com/video/BV1dVRdBpEze/?t=2930" target="_blank" rel="noopener">回到原视频 (00:48:50)</a></p>
+</div>
+
+<p>仔细想想前面学过的互斥锁和信号量：它们只解决了<strong>同步</strong>问题，并没有解决<strong>通信</strong>问题——数据传递依然得靠程序员手工维护共享缓冲区，并在访问前后小心地加锁解锁，稍有疏忽就会出错。</p>
+<p>然而早在半个世纪前的 UNIX 时代，就已经存在一种把同步与通信完美合一的机制了，那就是<strong>管道（Pipe）</strong>：</p>
+<div class="highlight"><pre><span></span><code><span class="o">(</span>cat<span class="w"> </span>*.txt<span class="p">;</span><span class="w"> </span>cat<span class="w"> </span>*.cpp<span class="o">)</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>wc<span class="w"> </span>-l
+</code></pre></div>
+
+<p>这行熟悉的 Shell 命令本质上就是一个天然的并发计算图：<code>cat</code> 源源不断产生一行行数据，<code>wc -l</code> 读一行处理一行，多个进程并行协作，自带生产者/消费者同步。Go 语言把 UNIX 的管道搬进了共享内存的多线程时代，化身为 <strong>Channel</strong>——任何 Goroutine 之间都可以像进程创建管道那样随手创建 Channel，既完成了数据传递，又顺手搞定了同步。</p>
+<p>Go 能如此纯粹地继承 <strong>UNIX Philosophy</strong> 一点也不奇怪，因为它的设计者正是 <strong>Rob Pike</strong>、<strong>Ken Thompson</strong> 和 <strong>Russ Cox</strong> 这些 UNIX 体系的元老与核心人物。</p>
+<p>在 <a href="https://jyywiki.cn/OS/demos/concurrency/mandelbrot-go">Mandelbrot-Go 演示</a> 中，只需写一个 <code>go worker(...)</code> 就能轻松启动并发节点（<code>go</code> 关键字就是轻量级的 <code>spawn</code>），多个 Goroutine 按行分块并行计算 Mandelbrot 集并通过 <code>done</code> Channel 汇报进度，另一个 <code>monitor</code> Goroutine 则用 <code>select</code> 同时监听 <code>done</code> 信号与定时器 <code>tick</code> 实现实时预览，最后通过 <code>finish</code> Channel 通知主线程写文件退出。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_52_20.avif" alt="Mandelbrot-Go 代码结构与 Channel 通信" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Mandelbrot-Go 代码结构与 Channel 通信<br><a href="https://www.bilibili.com/video/BV1dVRdBpEze/?t=3140" target="_blank" rel="noopener">回到原视频 (00:52:20)</a></p>
+</div>
+
+<p>不过在终端现场演示时也有个小插曲：启动 4 个 Goroutine 时它在多核上欢快地并行计算；而当把并发数拉到 4000 个时，程序却因同步 Bug 出了点小问题——顺带印证了“AI 帮我写的代码也是会有 Bug 的”。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_53_30.avif" alt="终端运行 Mandelbrot-Go 多 Goroutine 并发演示" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 终端运行 Mandelbrot-Go 多 Goroutine 并发演示<br><a href="https://www.bilibili.com/video/BV1dVRdBpEze/?t=3210" target="_blank" rel="noopener">回到原视频 (00:53:30)</a></p>
+</div>
+
+<hr />
+<h2 id="promise">四、方案二：描述计算图——前端世界、Promise 与异步编程</h2>
+<p><em>(参考时间: 00:54:18)</em></p>
+<p>说完 UNIX 到 Go 这一脉“轻量化线程”的演化史，现在让我们把时钟拨回 <strong>1995 年</strong>，去看看另一条完全平行的世界线。</p>
+<h3 id="41-10-javascript">4.1 另一条平行的世界线：10 天诞生的 JavaScript</h3>
+<p>1995 年，<strong>Brendan Eich</strong> 加入网景（Netscape），被委以重任：设计一种能直接嵌入网页中运行的脚本语言，用来吸引习惯了 Java（当时已开始兴起）的开发者。他只花了 <strong>10 天</strong> 时间，东拼西凑揉合了 C、Java、Scheme 和 Self 的特性，造出了 <strong>JavaScript</strong>。人类命运的齿轮，就此开始转动。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_55_25.avif" alt="JavaScript 的诞生与《犀牛书》vs《蝴蝶书》对比梗图" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 JavaScript 的诞生与《犀牛书》vs《蝴蝶书》对比梗图<br><a href="https://www.bilibili.com/video/BV1dVRdBpEze/?t=3325" target="_blank" rel="noopener">回到原视频 (00:55:25)</a></p>
+</div>
+
+<p>由于 Brendan Eich 本人的核心兴趣其实是<strong>函数式编程</strong>，他对设计这门网页脚本语言起初并不算特别上心，于是留下了无数堪称“灾难级”的语法坑（正如图中厚厚的《JavaScript 权威指南（犀牛书）》与薄薄的《JavaScript 语言精粹（蝴蝶书）》形成的鲜明反差）：</p>
+<ul>
+<li><strong>动态绑定的 <code>this</code></strong>：JavaScript 里的 <code>this</code> 与 C++、Python、Java 完全不同，它是在函数被调用时动态绑定的。早期用过 React 的开发者一定对必须四处手写 <code>.bind(this)</code> 否则就会冒出莫名其妙的 <code>undefined</code> 记忆犹新。</li>
+<li><strong>弱类型转换的“三位一体”</strong>：就像神学里的三位一体梗（Father = God, Son = God, Holy Spirit = God，但彼此互不相等），按照 ECMAScript 标准，在浏览器的 F12 控制台里，你会看到 <code>0 == []</code>、<code>0 == "0"</code>、<code>0 == "\t"</code> 全都成立，但 <code>[]</code>、<code>"0"</code>、<code>"\t"</code> 两两之间却并不相等！这种弱类型机制写起来一时爽，一不小心就会埋下极难排查的隐患。</li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_56_00.avif" alt="JavaScript 类型转换“三位一体”梗图与控制台复现" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 JavaScript 类型转换“三位一体”梗图与控制台复现<br><a href="https://www.bilibili.com/video/BV1dVRdBpEze/?t=3360" target="_blank" rel="noopener">回到原视频 (00:56:00)</a></p>
+</div>
+
+<p>但历史总爱开玩笑——也正因为 Brendan Eich 偏爱函数式编程，他机缘巧合地把 <strong>Function as First-Class Citizen（函数作为一等公民）</strong> 塞进了 JavaScript，为日后整个异步编程与现代前端生态的爆发埋下了最关键的火种。</p>
+<h3 id="42-web-10-web-20">4.2 互联网时代的序幕：从 Web 1.0 到 Web 2.0</h3>
+<p><em>(参考时间: 00:56:45)</em></p>
+<p>把目光投向那个刚刚从 PC 走向互联网的 1990 年代：Amazon（1994）、Yahoo（1994）、eBay（1995）、Google（1998）相继诞生，中国互联网初代“三巨头”新浪、搜狐、网易也都在同一时期起步。</p>
+<p>那时的 <strong>HTTP 协议</strong> 比大家想象的简单得多（推荐阅读 MDN 的 <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Evolution_of_HTTP"><em>Evolution of HTTP</em></a>）：客户端只要发一段纯文本请求（例如 <code>GET /mypage.html</code>），服务端（如 <code>nginx</code>）就把对应的 HTML 文本原样吐回来。我们可以直接在终端用 <code>curl -i https://jyywiki.cn/OS/2026/</code> 验证，返回的不过是 <code>HTTP/1.1 200 OK</code> 加上几行响应头和 HTML 正文。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_57_25.avif" alt="早期 Web 1.0 页面风格（Yahoo 与复古页面复刻）" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 早期 Web 1.0 页面风格（Yahoo 与复古页面复刻）<br><a href="https://www.bilibili.com/video/BV1dVRdBpEze/?t=3445" target="_blank" rel="noopener">回到原视频 (00:57:25)</a></p>
+</div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_58_10.avif" alt="终端使用 curl -i 查看 HTTP 文本响应" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 终端使用 curl -i 查看 HTTP 文本响应<br><a href="https://www.bilibili.com/video/BV1dVRdBpEze/?t=3490" target="_blank" rel="noopener">回到原视频 (00:58:10)</a></p>
+</div>
+
+<p>在 Web 1.0 的早期，网页甚至是<strong>没有 CSS</strong> 的：</p>
+<ul>
+<li>页面的视觉排版全靠 <code>&lt;font&gt;</code> 标签和 <code>&lt;table&gt;</code> 表格，硬生生把页面划成二维网格。</li>
+<li>要想做出一个带漂亮圆角边框的矩形框，没有现成的 CSS 属性可用，必须先请设计师在 Photoshop 里画好整张效果图，再由专门的“切图工程师”精细测算每一个像素的坐标，把圆角和边框切成一张张小图片，严丝合缝地拼进表格单元格里，最后在中间格子填上文字。</li>
+<li>更重要的是，早期的网页是<strong>完全静态</strong>的：想看新内容，只能点击超链接，让浏览器从零开始重新加载一整个新页面（当年由 AI 复刻的 199X 年复古页面里那些满屏乱飘的浮动广告窗，前几年甚至还能在一些高校教务系统上见到）。</li>
+</ul>
+<p>转折发生在 <strong>1999 年</strong>左右，一个划时代的 API 诞生了——<code>XMLHttpRequest</code>，由此催生了 <strong>AJAX（Asynchronous JavaScript and XML）</strong>。你没看错，当时传输的数据格式还不是今天大家习以为常的 JSON，而是 XML，原因在于彼时的 Java 后端应用广泛使用 XML。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_01_00.avif" alt="从 Web 1.0 到 Web 2.0：XMLHttpRequest 与 AJAX" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 从 Web 1.0 到 Web 2.0：XMLHttpRequest 与 AJAX<br><a href="https://www.bilibili.com/video/BV1dVRdBpEze/?t=3660" target="_blank" rel="noopener">回到原视频 (01:01:00)</a></p>
+</div>
+
+<p><code>XMLHttpRequest</code> 允许 JavaScript 代码在后台随时向服务器请求数据；再结合 JavaScript 原本就能任意增删改查网页 DOM 元素的能力，<strong>网页第一次实现了“后台局部刷新”</strong>，彻底迈入了 MVC 分离的 Web 2.0 时代：只要能向后端查询状态、又能动态修改图形界面，传统桌面应用程序能做的任何事，网页几乎都能做了！</p>
+<p>到了 <strong>2006 年</strong>，<strong>jQuery</strong> 带着标志性的 <code>$</code> 横空出世：</p>
+<div class="highlight"><pre><span></span><code><span class="nx">$</span><span class="p">(</span><span class="nb">document</span><span class="p">).</span><span class="nx">ready</span><span class="p">(</span><span class="kd">function</span><span class="p">(){</span><span class="w"> </span><span class="cm">/* code */</span><span class="w"> </span><span class="p">});</span>
+<span class="nx">$</span><span class="p">(</span><span class="s2">"#myElement"</span><span class="p">).</span><span class="nx">text</span><span class="p">(</span><span class="s2">"新内容"</span><span class="p">).</span><span class="nx">css</span><span class="p">(</span><span class="s2">"color"</span><span class="p">,</span><span class="w"> </span><span class="s2">"red"</span><span class="p">);</span>
+</code></pre></div>
+
+<p><code>$</code> 本质上就是一套简洁的 <strong>DOM Query Language</strong>（在现代浏览器中已经内化为 <code>document.querySelector</code>）：整个网页界面是一棵 DOM 树，开发者可以用类似查询字符串的语法瞬间选中树上的节点，修改样式、替换文本或注入新元素。正如我们在 <a href="https://jyywiki.cn/OS/demos/concurrency/web">Web 和事件编程演示</a> 中看到的那样：把 <code>modernize.js</code> 脚本直接粘贴进那个充满 <code>setInterval</code> 动画和复古表格的 <code>shopper.html</code> 控制台回车——瞬间“天就亮了”，内容分毫未改，界面立刻蜕变成带有圆角输入框与按压动效的现代网页。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_03_38.avif" alt="执行 modernize.js 瞬间将复古网页改造为现代风格" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 执行 modernize.js 瞬间将复古网页改造为现代风格<br><a href="https://www.bilibili.com/video/BV1dVRdBpEze/?t=3818" target="_blank" rel="noopener">回到原视频 (01:03:38)</a></p>
+</div>
+
+<p>这种用 HTML + CSS + JavaScript 构建图形界面的便捷程度，很快把传统 GUI 框架（GTK、Qt、MFC——用 Qt 写过高级程序设计大作业的同学一定深有体会）甩在了身后。Google 甚至把 Word、Excel、PowerPoint 搬进了浏览器（Google Docs），还推出了整个底层跑着 Linux、表面只暴露一个 Chrome 浏览器的 <strong>ChromeOS</strong>。虽然 ChromeOS 和 Chromebook 没能在全球市场取得预期成功（后来微软也放弃自家 IE 内核，直接基于 Chromium 做出了 Edge 浏览器），但要论谁真正继承了 ChromeOS “用 Web 技术栈承载一切轻应用”的遗志，某种意义上正是今天的<strong>微信小程序</strong>。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_04_10.avif" alt="Google Docs 与浏览器承载一切应用的演进" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Google Docs 与浏览器承载一切应用的演进<br><a href="https://www.bilibili.com/video/BV1dVRdBpEze/?t=3850" target="_blank" rel="noopener">回到原视频 (01:04:10)</a></p>
+</div>
+
+<h3 id="43-javascript-run-to-completion">4.3 JavaScript 并发编程：Run-to-Completion 与回调地狱</h3>
+<p><em>(参考时间: 01:05:22)</em></p>
+<p>网页既然要像桌面应用一样响应用户鼠标点击、定时器动画以及随时发起的网络请求，就天生离不开<strong>并发</strong>——因为你永远不知道用户何时点击按钮，也不知道后端响应何时才能返回。</p>
+<p>但问题来了：JavaScript 是一门定位为“零门槛、打开 HTML 写一行就能跑、不需要任何编译工具链”的脚本语言。如果让毫无并发理论基础的网页开发者去直接写操作系统线程、处理 Data Race（数据竞争）和 Atomicity Violation（原子性违反），分分钟就会把网页写崩。</p>
+<p>为此，JavaScript 选择了一套既能表达并发、又极其安全简单的模型——<strong>基于事件的并发模型（Event-based Concurrency）</strong>：</p>
+<ol>
+<li><strong>禁止任何计算节点并行</strong>：所有的事件处理器（Event Handler，如页面加载、鼠标点击、网络响应到达）被排入一个队列，由单线程依次取出执行。</li>
+<li><strong>Run-to-Completion（运行至完成）</strong>：每一个事件处理器一旦开始运行，绝不会被中途抢占或 <code>yield</code> 切走，必须一口气执行到函数返回（因此每一个事件天然就是<strong>原子的</strong>，彻底消灭了 Data Race 和 Atomicity Violation；但副作用也很明显——如果你在事件处理器里不小心写了个死循环或耗时过长的计算，整个网页就会彻底卡死、失去响应）。</li>
+<li><strong>没有任何 Blocking I/O</strong>：JavaScript 里不存在会阻塞线程的 <code>read()</code> 系统调用。像 <code>$.ajax(...)</code> 这样的网络请求或定时器调用都会<strong>立即返回</strong>，由浏览器底层去异步等待；等到数据真正返回时，再往事件队列里插入一个新的后续事件。</li>
+</ol>
+<div class="highlight"><pre><span></span><code>sequenceDiagram
+    participant Q as 事件队列 (Event Queue)
+    participant JS as JS 单线程执行器
+    participant Net as 浏览器底层网络/定时器
+
+    Q-&gt;&gt;JS: 取出事件 1 (如页面加载 / 点击)
+    Note over JS: Run-to-Completion (不可打断)
+    JS-&gt;&gt;Net: 发起异步请求 $.ajax (立即返回)
+    JS--&gt;&gt;Q: 事件 1 执行完毕
+    Q-&gt;&gt;JS: 取出事件 2 (如另一处点击)
+    JS--&gt;&gt;Q: 事件 2 执行完毕
+    Net--&gt;&gt;Q: 网络数据返回，插入新事件 (Callback)
+    Q-&gt;&gt;JS: 取出回调函数并执行
+</code></pre></div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_07_30.avif" alt="JavaScript 基于事件的单线程并发模型" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 JavaScript 基于事件的单线程并发模型<br><a href="https://www.bilibili.com/video/BV1dVRdBpEze/?t=4050" target="_blank" rel="noopener">回到原视频 (01:07:30)</a></p>
+</div>
+
+<p>然而，这套看似安全的“回调（Callback）”机制很快暴露出灾难性的工程可读性问题——<strong>回调地狱（Callback Hell）</strong>。假如业务逻辑需要按顺序完成三件有依赖关系的事：先请求用户信息 -&gt; 拿到 <code>user.id</code> 后再去拉取好友列表 -&gt; 再去拉取第一个好友的动态，代码往往就得写成这样：</p>
+<div class="highlight"><pre><span></span><code><span class="nx">$</span><span class="p">.</span><span class="nx">ajax</span><span class="p">({</span>
+<span class="w">    </span><span class="nx">url</span><span class="o">:</span><span class="w"> </span><span class="s1">'/api/user'</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">success</span><span class="o">:</span><span class="w"> </span><span class="kd">function</span><span class="p">(</span><span class="nx">user</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">$</span><span class="p">.</span><span class="nx">ajax</span><span class="p">({</span>
+<span class="w">            </span><span class="nx">url</span><span class="o">:</span><span class="w"> </span><span class="sb">`/api/user/</span><span class="si">${</span><span class="nx">user</span><span class="p">.</span><span class="nx">id</span><span class="si">}</span><span class="sb">/friends`</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">success</span><span class="o">:</span><span class="w"> </span><span class="kd">function</span><span class="p">(</span><span class="nx">friends</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">$</span><span class="p">.</span><span class="nx">ajax</span><span class="p">({</span><span class="nx">url</span><span class="o">:</span><span class="w"> </span><span class="sb">`/api/friend/</span><span class="si">${</span><span class="nx">friends</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">id</span><span class="si">}</span><span class="sb">`</span><span class="p">,</span><span class="w"> </span><span class="p">...});</span>
+<span class="w">            </span><span class="p">},</span>
+<span class="w">            </span><span class="nx">error</span><span class="o">:</span><span class="w"> </span><span class="kd">function</span><span class="p">(</span><span class="nx">err</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="w"> </span><span class="p">}</span>
+<span class="w">        </span><span class="p">});</span>
+<span class="w">    </span><span class="p">},</span><span class="w"> </span><span class="p">...</span>
+<span class="p">});</span>
+</code></pre></div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_10_15.avif" alt="回调地狱（Callback Hell）嵌套代码展示" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 回调地狱（Callback Hell）嵌套代码展示<br><a href="https://www.bilibili.com/video/BV1dVRdBpEze/?t=4215" target="_blank" rel="noopener">回到原视频 (01:10:15)</a></p>
+</div>
+
+<p>原本一条再清晰不过的 <code>A -&gt; B -&gt; C</code> 顺序逻辑，被硬生生拆成了三个嵌套的函数，每多一步依赖就多增加两级缩进，代码迅速腐化为无法维护、难以调试的“屎山”。真的很难想象地球上的程序员们竟能忍受着这样反直觉的 API 写法，硬生生撑起了 Web 2.0 时代的半壁江山。</p>
+<h3 id="44-promise-asyncawait">4.4 回归“描述计算图”：Promise 与 <code>async</code>/<code>await</code> 语法糖</h3>
+<p><em>(参考时间: 01:12:12)</em></p>
+<p>为了把程序员从回调地狱中解救出来，JavaScript 社区诞生了无数库，最终沉淀为我们今天的“版本答案”——<strong>Promise</strong>（严格来说对应并发理论里的 Promise/Future 概念）。</p>
+<p>Promise 的本质，就是<strong>直接在代码里显式构建“未来将会完成”的计算图节点</strong>：</p>
+<ul>
+<li>调用 <code>fetch(...)</code> 时，它不会阻塞等待，而是立即返回一个状态为 <code>pending</code>（等待中）的 <code>Promise</code> 对象——相当于向你立下一份“承诺/契约”。等网络响应回来后，它的状态就会转变为 <code>fulfilled</code>（已完成）或 <code>rejected</code>（失败）。</li>
+<li>通过 <code>.then()</code> 可以串联计算图的先后边，通过 <code>.catch()</code> 捕获沿途异常；而 <code>Promise.all([...])</code> 则相当于多线程里的 <code>join()</code>——它会把多个并发 Promise 汇聚成一个新节点（注意 <code>Promise.all()</code> 本身同样立即返回一个新的 Promise）：</li>
+</ul>
+<div class="highlight"><pre><span></span><code><span class="nx">useEffect</span><span class="p">(()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">fetch</span><span class="p">(</span><span class="sb">`/api/localhost/?action=demo&amp;path=</span><span class="si">${</span><span class="nx">path</span><span class="si">}</span><span class="sb">`</span><span class="p">)</span>
+<span class="w">        </span><span class="p">.</span><span class="nx">then</span><span class="p">(</span><span class="nx">response</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">response</span><span class="p">.</span><span class="nx">json</span><span class="p">())</span>
+<span class="w">        </span><span class="p">.</span><span class="nx">then</span><span class="p">(</span><span class="nx">fetchedData</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">setData</span><span class="p">(</span><span class="nx">fetchedData</span><span class="p">))</span>
+<span class="p">},</span><span class="w"> </span><span class="p">[]);</span>
+
+<span class="nb">Promise</span><span class="p">.</span><span class="nx">all</span><span class="p">([</span>
+<span class="w">    </span><span class="nx">fetch</span><span class="p">(...).</span><span class="nx">then</span><span class="p">(...),</span><span class="w"> </span><span class="nx">fetch</span><span class="p">(...).</span><span class="nx">then</span><span class="p">(...),</span><span class="w"> </span><span class="p">...</span>
+<span class="p">]).</span><span class="nx">then</span><span class="p">(</span>
+<span class="w">    </span><span class="c1">// succeeded</span>
+<span class="p">).</span><span class="k">catch</span><span class="p">(</span>
+<span class="w">    </span><span class="c1">// error handling (catches exceptions in the fetch)</span>
+<span class="p">)</span>
+</code></pre></div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_12_40.avif" alt="Promise 与 Promise.all 构建计算图依赖关系" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Promise 与 Promise.all 构建计算图依赖关系<br><a href="https://www.bilibili.com/video/BV1dVRdBpEze/?t=4360" target="_blank" rel="noopener">回到原视频 (01:12:40)</a></p>
+</div>
+
+<div class="highlight"><pre><span></span><code>graph LR
+    subgraph CallbackHell ["Callback Hell (代码结构断裂)"]
+        A1["$.ajax(A)"] --&gt; B1["success: function() { $.ajax(B) ... }"]
+        B1 --&gt; C1["success: function() { $.ajax(C) ... }"]
+    end
+    subgraph PromiseGraph ["Promise 计算图模型"]
+        P1["fetch(1) -&gt; Promise"] --&gt; J["Promise.all() [join]"]
+        P2["fetch(2) -&gt; Promise"] --&gt; J
+        J --&gt; T[".then() 汇聚处理"]
+        T --&gt; E[".catch() 统一异常处理"]
+    end
+</code></pre></div>
+
+<p>尽管 <code>.then()</code> 链式调用已经比回调嵌套清爽了很多，但它依然没有彻底解决顺序逻辑、分支选择、循环结构在书写上的割裂感——程序员心里最自然的想法还是像写同步代码那样一行接一行。既然编程语言和编译器掌握在我们自己手里，还能不能再简单一点？当然可以：<strong><code>async</code> / <code>await</code> 语法糖</strong>！</p>
+<div class="highlight"><pre><span></span><code><span class="k">async</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">fetchData</span><span class="p">(</span><span class="nx">token</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="kd">const</span><span class="w"> </span><span class="nx">response</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">fetch</span><span class="p">(</span>
+<span class="w">    </span><span class="sb">`/api/submissions/?token={token}`</span>
+<span class="w">  </span><span class="p">)</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="nx">response</span><span class="p">.</span><span class="nx">json</span><span class="p">()</span>
+<span class="p">}</span>
+<span class="k">await</span><span class="w"> </span><span class="nb">Promise</span><span class="p">.</span><span class="nx">all</span><span class="p">([</span><span class="nx">fetchData</span><span class="p">(</span><span class="s1">'1234'</span><span class="p">),</span><span class="w"> </span><span class="nx">fetchData</span><span class="p">(</span><span class="s1">'5678'</span><span class="p">)])</span>
+</code></pre></div>
+
+<p>在课程 Online Judge 网页检查提交令牌（Token）的实战演示中，我们在浏览器控制台运行这段代码就能清楚看到背后的等价变换（编译器/转译器负责帮我们生成真正丑陋的链式回调代码，把痛苦留给编译器，把优雅留给程序员）：</p>
+<ul>
+<li><code>async function f()</code> 会被自动包装成返回一个 Promise 的普通函数：<code>function f() { return new Promise(...) }</code>；</li>
+<li><code>await f()</code>（甚至 <code>await 1</code>、<code>await "hello"</code> 也会被包装成已完成的 Promise）则等价于把当前语句之后的所有后续逻辑递归地塞进 <code>Promise.resolve(f()).then(...)</code> 里：在等待 <code>Promise.all([fetchData('1234'), fetchData('5678')])</code> 时，执行会稍微停顿片刻，等两个并发节点全部返回（控制台输出各自的 <code>not a valid token</code> 结果）后再继续往下走。</li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_16_35.avif" alt="在浏览器控制台演示 async/await 与 Promise 状态" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 在浏览器控制台演示 async/await 与 Promise 状态<br><a href="https://www.bilibili.com/video/BV1dVRdBpEze/?t=4595" target="_blank" rel="noopener">回到原视频 (01:16:35)</a></p>
+</div>
+
+<h3 id="45-es6">4.5 从前端到全栈：ES6 与操作系统之上的新应用生态</h3>
+<p><em>(参考时间: 01:19:36)</em></p>
+<p>从 1995 年仓促拼凑出来的 10 天玩具语言出发，JavaScript 一度陷入各种第三方库“军阀混战”的局面；直到 <strong>ECMAScript 2015（ES6）</strong> 统一标准（甚至还能用 JavaScript 自己写的 Transpiler 把新标准语法编译成老版本 JS 以兼容旧浏览器），这门语言及其运行环境（浏览器 + Node.js）之上，竟然生长出了一整套堪比操作系统的庞大应用生态：</p>
+<ul>
+<li><strong>现代前端与全栈框架</strong>：Angular、React、Vue、Bootstrap、Tailwind CSS，以及后端/全栈的 Express、Next.js、NestJS；</li>
+<li><strong>跨界桌面与终端应用</strong>：用 Web 技术打包桌面应用的 <strong>Electron</strong>（造就了如今几乎人手一个的 <strong>VS Code</strong>）；甚至还有人觉得既然能用 React 写网页，为什么不能用 React 写命令行界面呢？于是诞生了 <a href="https://github.com/vadimdemedes/ink"><strong>Ink</strong></a>——如今大名鼎鼎的 AI 编程工具 <strong>Claude Code</strong> 的终端交互界面，底层正是用 Ink 实现的；此外还有移动端的 React Native；</li>
+<li><strong>打破性能边界的尝试</strong>：更疯狂的开发者把 C/C++ 代码编译成浏览器里运行的 <code>asm.js</code> 和之后的 <a href="https://webassembly.org/docs/faq/"><strong>WebAssembly</strong></a>，让 JavaScript 与原生系统代码互通互调；</li>
+<li><strong>丰富的数据与图形工具</strong>：比如用于绘图的 Mermaid、浏览器端机器学习的 TensorFlow.js，以及被 AI 玩得炉火纯青的 3D 图形库 Three.js。</li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_20_50.avif" alt="从前端到全栈：ES6 与现代 JavaScript 应用生态" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 从前端到全栈：ES6 与现代 JavaScript 应用生态<br><a href="https://www.bilibili.com/video/BV1dVRdBpEze/?t=4850" target="_blank" rel="noopener">回到原视频 (01:20:50)</a></p>
+</div>
+
+<p>回顾整节课，其实我们沿着两条看似无关的技术脉络走了一遍：<strong>线程为什么有代价、并发 Bug 为何难缠，以及人类是如何通过“线程轻量化（协程 / Goroutine）”与“语言级计算图抽象（Event Loop / Promise / <code>async</code>/<code>await</code>）”这两条路线来驯服并发的</strong>。从 <code>malloc</code> 的 Slab 分级分配到异步编程模型，背后的核心思想始终高度一致：深刻理解真实世界的 Workload，再用恰当的抽象来降低系统代价；而当单台机器的资源终究不够用时，这套计算图与事件驱动的思想进一步延伸到分布式系统，便催生了今天的 Serverless 架构。</p>
+<hr />
+<h2 id="_3">附：官方参考与延伸阅读</h2>
+<ul>
+<li><strong>第一章 · <code>malloc</code>/<code>free</code> 与内存分配研究</strong></li>
+<li>1995 年经典内存分配综述论文：<a href="http://jyywiki.cn/OS/manuals/malloc-survey.pdf">Dynamic Storage Allocation: A Survey and Critical Review (Paul R. Wilson et al., 1995)</a></li>
+<li><strong>第二章 · 线程的代价</strong></li>
+<li>课程官方实验演示：<a href="https://jyywiki.cn/OS/demos/concurrency/thread-cost">线程的代价 — thread-cost (jyywiki.cn)</a></li>
+<li><strong>第三章 · 协程与 Goroutine</strong></li>
+<li>用户态轻量级线程演示：<a href="https://jyywiki.cn/OS/demos/concurrency/coroutine">轻量级线程的实现 — coroutine (jyywiki.cn)</a></li>
+<li>Go 语言并发实战演示：<a href="https://jyywiki.cn/OS/demos/concurrency/mandelbrot-go">Mandelbrot-Go (jyywiki.cn)</a></li>
+<li><strong>第四章 · 前端世界、Promise 与异步编程</strong></li>
+<li>HTTP 协议演进历史：<a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Evolution_of_HTTP">MDN: Evolution of HTTP</a></li>
+<li>Web 与事件驱动改造演示：<a href="https://jyywiki.cn/OS/demos/concurrency/web">Web 和事件编程 — web (jyywiki.cn)</a></li>
+<li>React 命令行渲染框架：<a href="https://github.com/vadimdemedes/ink">Ink — React for interactive command-line apps (GitHub)</a></li>
+<li>浏览器原生字节码标准：<a href="https://webassembly.org/docs/faq/">WebAssembly FAQ</a></li>
+</ul>
+<hr />
+<p><em>本电子书由 <a href="https://github.com/Luke-Evan/videobook">videobook</a> 流水线生成。课程讲义与幻灯片版权归讲师所有，依 <a href="http://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a> 发布。</em></p>
+    </article>
+
+    <!-- Mermaid 图表引擎初始化 -->
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10.6.1/dist/mermaid.min.js"></script>
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            mermaid.initialize({ startOnLoad: false, theme: prefersDark ? 'dark' : 'default' });
+            
+            // 兼容普通代码块以及丢失 language-mermaid 类名的情况 (CodeHilite 干扰)
+            const codeNodes = document.querySelectorAll('pre code, .highlight code');
+            codeNodes.forEach(function(node) {
+                const text = node.textContent.trim();
+                // 匹配常见的 mermaid 图表前缀
+                if (text.startsWith('graph ') || text.startsWith('sequenceDiagram') || text.startsWith('gantt') || text.startsWith('pie') || text.startsWith('classDiagram') || text.startsWith('stateDiagram') || text.startsWith('mindmap')) {
+                    const tempDiv = document.createElement('div');
+                    tempDiv.className = 'mermaid';
+                    tempDiv.textContent = text;
+                    
+                    // 获取需要替换的最外层父节点 (比如 div.highlight 或者 pre)
+                    const wrapper = node.closest('.highlight') || node.parentNode;
+                    wrapper.replaceWith(tempDiv); 
+                }
+            });
+            
+            // 所有节点转换完成，统一进行图表动态绘制
+            mermaid.run();
+        });
+    </script>
+    <!-- Lightbox：截图点击放大 -->
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const lightbox = document.createElement('div');
+            lightbox.className = 'lightbox';
+            lightbox.innerHTML = '<img alt=""><div class="lightbox-caption"></div>';
+            document.body.appendChild(lightbox);
+            const lbImg = lightbox.querySelector('img');
+            const lbCap = lightbox.querySelector('.lightbox-caption');
+            function openLightbox(src, alt) {
+                lbImg.src = src; lbImg.alt = alt || '';
+                lbCap.textContent = alt || '';
+                lightbox.classList.add('open');
+                document.body.style.overflow = 'hidden';
+            }
+            function closeLightbox() {
+                lightbox.classList.remove('open');
+                lbImg.src = '';
+                document.body.style.overflow = '';
+            }
+            document.querySelectorAll('.screenshot-card img').forEach(function(img) {
+                img.addEventListener('click', function() { openLightbox(img.src, img.alt); });
+            });
+            lightbox.addEventListener('click', closeLightbox);
+            document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeLightbox(); });
+        });
+    </script>
+</body>
+</html>

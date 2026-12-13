@@ -94,5 +94,35 @@
     "title": "16 - 并发控制：信号量 [2026 南京大学操作系统原理]",
     "updated": "2026-12-14T03:15:10+08:00",
     "corrected": false
+  },
+  "BV1Jg96BjE68": {
+    "folder": "17 - 并发 Bugs 和应对 [2026 南京大学操作系统原理]",
+    "title": "17 - 并发 Bugs 和应对 [2026 南京大学操作系统原理]",
+    "updated": "2026-12-14T03:30:50+08:00",
+    "corrected": false
+  },
+  "BV1WqdTBiEkN": {
+    "folder": "18 - 并行算法和数据结构 [2026 南京大学操作系统原理]",
+    "title": "18 - 并行算法和数据结构 [2026 南京大学操作系统原理]",
+    "updated": "2026-12-14T03:30:50+08:00",
+    "corrected": false
+  },
+  "BV1dVRdBpEze": {
+    "folder": "19 - 协程、Goroutine、异步编程 [2026 南京大学操作系统原理]",
+    "title": "19 - 协程、Goroutine、异步编程 [2026 南京大学操作系统原理]",
+    "updated": "2026-12-14T03:30:50+08:00",
+    "corrected": false
+  },
+  "BV1df536aEMk": {
+    "folder": "20 - CPU、SIMD 和 GPU [2026 南京大学操作系统原理]",
+    "title": "20 - CPU、SIMD 和 GPU [2026 南京大学操作系统原理]",
+    "updated": "2026-12-14T03:30:50+08:00",
+    "corrected": false
+  },
+  "BV1zS5R6tEWZ": {
+    "folder": "21 - 一个 Token 的旅程 [2026 南京大学操作系统原理]",
+    "title": "21 - 一个 Token 的旅程 [2026 南京大学操作系统原理]",
+    "updated": "2026-12-14T03:30:50+08:00",
+    "corrected": false
   }
 }

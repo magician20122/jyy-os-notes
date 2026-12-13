@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>第 17 讲：并发 Bugs 和应对</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        /* ── 西文自托管字体：CaskaydiaCove Nerd Font Mono（中文无字形，自动回落到下面的 Noto Serif SC） ── */
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/caskaydia-nfm-regular.woff2') format('woff2'); }
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 600; font-display: swap; src: url('fonts/caskaydia-nfm-semibold.woff2') format('woff2'); }
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/caskaydia-nfm-bold.woff2') format('woff2'); }
+
+        /* ── 基础重置 ── */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            color-scheme: light dark;
+            --bg-primary: #f7f7f8;
+            --bg-secondary: #ffffff;
+            --bg-card: #eef0f3;
+            --bg-code: #f2f3f5;
+            --text-primary: #1f2328;
+            --text-strong: #0f172a;
+            --text-secondary: #57606a;
+            --text-muted: #6e7781;
+            --text-inverse: #f0f6fc;
+            --accent: #2563eb;
+            --accent-glow: rgba(37, 99, 235, 0.08);
+            --heading-gradient: linear-gradient(135deg, #2563eb 0%, #7c3aed 50%, #db2777 100%);
+            --code-text: #6d28d9;
+            --border: #d9dce1;
+            --border-subtle: #e7e9ec;
+            --radius: 12px;
+            --shadow: 0 4px 24px rgba(15, 23, 42, 0.08);
+            --shadow-hover: 0 8px 32px rgba(15, 23, 42, 0.12);
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg-primary: #0d1117;
+                --bg-secondary: #161b22;
+                --bg-card: #21262d;
+                --bg-code: #161b22;
+                --text-primary: #e6edf3;
+                --text-strong: #f0f6fc;
+                --text-secondary: #b1bac4;
+                --text-muted: #8b949e;
+                --accent: #58a6ff;
+                --accent-glow: rgba(88, 166, 255, 0.15);
+                --heading-gradient: linear-gradient(135deg, #60a5fa 0%, #a78bfa 50%, #f472b6 100%);
+                --code-text: #c4b5fd;
+                --border: #30363d;
+                --border-subtle: #21262d;
+                --shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+                --shadow-hover: 0 8px 32px rgba(0, 0, 0, 0.5);
+            }
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: 'CaskaydiaCove NFM', 'Inter', 'Noto Serif SC', -apple-system, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.8;
+            font-size: 16px;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ── 文章容器 ── */
+        .book-content {
+            max-width: 780px;
+            margin: 0 auto;
+            padding: 60px 32px 120px;
+        }
+
+        /* ── 标题 ── */
+        h1 {
+            font-size: 2.2em;
+            font-weight: 700;
+            margin: 0 0 12px;
+            background: var(--heading-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: -0.02em;
+        }
+
+        h2 {
+            font-size: 1.5em;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin: 56px 0 20px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        h3 {
+            font-size: 1.2em;
+            font-weight: 600;
+            color: var(--accent);
+            margin: 36px 0 12px;
+        }
+
+        /* ── 段落与文字 ── */
+        p {
+            margin: 0 0 16px;
+            color: var(--text-primary);
+        }
+
+        strong {
+            color: var(--text-strong);
+            font-weight: 600;
+        }
+
+        em {
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+
+        a {
+            color: var(--accent);
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: border-color 0.2s;
+        }
+        a:hover {
+            border-bottom-color: var(--accent);
+        }
+
+        /* ── 引用 ── */
+        blockquote {
+            margin: 24px 0;
+            padding: 16px 20px;
+            background: var(--bg-secondary);
+            border-left: 3px solid var(--accent);
+            border-radius: 0 var(--radius) var(--radius) 0;
+            color: var(--text-secondary);
+        }
+        blockquote p { margin: 0; }
+
+        /* ── 列表 ── */
+        ul, ol {
+            margin: 12px 0 20px 24px;
+            color: var(--text-primary);
+        }
+        li {
+            margin: 6px 0;
+        }
+
+        /* ── 分割线 ── */
+        hr {
+            border: none;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--border), transparent);
+            margin: 48px 0;
+        }
+
+        /* ── 表格 ── */
+        table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            margin: 24px 0;
+            border-radius: var(--radius);
+            overflow: hidden;
+            box-shadow: var(--shadow);
+        }
+        thead {
+            background: var(--bg-card);
+        }
+        th {
+            padding: 12px 16px;
+            font-weight: 600;
+            text-align: left;
+            color: var(--accent);
+            font-size: 0.9em;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        td {
+            padding: 12px 16px;
+            border-top: 1px solid var(--border-subtle);
+        }
+        tbody tr {
+            background: var(--bg-secondary);
+            transition: background 0.15s;
+        }
+        tbody tr:hover {
+            background: var(--bg-card);
+        }
+
+        /* ── 代码 ── */
+        code {
+            font-family: 'CaskaydiaCove NFM', 'JetBrains Mono', monospace;
+            background: var(--bg-code);
+            padding: 2px 7px;
+            border-radius: 5px;
+            font-size: 0.88em;
+            color: var(--code-text);
+        }
+
+        pre {
+            margin: 20px 0;
+            padding: 20px 24px;
+            background: var(--bg-code);
+            border-radius: var(--radius);
+            overflow-x: auto;
+            border: 1px solid var(--border);
+        }
+        pre code {
+            background: none;
+            padding: 0;
+            font-size: 0.9em;
+            color: var(--text-primary);
+        }
+
+        /* ── 视频嵌入卡片 ── */
+        .video-card {
+            margin: 32px 0;
+            border-radius: var(--radius);
+            overflow: hidden;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .video-card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-hover);
+        }
+
+        .video-wrapper {
+            position: relative;
+            padding-bottom: 56.25%; /* 16:9 */
+            height: 0;
+            overflow: hidden;
+        }
+        .video-wrapper iframe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .video-card img {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .video-caption {
+            padding: 12px 16px;
+            font-size: 0.88em;
+            color: var(--text-secondary);
+            text-align: center;
+            line-height: 1.6;
+            margin: 0;
+        }
+        .video-caption a {
+            color: var(--accent);
+        }
+
+        .video-card.fallback {
+            padding: 20px;
+            text-align: center;
+        }
+
+        /* ── Lightbox：截图点击放大 ── */
+        .screenshot-card img { cursor: zoom-in; transition: opacity 0.15s; }
+        .screenshot-card img:hover { opacity: 0.9; }
+        .lightbox {
+            position: fixed; inset: 0; z-index: 999;
+            display: none; align-items: center; justify-content: center;
+            background: rgba(5, 5, 8, 0.92); backdrop-filter: blur(4px);
+            cursor: zoom-out; padding: 24px;
+        }
+        .lightbox.open { display: flex; }
+        .lightbox img {
+            max-width: 96vw; max-height: 90vh;
+            border-radius: 8px; box-shadow: 0 12px 60px rgba(0,0,0,0.7);
+        }
+        .lightbox-caption {
+            position: absolute; bottom: 14px; left: 0; right: 0;
+            text-align: center; color: var(--text-inverse); font-size: 0.85em;
+        }
+
+        /* ── 顶部信息栏 ── */
+        .book-content > blockquote:first-of-type {
+            background: var(--accent-glow);
+            border-left-color: var(--accent);
+            border-radius: var(--radius);
+            margin-bottom: 32px;
+        }
+
+        /* ── 图表居中 ── */
+        .mermaid {
+            display: flex;
+            justify-content: center;
+            margin: 32px 0;
+            overflow-x: auto;
+        }
+
+        /* ── 滚动条 ── */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+        /* ── 响应式 ── */
+        @media (max-width: 640px) {
+            .book-content { padding: 32px 16px 80px; }
+            h1 { font-size: 1.7em; }
+            h2 { font-size: 1.3em; }
+        }
+    </style>
+</head>
+<body>
+    <article class="book-content">
+        <h1 id="17-bugs">第 17 讲：并发 Bugs 和应对</h1>
+<ul>
+<li><strong>课程</strong>：南京大学《操作系统原理》2026 春季学期</li>
+<li><strong>讲师</strong>：蒋炎岩 (jyy)</li>
+<li><strong>课程主页</strong>：<a href="https://jyywiki.cn/OS/2026/">https://jyywiki.cn/OS/2026/</a></li>
+<li><strong>官方讲义</strong>：<a href="https://jyywiki.cn/OS/2026/lect17.md">https://jyywiki.cn/OS/2026/lect17.md</a></li>
+<li><strong>原视频</strong>：<a href="https://www.bilibili.com/video/BV1Jg96BjE68/">https://www.bilibili.com/video/BV1Jg96BjE68/</a></li>
+<li><strong>版权声明</strong>：本课程内容采用 <a href="http://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a> 许可协议，署名归南京大学蒋炎岩。</li>
+</ul>
+<h2 id="_1">目录</h2>
+<ol>
+<li><a href="#1">课前通知与课程引入：为什么并发编程如此困难？</a></li>
+<li><a href="#2-deadlock">死锁（Deadlock）：互相等待的僵局</a></li>
+<li><a href="#3">死锁产生的四个必要条件与破解之道</a></li>
+<li><a href="#4-lock-ordering-harness-engineering">在代码中避免死锁：Lock Ordering 与 Harness Engineering</a></li>
+<li><a href="#5-data-race">数据竞争（Data Race）：不上锁的代价</a></li>
+<li><a href="#6-aside-bugtherac-25">Aside：伤人性命的并发 Bug——Therac-25 医疗事故</a></li>
+<li><a href="#7">都上锁不就没有数据竞争了吗？——原子性违反与顺序违反</a></li>
+<li><a href="#8-agentic-ai">面向 Agentic AI 时代的软件工程与全课总结</a></li>
+<li><a href="#_9">附：官方参考与延伸阅读</a></li>
+</ol>
+<h2 id="1">1. 课前通知与课程引入：为什么并发编程如此困难？</h2>
+<p><em>(参考时间: 00:00:00)</em></p>
+<h3 id="_2">期中测验与考核说明</h3>
+<p>在正式进入本讲内容之前，先同步一项教学安排：4 月 30 日（本周四）将举行闭卷期中测验，考查范围涵盖“互斥与同步之前”的内容（不包括同步本身），同学们需要重点复习线程的概念等基础知识，但整体不必过于紧张。</p>
+<p>关于五一假期安排：有五一出游计划的同学可以直接选择不参加期中测验（即直接用期末成绩替代）。不过已经有不止一位同学来询问：“如果交了期中卷子，后来发现期末考得更高，能不能按期末成绩算？”答案显然是否定的——选择交卷即意味着你认可自己的期中成绩；在尚不知道期末考题难度的情况下，不能什么事情都想着占便宜。</p>
+<h3 id="_3">并发编程回顾</h3>
+<p>从理论机制上讲，并发编程的核心内容其实已经讲完了。同学们现在已经可以用课堂上学过的机制，动手实现各种各样的并发程序：</p>
+<ul>
+<li><strong>人与物理世界</strong>（入门到放弃）：用 <code>spawn</code> 和 <code>join</code> 将线程比作在共享物理世界中行动的人。</li>
+<li><strong>桌子和钥匙</strong>（互斥）：使用 <code>lock</code> 和 <code>unlock</code> 控制临界区访问。</li>
+<li><strong>等待全局同步条件</strong>（同步 1）：利用条件变量的 <code>wait</code> 和 <code>broadcast</code> 等待并唤醒。</li>
+<li><strong>桌子和多把钥匙</strong>（同步 2）：借助信号量的 P/V 操作（<code>acquire</code> / <code>release</code>）协调资源数量。</li>
+</ul>
+<p>底层操作系统通过 <code>clone</code>、<code>futex</code> 等系统调用为我们支撑起了这些基础 API。在此之上，我们已经能够构建诸如计算图（Computation Graph）、哲学家就餐（Dining Philosophers）、生产者-消费者（Producer-Consumer）等各类实际应用中的并发程序。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_01_35.avif" alt="课程开场与并发编程回顾" loading="lazy" width="732" height="412">
+  <p class="video-caption">📷 课程开场与并发编程回顾<br><a href="https://www.bilibili.com/video/BV1Jg96BjE68/?t=95" target="_blank" rel="noopener">回到原视频 (00:01:35)</a></p>
+</div>
+
+<h3 id="sequential-creature">人类天生是 “Sequential Creature”</h3>
+<p>尽管机制看似完备，但并发编程在实际工程中依然极度困难。究其根源，这与我们人类自身的认知方式息息相关：</p>
+<ol>
+<li><strong>物理世界的“单线程训练”</strong>：无论把我们的成长比作“预训练”、“后训练”还是“微调”，全都是在物理世界中完成的。物理世界有一条铁律——我们的脑子长在脑壳里飞不出来，我们只能通过自己的手脚和眼睛去局部地感知周围。也就是说，人类天生就是共享内存（Shared Memory）物理世界中视角极其狭隘的个体。</li>
+<li><strong>顺序执行的“幻觉”</strong>：大家从大一学习编程开始，接触的编程语言就是基于顺序执行（Sequential Execution）模型的。它自然到甚至让人意识不到这是一种特定模型。一旦从顺序程序跨入并发程序，人的大脑就会不由自主地产生“程序应该按顺序一步步执行”的<strong>幻觉</strong>——然后代码就写错了。</li>
+<li><strong>理解所有并发行为是 NP-Hard 的</strong>：要彻底搞清楚一个并发程序的全部可能行为，在理论上往往意味着要枚举指数级数量的状态交错。</li>
+</ol>
+<p>既然人脑难以直接穷举并发状态，我们的策略就是 <strong>“Learn from mistakes”</strong>（从错误中学习）——人类非常擅长归类与总结。本讲我们就来看看真实世界中常见的并发 Bug 类型，以及工程师和计算机科学家是如何应对它们的。</p>
+<hr />
+<h2 id="2-deadlock">2. 死锁（Deadlock）：互相等待的僵局</h2>
+<p><em>(参考时间: 00:02:53)</em></p>
+<p>第一类要讲的并发 Bug 叫做<strong>死锁（Deadlock）</strong>，名字非常直观。它的经典定义是：</p>
+<blockquote>
+<p><strong>A deadlock is a state in which each member of a group is waiting for another member, including itself, to take action.</strong>
+（死锁是指这样一种状态：群体中的每一个成员都在等待另一个成员——也包括它自己——采取行动。）</p>
+</blockquote>
+<p>不仅程序里会死锁，物理世界同样如此。去年 11 月课程群里就有同学投稿了一张真实照片：几辆公交车首尾相接、头尾相连地卡死在路口，没有一辆车能够继续前进（make progress）。这正是一个极其形象的现实版并发死锁。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_03_15.avif" alt="真实世界中的公交车死锁" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 真实世界中的公交车死锁<br><a href="https://www.bilibili.com/video/BV1Jg96BjE68/?t=195" target="_blank" rel="noopener">回到原视频 (00:03:15)</a></p>
+</div>
+
+<h3 id="aa-aa-deadlock">AA 型死锁（AA-Deadlock）</h3>
+<p><em>(参考时间: 00:03:36)</em></p>
+<p>在之前的课程中，我们习惯这样写并发程序：线程 <code>T1</code> 和 <code>T2</code> 分别对同一把锁执行 <code>lock</code>、<code>sum++</code>、<code>unlock</code> 来保证互斥（除了在讲信号量时提过一个在一个线程 <code>acquire</code>、在另一个线程 <code>release</code> 以建立 happens-before 的“骚操作”外，通常加锁与解锁都是成对出现的）。</p>
+<p>但课堂上之前没有追问过一个问题：<strong>如果在同一个线程里，对同一把互斥锁连续调用两次 <code>pthread_mutex_lock</code>（即 <code>lock(A); ...; lock(A);</code>），会发生什么？</strong></p>
+<p>站在操作系统或线程库 API 设计者的角度思考，存在两种截然不同的实现策略：
+1. <strong>可重入计数器</strong>：在线程本地维护一个锁计数器——因为只有拿到这把锁后才需要维护它，所以用线程本地计数即可。每次加锁计数器加 1，首次 <code>unlock</code> 减 1 直到归零才真正释放，必须配对两次 <code>unlock</code> 才能解开。
+2. <strong>不可重入直接阻塞</strong>：锁本身不区分持有者是不是自己，第二次 <code>lock</code> 时发现锁已被占用，于是原地等待自己释放——永远等不到，形成 <strong>AA 型死锁（AA-Deadlock）</strong>。</p>
+<p>验证这件事在过去需要自己敲一段完整的线程测试代码，如今只需要让 AI 编写即可。课堂上我们让 AI 生成了一个 <code>aa-deadlock</code> 演示程序，在主线程里连续对同一把互斥锁 <code>acquire</code> 两次并分别打印提示信息：</p>
+<div class="highlight"><pre><span></span><code><span class="c1">// 示意逻辑：同一线程对不可重入互斥锁连续加锁两次</span>
+<span class="n">mutex_lock</span><span class="p">(</span><span class="o">&amp;</span><span class="n">lk</span><span class="p">);</span>
+<span class="n">printf</span><span class="p">(</span><span class="s">"Acquired lock first time</span><span class="se">\n</span><span class="s">"</span><span class="p">);</span>
+<span class="n">mutex_lock</span><span class="p">(</span><span class="o">&amp;</span><span class="n">lk</span><span class="p">);</span><span class="w"> </span><span class="c1">// 永久阻塞在此处</span>
+<span class="n">printf</span><span class="p">(</span><span class="s">"Acquired lock second time</span><span class="se">\n</span><span class="s">"</span><span class="p">);</span>
+</code></pre></div>
+
+<p>编译运行后，程序只打印了第一条信息就彻底卡住。好消息是，死锁的症状（symptom）往往比较容易察觉：原本预期 <code>0.1ms</code> 就能跑完打印 100 个括号的程序，跑了半天还没结束、第二条 <code>printf</code> 迟迟不出现，你就立刻知道发生了死锁。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_06_10.avif" alt="AA 型死锁代码演示与运行卡住" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 AA 型死锁代码演示与运行卡住<br><a href="https://www.bilibili.com/video/BV1Jg96BjE68/?t=370" target="_blank" rel="noopener">回到原视频 (00:06:10)</a></p>
+</div>
+
+<h4 id="ai">课堂随谈：如何在 AI 编程时代真正学到东西？</h4>
+<p><em>(参考时间: 00:07:00)</em></p>
+<p>在演示用 AI 写这段小程序时，也顺便分享一下观察 AI 写代码的方法。现在像 Claude Code 这样的工具功能非常强大，你可以给它读写权限（甚至使用 <code>--dangerously-skip-permissions</code> 让它完全免确认执行——当然这风险极高，最近就有用户因为给 Claude 放开全部权限导致生产环境被删库下线、被迫回滚备份）。你甚至可以让它直接上网读实验手册、改代码、用浏览器提交到 Online Judge（OJ）并在不通过时自动修复。</p>
+<p>但如果你完全放手不管，就失去了学习中最关键的一环——<strong>观察与思考</strong>。哪怕现在的 AI 已经强到“会犯错，但犯错后能自己把错修好”，有时看着它犯蠢，你甚至想按 <code>Ctrl+C</code> 打断并骂它一句（它还会乖乖回一句 <em>"You are absolutely right!"</em>），但其实忍住不打断、观察它是如何一步步逼近正确答案的，收获会更大。你还可以在 <code>CLAUDE.md</code> 里加上提示词，要求它以老师的身份把中间思考过程和每一步意图讲清楚。在这个过程中，AI 会不断向你输出极有价值的信息：
+- 标准库函数的正确用法；
+- 工程编码的最佳实践（best practices）；
+- 各种你以前从未用过的命令行调试与分析工具。</p>
+<h4 id="aa">真实系统中的 AA 型死锁</h4>
+<p>回到代码本身：在上面 10 行代码的小程序里写一个 <code>lock(A); lock(A);</code>，你一定会觉得“太傻了，我绝不会犯这种错”。<strong>但真实系统会教训你——你会的。</strong></p>
+<p>当你的代码不再是一个 10 行的单文件，而是散落在几十个文件里时，以下复杂性会让 AA 型死锁防不胜防：
+- <strong>多层函数调用与递归</strong>：外层函数已经拿了锁 <code>A</code>，层层调用（甚至递归）到某个深处工具函数时，里面又试图去拿锁 <code>A</code>。
+- <strong>隐藏的控制流（callback、信号、中断）</strong>：假设你正拿着锁 <code>A</code> 修改一个并发数据结构，此时用户按下了 <code>Ctrl+C</code> 触发了信号处理函数（signal handler），或者发生了异步回调/中断。如果信号处理函数里认为“这里也要保护并发数据结构”而去 <code>acquire</code> 同一把锁 <code>A</code>，瞬间就会自锁死。</p>
+<p>一旦异步控制流和并发介入，人脑就无法单凭直觉想清楚所有路径。我们不得不用互斥锁来遏制并发的混乱，但遏制并发的机制本身又会反过来制造死锁（同学们也可以回去考考 AI，让它列举几个真实生产环境中发生过的 AA 型死锁事故）。</p>
+<h3 id="abba-abba-deadlock">ABBA 型死锁（ABBA-Deadlock）</h3>
+<p><em>(参考时间: 00:10:20)</em></p>
+<p>另一类最经典的死锁是 <strong>ABBA 型死锁</strong>，代表案例正是上一讲的哲学家就餐问题：</p>
+<div class="highlight"><pre><span></span><code><span class="kt">void</span><span class="w"> </span><span class="nf">T_philosopher</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">mutex_lock</span><span class="p">(</span><span class="o">&amp;</span><span class="n">avail</span><span class="p">[</span><span class="n">lhs</span><span class="p">]);</span>
+<span class="w">    </span><span class="n">mutex_lock</span><span class="p">(</span><span class="o">&amp;</span><span class="n">avail</span><span class="p">[</span><span class="n">rhs</span><span class="p">]);</span>
+<span class="w">    </span><span class="c1">// ...</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>如果线程 <code>T1</code> 和 <code>T2</code> 没有交错执行，程序看起来一切正常；可一旦 <code>T1</code> 刚执行完 <code>lock(A)</code>、<code>T2</code> 恰好执行完 <code>lock(B)</code>，随后 <code>T1</code> 试图 <code>lock(B)</code> 等待 <code>T2</code> 释放，而 <code>T2</code> 试图 <code>lock(A)</code> 等待 <code>T1</code> 释放，双方就陷入了永久的循环等待。在五位哲学家的场景下，如果五个人同时举起左手的叉子，就会形成一个 5 节点的环形等待（广义的 ABBA 型死锁）。</p>
+<p>同学们在做操作系统实验拆分锁粒度（拆锁）时，非常容易写出 ABBA 型死锁；真实大型系统中的此类惨剧更是不计其数。不过正如前文所说，死锁在发现阶段还算“友好”——原本每秒疯狂刷屏打印 <code>"Philosopher is eating"</code> 的程序突然彻底静默，此时只需要挂上 <code>gdb</code> 查看各个线程的调用栈，往往很快就能定位死锁现场。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_11_20.avif" alt="ABBA 型死锁与哲学家就餐问题" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 ABBA 型死锁与哲学家就餐问题<br><a href="https://www.bilibili.com/video/BV1Jg96BjE68/?t=680" target="_blank" rel="noopener">回到原视频 (00:11:20)</a></p>
+</div>
+
+<div class="highlight"><pre><span></span><code>sequenceDiagram
+    participant T1 as "线程 T1"
+    participant LockA as "锁 A"
+    participant LockB as "锁 B"
+    participant T2 as "线程 T2"
+
+    Note over T1,T2: ABBA 型死锁交错时序
+    T1-&gt;&gt;LockA: mutex_lock(&amp;A) 成功持有 A
+    T2-&gt;&gt;LockB: mutex_lock(&amp;B) 成功持有 B
+    T1-&gt;&gt;LockB: 尝试 mutex_lock(&amp;B) -&gt; 阻塞等待 T2 释放
+    T2-&gt;&gt;LockA: 尝试 mutex_lock(&amp;A) -&gt; 阻塞等待 T1 释放
+    Note over T1,T2: 双方永久阻塞，无法继续推进
+</code></pre></div>
+
+<hr />
+<h2 id="3">3. 死锁产生的四个必要条件与破解之道</h2>
+<p><em>(参考时间: 00:12:25)</em></p>
+<p>随着早期操作系统和多线程程序的普及，开发者被各种死锁折磨得焦头烂额，于是研究者开始系统性地探究：死锁究竟为什么会发生？怎样才能避免？</p>
+<h3 id="1971-system-deadlocks">1971 年经典论文 <em>System Deadlocks</em></h3>
+<p>这里强烈推荐同学们去读一读 1971 年的经典综述论文 <a href="https://dl.acm.org/doi/10.1145/356586.356588"><em>System Deadlocks</em></a>（现在用豆包等 AI 工具辅助阅读论文非常方便）。论文写得极其平实，却极富洞察力。</p>
+<p>延续“线程 = 人、共享内存 = 物理世界、锁 = 桌上的钥匙”的类比——拿到钥匙的人才能进入临界区继续执行——论文给出了死锁产生的<strong>四个必要条件</strong>：</p>
+<ol>
+<li><strong>Mutual-exclusion（互斥）</strong>：一把钥匙只能被一个人拿到，拿到钥匙才能继续。</li>
+<li><strong>Wait-for（占有并等待）</strong>：拿到钥匙的人手里攥着钥匙不放，还想要拿更多的钥匙（例如 AA 死锁是把钥匙放进口袋还想再从桌上摸同一把，ABBA 是拿着 A 桌的钥匙还想拿 B 桌的钥匙）。</li>
+<li><strong>No-preemption（不可抢占）</strong>：不能强行抢走别人手里的钥匙。在自旋锁等互斥协议中，我们只能老老实实轮询等待对方释放，协议里压根没有“抢钥匙”的操作。</li>
+<li><strong>Circular-chain（循环等待）</strong>：线程之间形成了首尾相连的循环等待链。</li>
+</ol>
+<p>所谓<strong>“必要条件”</strong>，意思是这四个条件必须同时成立才会死锁——只要打破其中<strong>任意一条</strong>，死锁就不会发生。</p>
+<h3 id="_4">插曲：百度百科词条与中文语料质量观察</h3>
+<p><em>(参考时间: 00:15:20)</em></p>
+<p>说到这四个必要条件，每年课上我都会拿<a href="https://baike.baidu.com/item/%E6%AD%BB%E9%94%81/2196938">百度百科的“死锁”词条</a>出来调侃一番，总希望某一年它能改得好一点，结果到了 2026 年不仅没改进，而且这个经过“科普中国百科词条编写工作项目审核”的内容依然充满了断章取义与大空话：</p>
+<blockquote>
+<p>“理解了死锁的原因，尤其是产生死锁的四个必要条件，就可以最大可能地避免、预防和解除死锁。所以，在系统设计、进程调度等方面注意如何不让这四个必要条件成立，如何确定资源的合理分配算法，避免进程永久占据系统资源。此外，也要防止进程在处于等待状态的情况下占用资源。因此，对资源的分配要给予合理的规划。”</p>
+</blockquote>
+<p>这段话也许是从上世纪 70 年代某本教科书里零碎抄来的——在当时读过原文的语境下或许说得通，但放到今天却显得毫无实操信息量，就像有人站着说话不腰疼地说“注意如何不让它成立就行”，每一句似乎都挑不出语法错误，但作为计算机科学资料却极不客观、毫无营养。相比之下，Wikipedia 的死锁词条对四个必要条件的阐述就专业得多。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_17_30.avif" alt="百度百科词条与中文词元分析对比" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 百度百科词条与中文词元分析对比<br><a href="https://www.bilibili.com/video/BV1Jg96BjE68/?t=1050" target="_blank" rel="noopener">回到原视频 (00:17:30)</a></p>
+</div>
+
+<p>这也顺带反映了一个有趣的现象：<strong>中文互联网语料的“天崩开局”</strong>（让人不得不佩服 DeepSeek 在这种语料环境下还能训练得如此出色）。大语言模型的分词器（tokenizer）会将常见词甚至带标点空格的短语合并为一个词元（token）以压缩上下文长度、节省算力。我们用 <code>tiktoken</code> 统计了一下 GPT-4o 系列分词器中的最长纯中文词元（在总共三千多个长度 <code>&gt;= 2</code> 的纯中文 token 中）：
+- <code>o200k_base</code> 中最长的 10 字词元竟然是“微信公众号天天中彩票”和“日本毛X免费视频观看”；
+- <code>o200k_harmony</code> 中最长的 9 字词元则是“大发展有限公司官网”、“久久免费热在线精品”，以及唯一稍微正常一点的“给主人留下些什么吧”（这其实也来自早年博客底部的留言框模板）。</p>
+<p>可见早年预训练语料中充斥着大量垃圾广告与博客模板。所以我们在思考技术问题时，不能满足于百科式的空洞口号，必须像推理模型一样深挖底层原因。</p>
+<h3 id="_5">逐条解析：打破哪一条才真正可行？</h3>
+<p><em>(参考时间: 00:18:50)</em></p>
+<p>如果我们逐条推演“把四个必要条件分别取反（NOT）”，就会发现 <em>System Deadlocks</em> 之所以伟大，是因为推敲每一个条件几乎都打开了一个计算机系统研究的新分支：</p>
+<ol>
+<li><strong>打破 Mutual-exclusion —— <code>NOT(一把钥匙只能被一个人拿到)</code></strong></li>
+<li>这相当于直接颠覆了“锁”本身的定义：你不能再使用互斥锁了，必须对程序架构进行彻底重构。</li>
+<li>例如在哲学家就餐问题中，取消所有叉子锁，改为引入一个中心管理线程 <code>T_waiter</code>，引入消息传递原语 <code>send</code> / <code>receive</code>（虽然 <code>send</code>/<code>receive</code> 底层实现依然要用到锁，但一旦封装完毕，业务代码就不再直接操心锁），让所有线程只与 <code>T_waiter</code> 通信。这其实就是现代分布式系统中常见的 <strong>Master-Worker</strong> 架构。</li>
+<li><strong>打破 Wait-for —— <code>NOT(拿到钥匙的人还想要更多的钥匙)</code></strong></li>
+<li><strong>最简单粗暴的做法</strong>：“一把大锁保平安”。整个系统只有一张桌子、一把大锁，消除了多锁需求与 AA 重入，自然永远不会死锁——但并发性能极其低下，显然不是我们想要的。</li>
+<li><strong>理想化方案</strong>：在 C/C++ 等语言里引入类似于数据库事务的 <code>atomic { ... }</code> 关键字，要求里面的代码要么仿佛“Stop the world”一样全部执行完，要么一下都没执行（all-or-nothing 语义）。但<strong>事务内存（Transactional Memory）</strong>在工程上极难实现，尤其是当代码里包含系统调用时——系统调用就像泼出去的水，根本无法收回！（不过在 AI 时代，这个困难但优雅的方向或许会重新兴起。）</li>
+<li><strong>打破 No-preemption —— <code>NOT(不能抢别人的钥匙)</code></strong></li>
+<li>强行把别人的锁抢过来意味着混乱：对方已经改了一半状态（比如两次 <code>sum++</code> 刚做完一次），你要把它“从房间里踹出去”，就必须能<strong>回滚（rollback）</strong>持有锁线程已经对系统产生的所有副作用（side effects）。</li>
+<li>这条路同样绕回了极其难以实现的 <strong>Transactional Memory</strong>。</li>
+<li><strong>打破 Circular-chain —— <code>NOT(形成循环等待)</code></strong></li>
+<li>虽然大家直觉上觉得“循环等待”就是死锁本身，但仔细权衡上述四条路径就会发现：<strong>不形成循环等待（Lock Ordering）比前面三个方案都要实用得多</strong>。</li>
+</ol>
+<div class="highlight"><pre><span></span><code>graph TD
+    D["死锁四个必要条件"] --&gt; C1["1. Mutual-exclusion 互斥"]
+    D --&gt; C2["2. Wait-for 占有并等待"]
+    D --&gt; C3["3. No-preemption 不可抢占"]
+    D --&gt; C4["4. Circular-chain 循环等待"]
+
+    C1 --&gt; S1["架构彻底重构: 消息传递 / Master-Worker"]
+    C2 --&gt; S2["一把大锁性能差 / Transactional Memory 极难实现"]
+    C3 --&gt; S3["需回滚副作用 / 同样指向 Transactional Memory"]
+    C4 --&gt; S4["Lock Ordering 全局锁序: 工程上最实用"]
+</code></pre></div>
+
+<hr />
+<h2 id="4-lock-ordering-harness-engineering">4. 在代码中避免死锁：Lock Ordering 与 Harness Engineering</h2>
+<p><em>(参考时间: 00:24:01)</em></p>
+<h3 id="lock-ordering">Lock Ordering 的原理与正确性证明</h3>
+<p><em>(参考时间: 00:24:05)</em></p>
+<p>如何在实际系统中打破循环等待？答案是 <strong>Lock Ordering（锁顺序）</strong>。</p>
+<p>在任意时刻，系统中的锁总是有限的。如果我们给系统里所有的锁编上号，并强制要求所有线程必须<strong>严格按照编号从小到大的顺序</strong>来获取锁（上一讲在哲学家就餐中让某一位哲学家反过来先拿右手叉子、再拿左手叉子，本质上就是满足了全局锁序），就能彻底消灭 ABBA 型死锁。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_25_30.avif" alt="Lock Ordering 证明示意" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Lock Ordering 证明示意<br><a href="https://www.bilibili.com/video/BV1Jg96BjE68/?t=1530" target="_blank" rel="noopener">回到原视频 (00:25:30)</a></p>
+</div>
+
+<p><strong>为什么 Lock Ordering 一定是对的？（Proof Sketch）</strong>
+假设系统中只有有限把锁 <code>1, 2, ..., n</code>，且所有线程都严格按递增顺序申请锁。那么在任意时刻，只要还有线程持有锁，整个系统中<strong>必定存在至少一个线程 <code>T_max</code>，它手上正拿着当前所有被持有锁中编号最大的那一把</strong>。
+- 由于 <code>T_max</code> 接下来如果要继续申请锁，只能申请比当前手中这把锁编号更大的锁——而那些更大编号的锁此时必定全都是空闲的（否则最大的就不是它手里的这把）！
+- 因此，<code>T_max</code> 绝对不可能被任何其他线程阻塞，它 100% 可以继续往下运行，并在完成临界区操作后最终释放自己持有的所有锁（当然前提是没有忘记 <code>unlock</code> 的低级错误）。
+- 随后，又会出现新的“持有当前最大编号锁”的线程继续推进，系统永远不会陷入全体停滞的死锁。</p>
+<p>更进一步，这个证明还可以自然推广到 <strong>Lock Group（锁组）</strong>：哪怕你无法给所有锁排成一条绝对线性序，只要把锁分成若干组并规定组间必须按组号从小到大加锁（同时保证每个小组内部没有 ABBA），同样能确保总有一个线程拿着“组号最大”的锁继续前进。</p>
+<p>当然，从静态程序分析的角度来看，要自动证明任意一段代码绝对不会死锁是极其困难的。根据 <strong>Rice's Theorem（莱斯定理）</strong>，判断程序的任何非平凡（non-trivial）语义性质都是图灵完备（不可判定）的——比如你在两次加锁之间嵌入一段“验证哥德巴赫猜想是否成立、成立才解锁”的代码，若能判定它死不死锁，就等价于证明了哥德巴赫猜想。</p>
+<h3 id="linux">Linux 内核中的实践与困境</h3>
+<p><em>(参考时间: 00:27:20)</em></p>
+<p>在真实的大型系统如 Linux 内核中，Lock Ordering 得到了极为广泛的应用。以内存管理子系统 <a href="https://elixir.bootlin.com/linux/latest/source/mm/rmap.c"><code>mm/rmap.c</code></a> 为例，文件开头就用大段注释明确写明了各类锁的获取层级与顺序（同学们也可以试着用 Claude Code 等工具去阅读并梳理内核里的锁规则）。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_27_35.avif" alt="Linux 内核 mm/rmap.c 锁顺序注释" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Linux 内核 mm/rmap.c 锁顺序注释<br><a href="https://www.bilibili.com/video/BV1Jg96BjE68/?t=1655" target="_blank" rel="noopener">回到原视频 (00:27:35)</a></p>
+</div>
+
+<p>然而，Linux 内核文档 <a href="https://www.kernel.org/doc/html/latest/kernel-hacking/locking.html"><em>Unreliable Guide to Locking</em></a> 却给出了一段非常清醒、甚至带点自嘲的工程反思：</p>
+<blockquote>
+<p>教科书会告诉你，只要总是按相同的顺序加锁，就永远不会遇到这种死锁。但实践会告诉你，这种方法<strong>无法扩展（doesn't scale）</strong>：当我新创建一把锁时，我对整个内核的了解根本不足以判断它该放在那 <strong>5000 把锁的庞大层级体系</strong>中的哪一个位置。</p>
+<p><strong>最好的锁是完全封装起来的（encapsulated）</strong>：它们绝不暴露在头文件中，也绝不在持锁期间调用同一文件之外的任何非平凡函数。你通读这段代码就能一眼确定它绝不会死锁，因为它在持有这把锁时从不尝试去拿另一把锁（即总在调用链的“叶子”上使用）。调用你代码的人甚至不需要知道你内部用了锁。</p>
+</blockquote>
+<p>此外，EuroSys '19 的著名论文 <a href="https://dl.acm.org/doi/10.1145/3302424.3303948"><em>LockDoc</em></a> 对内核进行了实证审计，发现了一个令人触目惊心的事实：<strong>“在所有有文档明确记录了加锁规则的变量中，仅有 53% 在实际代码访问时真正一致地持有了规定的锁。”</strong></p>
+<p>为什么会这样？因为人类程序员的“上下文窗口”是有限的！你改了代码并跑通了测试，却忘了一个月前曾在另一个文件或注释里写过加锁约定，文档和实现就这样发生了漂移。（不过好消息是，如今拥有超长上下文的大语言模型能够把整个项目关联文件一并读入修改，这种文档与代码脱节的尴尬或许正在成为历史。）</p>
+<h3 id="harness-engineering">软件工程的本质：Harness Engineering（驾驭工程）</h3>
+<p><em>(参考时间: 00:29:50)</em></p>
+<p>即便有了大语言模型，Bug 依然不会凭空消失——既没有人能阻止人类程序员写出死锁，也没有人能阻止 AI 写出死锁。最近业界非常流行一个词叫 <strong>Harness Engineering（驾驭工程）</strong>，原意是指如何驾驭 AI Agent 写出可靠软件；但这里我故意把主谓倒过来：<strong>软件工程的本质，其实就是 Harness Engineering。</strong></p>
+<p>大型软件系统设计有一条最核心的原则：<strong>做最坏的假设，做最防御性的编程（Defensive Programming）</strong>。</p>
+<p>这意味着不管三七二十一，系统首先要假设“你写的代码永远是错的”，只有当你竭尽所能做完各种校验仍找不出问题时，才勉强相信它“大概是对的”。绝对不能沿用“过了样例能编译就交 OJ”的坏习惯。在防止死锁与资源泄漏方面，最基础的防御性编程实践包括：</p>
+<ol>
+<li><strong>C 语言中的 <code>goto release</code> 模式</strong> <em>(参考时间: 00:31:24)</em>：
+   在 C 函数中随意写 <code>return</code> 是非常危险的——栈帧一旦销毁，锁还占着、申请的 buffer 还没释放，就会导致死锁或内存泄漏。Linux 内核普遍采用统一的 <code>goto release</code> 出口，在结尾集中检查并释放所有资源，确保任何路径退出都能安全清理。</li>
+<li><strong>C++ 与 Rust 的核心范式：RAII</strong> <em>(参考时间: 00:32:54)</em>：
+   即 <em>Resource Acquisition Is Initialization</em>。在代码块作用域内构造一个局部锁管理对象，编译器会保证无论代码是通过正常执行、<code>return</code> 还是异常离开该作用域，析构函数都一定会被调用（构造时 <code>acquire</code>，析构时 <code>release</code>），彻底杜绝“上了锁忘记解”。</li>
+</ol>
+<h3 id="ld_preload-lockdep">自动化防线：利用 <code>LD_PRELOAD</code> 实现 <code>lockdep</code></h3>
+<p><em>(参考时间: 00:34:44)</em></p>
+<p>但更彻底的 Harness Engineering 还要做更坏的假设：<strong>没有任何一个程序员（以及 AI）是信得过的。</strong></p>
+<p>为什么强调这一点？因为并发 Bug 最致命的地方在于它的低概率性。假设你的 ABBA 死锁在 <strong>99.99999%</strong> 的常规执行中都是先 A 后 B，唯独在一条极罕见的路径（例如恰好在持锁 <code>A</code> 时按下了 <code>Ctrl+C</code> 触发先 B 后 A）才会出事，而 <code>lock(A); ...; lock(B);</code> 的窗口期可能只占总执行时间的 0.001%。你在本地做 100 万次压力测试都相安无事，可一旦产品上线面对 <strong>1 亿名用户</strong>，每天都会有人撞上这个窗口，导致全网服务卡死中断。</p>
+<p>因此，我们不能等死锁真的发生才去救火，而应该在开发测试阶段就把<strong>潜在的锁顺序冲突</strong>直接揪出来：</p>
+<ol>
+<li><strong>日志审计思路</strong>：利用此前讲过的 <code>LD_PRELOAD</code> 动态链接拦截黑魔法，覆盖系统原有的 <code>pthread_mutex_lock</code> 和 <code>pthread_mutex_unlock</code>。每次加解锁时像 <code>strace</code> 一样打印日志，通过管道交给检查脚本：
+   <code>bash
+   LD_PRELOAD=./locktrace.so ./a.out | python3 check.py</code></li>
+<li><strong>实时构图检测 <code>lockdep</code></strong>：与其离线管道处理，不如一边运行一边检测。维护一个以“锁”为顶点、记录持锁先后顺序的有向图（邻接矩阵）：</li>
+<li>当某线程已持有锁 <code>A</code>、又新获取锁 <code>B</code> 时，就在图中添加一条有向边 <code>A -&gt; B</code>；</li>
+<li>加边前检查图中是否因此形成了<strong>有向环</strong>（如已有 <code>B -&gt; A</code> 或更长环路），一旦成环立即报错！</li>
+<li>注意：理论上某些跨线程先序关系（如主线程先 <code>A</code> 后 <code>B</code>、然后 <code>spawn</code> 子线程先 <code>B</code> 后 <code>A</code>）在严格同步下并不会真死锁，但为了避免给后续代码复用和程序员心智带来巨大负担，依然应当一刀切地禁止任何锁序成环。</li>
+</ol>
+<div class="highlight"><pre><span></span><code>graph TD
+    App["待测程序调用 pthread_mutex_lock(&amp;B)"] --&gt; Hook["LD_PRELOAD 拦截 (lockdep.so)"]
+    Hook --&gt; Check{"当前线程已持有锁 A?"}
+    Check -- "否" --&gt; Record["记录线程持有锁 B"]
+    Check -- "是" --&gt; Edge["检查/添加有向边 A -&gt; B"]
+    Edge --&gt; Cycle{"锁依赖图中是否成环?"}
+    Cycle -- "是" --&gt; Report["立即报告潜在 ABBA 死锁风险!"]
+    Cycle -- "否" --&gt; RealLock["调用原 libc pthread_mutex_lock"]
+    Record --&gt; RealLock
+</code></pre></div>
+
+<p>课堂上我们现场演示了借助 Vibe Coding 实现的 <a href="https://jyywiki.cn/OS/demos/concurrency/lockdep"><code>locktrace</code> 与 <code>lockdep</code></a>：
+- 对正常的 64 线程 100 轮加锁测试程序，挂载 <code>lockdep</code> 运行没有任何报警；
+- 对存在隐患的哲学家就餐程序，单独直接运行多次时，有时瞬间死锁卡住，有时却能“幸运地”正常退出（就像同学们做 <code>malloc</code> 实验时哪怕压力测试跑对了一百万次，依然可能遗漏某条罕见路径）；
+- 但只要挂载 <code>LD_PRELOAD=./lockdep.so</code>，无论这次调度有没有真正撞上死锁，它<strong>每一次都能准确抓出潜在的 ABBA 循环等待并报错</strong>。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_41_20.avif" alt="LD_PRELOAD 与 lockdep 检测潜在死锁演示" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 LD_PRELOAD 与 lockdep 检测潜在死锁演示<br><a href="https://www.bilibili.com/video/BV1Jg96BjE68/?t=2480" target="_blank" rel="noopener">回到原视频 (00:41:20)</a></p>
+</div>
+
+<hr />
+<h2 id="5-data-race">5. 数据竞争（Data Race）：不上锁的代价</h2>
+<p><em>(参考时间: 00:42:30)</em></p>
+<p>既然加锁这么容易写出死锁，有人可能会灵机一动：打破死锁的第一个条件——我干脆<strong>永远不上锁</strong>，不就彻底不会死锁了吗？</p>
+<p>一旦不上锁，你将立刻迎面撞上一个更棘手、更危险的并发 Bug——<strong>数据竞争（Data Race）</strong>。</p>
+<h3 id="_6">定义与后果</h3>
+<p>什么是数据竞争？它的定义非常精确：<strong>不同的线程同时访问同一块内存，并且至少有一个是写操作。</strong></p>
+<p>为什么必须“至少有一个是写”？因为如果线程 <code>T1</code> 和 <code>T2</code> 都只是去读同一个共享变量 <code>x</code>（且此时没有写操作），只要之前的数据已经稳定写入，两个线程一定能读到完全相同的值，不会产生歧义。可一旦至少有一个线程在写，两个线程就开始“赛跑（race）”：
+- <strong>读与写竞争</strong>：谁跑得快、谁跑得慢，直接决定了读线程读到的是旧值 <code>0</code> 还是新值 <code>1</code>，程序瞬间出现<strong>非确定性（non-deterministic）</strong>结果——甚至在弱内存模型（Weak Memory Model）下还会出现更加反直觉的乱序现象；
+- <strong>写与写竞争</strong>：<code>T1</code> 写 <code>x = 1</code>、<code>T2</code> 写 <code>x = 2</code>，跑得快的线程写入的值反而会被慢一步的线程直接覆盖丢失！</p>
+<p>事实上，前面课程中几乎所有经典并发案例都涉及数据竞争：Alipay（支付宝）的余额判断与扣减、<code>sum++</code> 计数器、乃至 Peterson's protocol 中的“贴名字”和“举旗子”。</p>
+<p>当一个变量可能因为执行快慢而出现多种取值时，理解程序的难度就会呈指数级暴涨。更可怕的是不同编程语言对它的态度：
+- <strong>C / C++</strong>：为了兼容各种硬件体系结构与激进的编译器优化，直接把 Data Race 定义为 <strong>Undefined Behavior（UB，未定义行为）</strong>——“用了就是你的错”。在 C/C++ 里，未定义行为意味着发生任何灾难都是合法的：内存损坏可能导致 <code>PC</code> 跳转到攻击者注入的代码，甚至“如果电脑连着核弹发射器，把核弹发射出去”在语言规范上也是允许的！
+- <strong>Java (Java Memory Model)</strong>：相对更加负责，试图为 Data Race 划定可能的行为边界（例如保证即使存在竞争，也不会让未写入过的神秘数字 <code>42</code> 凭空出现），给出一个最小的安全保底，避免出现 C/C++ 那种灾难性的安全漏洞。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_45_35.avif" alt="数据竞争导致非确定性结果与 UB" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 数据竞争导致非确定性结果与 UB<br><a href="https://www.bilibili.com/video/BV1Jg96BjE68/?t=2735" target="_blank" rel="noopener">回到原视频 (00:45:35)</a></p>
+</div>
+
+<h3 id="data-race">为什么现实中总有人写出 Data Race？</h3>
+<p><em>(参考时间: 00:47:00)</em></p>
+<p>大家看到 <code>sum++</code> 不上锁可能会笑：“我怎么会蠢到忘记给共享变量上锁呢？”不要笑，真实系统里几乎所有的数据竞争 Bug，归根结底都是下面这两种情况的变种：</p>
+<p><strong>Case 1：上错了锁</strong></p>
+<div class="highlight"><pre><span></span><code><span class="kt">void</span><span class="w"> </span><span class="nf">T_1</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">mutex_lock</span><span class="p">(</span><span class="o">&amp;</span><span class="n">A</span><span class="p">);</span><span class="w"> </span><span class="n">sum</span><span class="o">++</span><span class="p">;</span><span class="w"> </span><span class="n">mutex_unlock</span><span class="p">(</span><span class="o">&amp;</span><span class="n">A</span><span class="p">);</span><span class="w"> </span><span class="p">}</span>
+<span class="kt">void</span><span class="w"> </span><span class="nf">T_2</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">mutex_lock</span><span class="p">(</span><span class="o">&amp;</span><span class="n">B</span><span class="p">);</span><span class="w"> </span><span class="n">sum</span><span class="o">++</span><span class="p">;</span><span class="w"> </span><span class="n">mutex_unlock</span><span class="p">(</span><span class="o">&amp;</span><span class="n">B</span><span class="p">);</span><span class="w"> </span><span class="p">}</span>
+</code></pre></div>
+
+<p>两边看起来都认真加了锁实现“互斥”，实际上锁的根本不是同一把锁（比如复杂链表的结构修改需要同时锁住当前节点以及 <code>prev</code>、<code>next</code> 节点，却只锁了其中一个），照样发生 Data Race。</p>
+<p><strong>Case 2：忘记上锁</strong></p>
+<div class="highlight"><pre><span></span><code><span class="kt">void</span><span class="w"> </span><span class="nf">T_1</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">mutex_lock</span><span class="p">(</span><span class="o">&amp;</span><span class="n">A</span><span class="p">);</span><span class="w"> </span><span class="n">sum</span><span class="o">++</span><span class="p">;</span><span class="w"> </span><span class="n">mutex_unlock</span><span class="p">(</span><span class="o">&amp;</span><span class="n">A</span><span class="p">);</span><span class="w"> </span><span class="p">}</span>
+<span class="kt">void</span><span class="w"> </span><span class="nf">T_2</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">sum</span><span class="o">++</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+</code></pre></div>
+
+<p>在主路径上记得上锁，却在某个犄角旮旯的罕见分支（比如错误处理路径或异步 <code>Ctrl+C</code> 信号处理函数）忘了这把锁，直接酿成未定义行为。（当然，如今 AI 大脑非常清醒，你把代码交给 AI 仔细审计哪几个是共享变量、该上什么锁，它往往一行加锁解锁就能神奇地修好那些过去让学生头疼半天的并发实验 Bug。）</p>
+<h3 id="data-race-rcu">令人拍案叫绝的真实案例：栈上的 Data Race 与 RCU 的诞生</h3>
+<p><em>(参考时间: 00:49:45)</em></p>
+<p>如果仅仅停留在背诵“不同线程同时读写同一内存”的定义，就像读百度百科一样缺乏体感。实际上，“同一内存”和“访问”远比你想象的隐蔽：
+- <strong>“内存”可以是地址空间中的任何位置</strong>：全局变量、堆区 <code>malloc</code> 分配的内存，甚至可以是<strong>线程的栈（Stack）</strong>！
+- <strong>“访问”可以是任何代码</strong>：可能在你自己的代码里，可能在别人写的库函数里，甚至可能是你从未留意的<strong>一行底层汇编 <code>iret</code> 指令</strong>！</p>
+<p>我过去在《操作系统》课的实验室里，就曾埋下过一个与学生代码和框架代码联动的“最高光时刻 Bug”。实验要求实现一个支持多处理器的操作系统内核。大家本来写得好好的，可一旦允许把一个线程从 CPU1 迁移调度到 CPU2 上执行，系统就会发生神秘的重启：
+- 问题根源在于，x86 架构的框架代码在中断返回时，需要借用目标线程的栈——通过一条 <code>iret</code> 指令从线程栈上弹出 <code>PC</code> 等寄存器状态，才能真正恢复执行。
+- 诡异的是，<strong>在 <code>iret</code> 这条指令完全执行完毕之前，该线程的调度数据结构就已经被放到了全局队列上</strong>（即便你用锁保护了调度队列也没用，因为执行 <code>iret</code> 之前绝不能持有任何锁！）。
+- 一旦解锁，CPU2 就可能立刻把该线程抢过去调度运行，开始使用这根栈；而此时 CPU1 上的 <code>iret</code> 还没来得及从这根栈上完成弹出——于是两个 CPU 在同一根栈上发生了惊心动魄的 <strong>Data Race</strong>！</p>
+<p>要彻底解决这个 Bug 极其困难：你必须确保 CPU1 完成一次完整的线程上下文切换后，CPU2 才能安全地把线程重新调度起来。而沿着这条思路走下去，<strong>你就直接发明了 Linux 内核中最负盛名的无锁读取同步机制——Read-Copy-Update（RCU）</strong>（Linux 内核花了大约十年才把大量传统锁逐步迁移到 RCU 上）。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_51_50.avif" alt="数据竞争的两种常见错误与栈上竞争分析" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 数据竞争的两种常见错误与栈上竞争分析<br><a href="https://www.bilibili.com/video/BV1Jg96BjE68/?t=3110" target="_blank" rel="noopener">回到原视频 (00:51:50)</a></p>
+</div>
+
+<h3 id="threadsanitizer-tsan">自动化检测：ThreadSanitizer (TSan) 与课堂现场排障</h3>
+<p><em>(参考时间: 00:53:47)</em></p>
+<p>既然 Data Race 如此隐蔽，我们依然要用 Harness Engineering 的思维来自动捕捉它。不过检查 Data Race 比实现 <code>lockdep</code> 复杂得多：即使两次冲突的 <code>sum++</code> 在时间上隔得很远、没有在同一次运行中撞车，我们也希望直接报警。</p>
+<p>为此，我们需要同时拦截记录所有 <code>lock</code>/<code>unlock</code> 事件，以及所有的内存 <code>load</code>/<code>store</code> 事件，构建一张 <strong>Happens-Before 关系图</strong>：
+- 在同一个线程内部，所有指令事件按执行顺序构成全序（total order）；
+- 在不同线程之间，同一把锁的 <code>unlock</code> 操作 <strong>happens-before</strong> 下一次其他线程对这把锁的 <code>lock</code> 操作。
+- 只要能在这张图里找到两个针对同一内存地址的访问（至少一个是写），且它们之间<strong>不存在任何一条 happens-before 有向路径</strong>，就抓出了一个 <strong>happens-before race</strong>！</p>
+<div class="highlight"><pre><span></span><code>graph TD
+    subgraph "线程 T1"
+        W1["write sum (无锁保护)"] --&gt; L1["lock(A)"]
+        L1 --&gt; W2["write sum"]
+        W2 --&gt; U1["unlock(A)"]
+    end
+    subgraph "线程 T2"
+        L2["lock(A)"] --&gt; W3["write sum"]
+        W3 --&gt; U2["unlock(A)"]
+    end
+    U1 -. "happens-before 同步边" .-&gt; L2
+    W1 -. "无 happens-before 路径 -&gt; 报 Data Race!" .-&gt; W3
+</code></pre></div>
+
+<p>这正是工业级工具 <strong>ThreadSanitizer (TSan)</strong> 的核心原理（当然 TSan 也不是万能的，要检测某条分支上的 race，依然需要测试调度能实际走到那段代码）。</p>
+<p>课堂上我们准备了一个故意在 1/10 概率路径上漏掉加锁的 <code>race.c</code>（<a href="https://jyywiki.cn/OS/demos/concurrency/tsan">TSan 演示</a>），只需在命令里告诉 AI“用 race detector 编译并运行它”，AI 立刻就想到了加上 <code>-fsanitize=thread</code> 编译参数。有意思的是，由于课堂演示机器是一台 ARM 架构的树莓派，TSan 运行时报错不支持当前内核的虚拟地址布局。我们顺势围观了 AI 专家（DeepSeek V4 Pro）令人惊叹的现场排障过程：
+1. 先尝试关闭地址空间随机化（ASLR）重跑；
+2. 失败后尝试用 <code>qemu</code> 用户态模拟绕过；
+3. 再失败后自动换用 <code>clang</code> 编译并注释解释“Clang 的 TSan 运行时可能兼容性更好”；
+4. 接着甚至尝试修改页大小（page size）和静态链接编译……</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_58_15.avif" alt="ThreadSanitizer 现场演示与排障" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 ThreadSanitizer 现场演示与排障<br><a href="https://www.bilibili.com/video/BV1Jg96BjE68/?t=3495" target="_blank" rel="noopener">回到原视频 (00:58:15)</a></p>
+</div>
+
+<p>（在常规的 x86 机器上，<code>-fsanitize=thread</code> 可以直接一行命并精准报出 data race 所在行号；原本我还拍脑袋想用 QEMU User Mode 现场 trace 内存访问配 <code>LD_PRELOAD</code> 来手搓一个教学版 TSan，结果在树莓派上编译 QEMU 时直接把机器编译过热死机了，只得作罢。）</p>
+<p>看着 AI 一步步熟练地调动我都不太熟悉的 ARM 底层知识去排障，我不禁感慨：<strong>Intelligence is cheap。</strong> 过去，能够把程序本身当成分析对象——无论是写 <code>lockdep</code>、TSan，还是像 Linux 内核里抓出无数内存越界的 AddressSanitizer（ASan）——是极少数系统程序员一砖一瓦打磨出来的看家本领；而如今几乎被“抄了家底”，只要你有这个概念，Agent Swarm 协同工作就能帮你把工具搭出来。对在座各位从大模型时代第一天就上手使用它们的同学而言，理解 AI 的能力与边界、学会用 Harness Engineering 驾驭它，正是未来站稳脚跟的关键红利。</p>
+<hr />
+<h2 id="6-aside-bugtherac-25">6. Aside：伤人性命的并发 Bug——Therac-25 医疗事故</h2>
+<p><em>(参考时间: 01:02:36)</em></p>
+<p>说数据竞争是未定义行为或许还不够震撼，下面讲一个计算机历史上真正“伤人性命”的并发 Bug——<strong>“Killed by a Machine”：Therac-25 事件（1985–1987）</strong>。</p>
+<p>Therac-25 是一台高能医用放射治疗仪，能够将多束高能射线精准聚焦到患者体内病变位置进行灼烧治疗，并由一个事件驱动的并发控制系统控制。然而，一个并发 Bug 导致了至少 <strong>6 名患者因接受过量致命辐射而死亡</strong>。</p>
+<h3 id="vibe-coding">故障机制与 Vibe Coding 模拟器演示</h3>
+<p>Therac-25 有两种工作模式：
+- <strong>Electron (Low) Mode</strong>：低剂量电子束模式，用于前期定位或浅层治疗，不需要遮挡；
+- <strong>X-Ray (High) Mode</strong>：高能 X 射线模式，能量极高，必须将一块叫做 <strong>beam flattener</strong>（射线展平器/防护部件）的机械装置移动到射线源下方以控制进入人体的辐射剂量。</p>
+<p>系统必须时刻满足一条性命攸关的安全不变式（Assertion）：</p>
+<div class="highlight"><pre><span></span><code><span class="k">assert</span> <span class="n">mode</span> <span class="ow">in</span> <span class="p">[</span><span class="n">Electron</span><span class="p">(</span><span class="n">Low</span><span class="p">),</span> <span class="n">XRay</span><span class="p">(</span><span class="n">High</span><span class="p">)]</span>
+<span class="k">assert</span> <span class="n">beam_flattener</span> <span class="ow">in</span> <span class="p">[</span><span class="n">On</span><span class="p">,</span> <span class="n">Off</span><span class="p">]</span>
+<span class="k">assert</span> <span class="ow">not</span> <span class="p">(</span><span class="n">mode</span> <span class="o">==</span> <span class="n">XRay</span><span class="p">(</span><span class="n">High</span><span class="p">)</span> <span class="ow">and</span> <span class="n">beam_flattener</span> <span class="o">==</span> <span class="n">Off</span><span class="p">)</span>
+</code></pre></div>
+
+<p>为了让大家直观复现当年的悲剧，我用纯 Vibe Coding（没有手写一行代码——在 Content-as-Code 时代，生成教具甚至 3D 打印辅助工具都前所未有地简单）制作了一个 <a href="https://jyywiki.cn/OS/demos/concurrency/therac-25">Therac-25 模拟器</a>：</p>
+<ol>
+<li>当操作员在 <strong>Electron (Low)</strong> 模式下切换到 <strong>X-Ray (High)</strong> 模式时，机器开始以机械方式移动 <code>beam_flattener</code>——这个异步过程大约需要 <strong>8 秒</strong> 才能到位。</li>
+<li>此时如果操作员手速很快，误操作切回了 <strong>Electron</strong> 模式，紧接着又迅速切换回 <strong>X-Ray</strong> 模式；</li>
+<li>系统检测到当前处于高能模式但 <code>beam_flattener</code> 尚未到位，触发了安全断言失败，屏幕弹出报错 <strong><code>Malfunction 54</code></strong> 并进入治疗暂停（<code>Treatment Pause</code>）。</li>
+<li>坏就坏在——就像大家日常用的烂软件一天到晚弹错一样，这台机器平日也频繁报错，操作员早已习惯了无视警报、下意识按下 <strong><code>Continue</code></strong> 键！</li>
+<li>按下 <code>Continue</code> 后，机器竟直接在 <code>beam_flattener</code> 仍在移动、根本没有遮挡住射线源的情况下开启照射。据幸存患者回忆，治疗瞬间感到了剧烈的灼烧感，随后便因致命的辐射过量而陆续离世。</li>
+</ol>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_06_08.avif" alt="Therac-25 模拟器触发 Malfunction 54 并发 Bug" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Therac-25 模拟器触发 Malfunction 54 并发 Bug<br><a href="https://www.bilibili.com/video/BV1Jg96BjE68/?t=3968" target="_blank" rel="noopener">回到原视频 (01:06:08)</a></p>
+</div>
+
+<div class="highlight"><pre><span></span><code>sequenceDiagram
+    participant Op as "操作员"
+    participant UI as "控制软件"
+    participant Mech as "机械臂 (beam_flattener)"
+    participant Beam as "射线源"
+
+    Op-&gt;&gt;UI: 从 Electron 切换到 X-Ray (High)
+    UI-&gt;&gt;Mech: 异步指令: 移入 flattener (需时 ~8s)
+    Note over Mech: 正在缓慢移动中...
+    Op-&gt;&gt;UI: 8s 内误切回 Electron，再迅速切回 X-Ray
+    UI-&gt;&gt;UI: 检测断言失败 -&gt; 弹出 Malfunction 54 (暂停)
+    Op-&gt;&gt;UI: 习惯性按下 Continue
+    UI-&gt;&gt;Beam: 未等待机械到位即开启高能照射!
+    Note over Beam,Mech: XRay(High) 且 flattener 未就位 -&gt; 致命过量辐射
+</code></pre></div>
+
+<h3 id="_7">“软件定义”时代的安全隐忧</h3>
+<p>为什么会出现这种惨剧？因为<strong>软件是物理世界在信息世界中的投影，而这个投影往往是有损的</strong>。系统里虽然有模式变量、有照射状态变量，却没有在并发逻辑中对 <code>beam_flattener</code> 真实的物理异步移动状态做好完整的同步建模。</p>
+<p>更令人唏嘘的是，在更早期的型号 <strong>Therac-20</strong> 上其实也存在类似的逻辑缺陷，但 Therac-20 采用的是纯硬件<strong>电路互锁（interlock）</strong>来强制执行上述安全断言——一旦条件不满足，电路直接硬停机，必须物理重启，根本不给操作员按 <code>Continue</code> 的机会。而到了“软件定义一切”的 Therac-25，为了省成本把电路互锁替换成了软件控制，结果就出了人命。</p>
+<p>这甚至还不是 Therac-25 最后一个杀人的 Bug。在修复了 <code>Malfunction 54</code> 之后，它又暴露出另一个极隐蔽的竞争条件：如果操作员恰巧在内部计数器溢出（counter overflow）的那个瞬间发送指令，机器就会直接跳过部分射线附件的配置！直到最后，厂商不得不退回使用独立的硬件安全监控电路——只要检测到过大剂量照射就强制物理断电停机。</p>
+<p>放到今天，在自动驾驶、具身智能（Embodied AI）全面拥抱“软件定义”的时代，底线安全只会变得越来越难：比如智能驾驶遇到疑似风险时，AI 到底该不该一脚猛刹车？猛刹保住了安全底线，但在高速正常行驶中误刹一次就会变成“碰撞级”体验。只顾着局部代码 Review 而忽视全局并发系统状态的代价，在物理世界里可能是无法挽回的。</p>
+<hr />
+<h2 id="7">7. 都上锁不就没有数据竞争了吗？——原子性违反与顺序违反</h2>
+<p><em>(参考时间: 01:09:29)</em></p>
+<p>既然不上锁会有 Data Race，那我们把每次共享内存访问都老老实实加上锁不就万事大吉了吗？</p>
+<p>比如每次执行 <code>sum++</code> 前都 <code>lock(A)</code>、执行完 <code>unlock(A)</code>。这样做确实能消除所有 Data Race 和弱内存模型问题——但这不过是<strong>掩耳盗铃</strong>，并发程序依然会错！</p>
+<h3 id="_8">认知根源与“后果自负”的并发原语</h3>
+<p><em>(参考时间: 01:10:03)</em></p>
+<p>回过头反思 Therac-25 的教训：为什么人脑这么容易犯错？因为作为 <strong>sequential creature</strong>，大家从大一学写函数第一天起，就默认“函数调用是天然同步的”，而且自带 <strong>all-or-nothing 的原子性</strong>——把控制流交给函数，它一定会把事办妥再带着结果回来（其实老师甚至都没刻意教过“函数是同步的”，这完全是人的肌肉记忆）。</p>
+<p>如果 Therac-25 的模式切换真像函数调用那样瞬间同步完成，它就绝不会出事。但现实世界和并发系统偏偏充满了异步语义——切换指令下发后“在未来某个时刻才生效”，可人的直觉却总以为它“立即生效”（唯有无副作用的纯函数才不存在这类并发麻烦）。</p>
+<p>再加上现有的底层并发控制机制——无论是用互斥锁（<code>lock</code>/<code>unlock</code>）保证原子性，还是用条件变量/信号量（<code>wait</code>/<code>signal</code>）保证同步——全都是<strong>“后果自负”</strong>的机制：你漏锁了、少等了，程序就默默出错。正如著名论文 <a href="https://dl.acm.org/doi/10.1145/1065010.1065042"><em>Threads Cannot Be Implemented as a Library</em></a> 所指出的，把并发完全丢给底层线程库极易让程序员搬起石头砸自己的脚；长远来看，我们需要用更高层的语言抽象或编译器（以及如今的 AI 辅助生成更安全的并发模式）来彻底杜绝搬起石头砸脚的机会。</p>
+<h3 id="asplos-08-learning-from-mistakes">ASPLOS '08 实证研究：<em>Learning from mistakes</em></h3>
+<p><em>(参考时间: 01:14:27)</em></p>
+<p>那么现实中的顶尖程序员用起锁和条件变量来，到底用得对不对呢？2008 年发表于 ASPLOS 的经典论文 <a href="https://dl.acm.org/doi/10.1145/1346281.1346323"><em>Learning from mistakes — A comprehensive study on real world concurrency bug characteristics</em></a>（该论文在 2018 年荣获了极具分量的 Most Influential Paper Award）做了一次扎实的数据统计。</p>
+<p>研究者调研了当时最顶级的一批开源项目（包括 MySQL、Apache、Mozilla——要知道 Rust 和 Firefox 就是从 Mozilla 走出来的顶流团队——以及 OpenOffice）中的 <strong>105 个真实并发 Bug</strong>，统计得出了一个惊人的结论：</p>
+<blockquote>
+<p><strong>在所有非死锁的并发 Bug 中，高达 97% 都是原子性违反（Atomicity Violation, AV）或顺序违反（Order Violation, OV）！</strong></p>
+</blockquote>
+<p>这再一次印证了那个核心判断：人类真的是 sequential creature。下面我们分别剖析这两大“非死锁并发 Bug 霸主”。</p>
+<h3 id="atomicity-violation-av">原子性违反（Atomicity Violation, AV）</h3>
+<p><em>(参考时间: 01:11:51 / 01:15:30)</em></p>
+<p><strong>原子性违反（AV）</strong> 的典型模式是 <strong>“ABA”</strong>：你心里默认两段代码 <code>A1</code> 和 <code>A2</code> 应该一气呵成、不被打断，结果中间被另一个线程的 <code>B</code> “强势插入”了。</p>
+<p>请特别注意：<strong>即便所有共享内存访问都分别正确上了锁、完全不存在 Data Race，依然会发生原子性违反！</strong></p>
+<ol>
+<li><strong>偶数值计数器例子</strong>：假设程序规定全局计数器 <code>sum</code> 永远只能是偶数（每次增加 2）。正常线程都像这样先加一次锁执行 <code>sum++</code> 解锁、再加一次锁执行 <code>sum++</code> 解锁（假设外层用了锁 <code>B</code> 保护整个“加 2”事务）。但只要某天有个粗心线程用了另一把锁 <code>C</code> 去执行单次 <code>sum++</code>，此时所有 <code>sum++</code> 内部都由锁 <code>A</code> 严格保护、<strong>没有任何 Data Race</strong>，却在逻辑上打破了原子性，让系统观测到了非法奇数！</li>
+<li><strong>Therac-25 与经典游戏漏洞</strong>：Therac-25 中“移动机械臂 + 设置模式状态”被用户切换打断是 AV；《暗黑破坏神 I》（Diablo I）中著名的“地上捡装备同时点药水复制物品”漏洞也是 AV；代码中常见的“先判断 <code>if (ptr != NULL)</code> 再向 <code>*ptr</code> 写入”，哪怕前后各自加了锁，只要中间被别的线程插进来释放了资源，照样当场崩溃（或者演变为安全领域的 <strong>Use-After-Free</strong> 隐私泄露）。</li>
+</ol>
+<h4 id="avtocttoutime-of-check-to-time-of-use">系统级 AV：TOCTTOU（Time-of-Check to Time-of-Use）</h4>
+<p><em>(参考时间: 01:17:00)</em></p>
+<p>不要以为只有内存变量才是共享状态——<strong>整个操作系统的文件系统与资源状态，全都是共享状态！</strong> 这就引出了极其经典的系统安全漏洞模式：<strong>TOCTTOU（检查时间与使用时间之差）</strong>，详细研究可参考 <a href="https://www.usenix.org/legacy/events/fast05/tech/full_papers/wei/wei.pdf">TOCTTOU study</a>。</p>
+<p>以早期 UNIX/Linux 中拥有 <code>root</code> 特权的邮件投递程序（<code>mail</code> / <code>sendmail</code>）为例：当系统要往普通用户的邮箱文件（如 <code>/home/abc/mailbox</code>）追加一封新邮件时，为防止恶意软链接篡改系统文件，程序会谨慎地分两步走：
+1. <strong>Time of Check（检查阶段）</strong>：先检查 <code>/home/abc/mailbox</code> 是不是符号链接（symlink）。确认它只是一个普通文件且归属该用户后，认为可以安全写入；
+2. <strong>Time of Use（使用阶段）</strong>：打开该文件并追加写入邮件内容。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_18_50.avif" alt="原子性违反 ABA 与 TOCTTOU 攻击示意" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 原子性违反 ABA 与 TOCTTOU 攻击示意<br><a href="https://www.bilibili.com/video/BV1Jg96BjE68/?t=4730" target="_blank" rel="noopener">回到原视频 (01:18:50)</a></p>
+</div>
+
+<p>攻击者虽然没有 <code>root</code> 权限，却拥有自己目录 <code>/home/abc</code> 的写权限！只要攻击者写一个循环不停地把 <code>mailbox</code> 在“普通文件”和“指向 <code>/etc/passwd</code> 的符号链接”之间高速切换，同时给自己发邮件：一旦在内核完成 Check 之后、真正 Open 之前的微小时间窗口内替换成功，拥有 <code>root</code> 权限的邮件程序就会把邮件内容作为一行新配置直接追加写进 <code>/etc/passwd</code>，攻击者借此就能添加特权账号彻底攻破整台主机！</p>
+<p>令人无奈的是，在传统 POSIX 系统调用接口下，由于没有一条单一原子的系统调用能同时完成“检查非符号链接 + 打开写入”（早期如此），这类问题从外部单靠锁根本防不住，最终只能通过重构程序架构（比如绝不以 <code>root</code> 权限直接操作用户可写目录）来解决。</p>
+<h3 id="order-violation-ov">顺序违反（Order Violation, OV）</h3>
+<p><em>(参考时间: 01:21:24)</em></p>
+<p><strong>顺序违反（OV）</strong> 的典型模式是 <strong>“BA”</strong>：两个事件本应按照“先 A 后 B”的顺序发生，但由于忘记使用条件变量、信号量或 <code>join</code> 进行同步，最终跑成了“先 B 后 A”。</p>
+<p>最经典的例子就是<strong>并发的 Use-After-Free（UAF）</strong>：比如我们约定有 3 个工作线程会访问某块内存，主线程需要用信号量做 <code>P</code> 操作 3 次等待它们全部宣告“不再访问（把玩具放回桌子）”之后才执行 <code>free()</code>。如果某个工作线程时机没卡对，提前交还了信号量之后又回头访问了一次指针，或者主线程还没等工作线程用完就提前 <code>free()</code>，就会酿成严重的内存破坏或信息泄露。</p>
+<h4 id="ghostrace">前沿延伸：投机执行引发的 <em>GhostRace</em></h4>
+<p><em>(参考时间: 01:22:15)</em></p>
+<p>如果我告诉你：哪怕你的程序在代码逻辑上把互斥锁加得滴水不漏、<code>free</code> 之后立刻把指针置为 <code>NULL</code>、而且 <code>use</code> 之前还严格判空，在形式上<strong>绝对不存在任何逻辑 Use-After-Free</strong>，但在现代处理器上依然可能中招——这就是安全界发现的 <a href="https://www.vusec.net/projects/ghostrace/"><strong>GhostRace</strong></a>。</p>
+<p>原因在于现代 CPU 极其“聪明”的<strong>投机执行（Speculative Execution）</strong>机制：
+- 在自旋锁的底层实现中，CPU 需要检查原子交换（atomic exchange）是否成功，若失败则跳转到重试（<code>goto retry</code>）；
+- 从顺序语义上看，只有持锁线程释放锁之后，当前线程才能跳出循环去访问临界区里的共享指针 <code>ptr</code>；
+- 但在硬件微架构层面，CPU 遇到分支跳转指令一时半会儿算不出真假时，为了榨干算力掩盖延迟，往往会直接把<strong>投机路径</strong>上的指令提前加载执行！虽然最终发现条件不成立时会把架构状态抹除回滚，但投机执行过程已经实实在在地去读取了那个共享指针，并在 <strong>CPU 缓存（cache footprint）</strong> 上留下了痕迹。攻击者通过测量缓存访问时间等<strong>侧信道（Side Channel）</strong>，就能把受互斥锁保护的敏感信息神不知鬼不觉地偷出来！</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_23_45.avif" alt="顺序违反与 GhostRace 投机执行漏洞" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 顺序违反与 GhostRace 投机执行漏洞<br><a href="https://www.bilibili.com/video/BV1Jg96BjE68/?t=5025" target="_blank" rel="noopener">回到原视频 (01:23:45)</a></p>
+</div>
+
+<div class="highlight"><pre><span></span><code>graph TD
+    NonDL["97% 非死锁并发 Bug (ASPLOS '08)"] --&gt; AV["原子性违反 (AV): ABA 强势插入"]
+    NonDL --&gt; OV["顺序违反 (OV): BA 同步乱序"]
+
+    AV --&gt; AV1["加了细粒度锁但破坏业务原子性 (如偶数 sum)"]
+    AV --&gt; AV2["系统级资源竞争: TOCTTOU 符号链接替换"]
+    OV --&gt; OV1["缺少 wait/signal 同步: Concurrent UAF"]
+    OV --&gt; OV2["硬件微架构投机执行泄露: GhostRace"]
+</code></pre></div>
+
+<hr />
+<h2 id="8-agentic-ai">8. 面向 Agentic AI 时代的软件工程与全课总结</h2>
+<p><em>(参考时间: 01:25:17)</em></p>
+<p>虽然本讲的标题是《并发 Bugs 和应对》，但穿透死锁、数据竞争、AV 和 OV 这些具体症状，今天真正想传达给同学们的，依然是 <strong>Harness Engineering——软件工程的本质</strong>：假设一切代码都不可信、软件世界天然复杂，因此必须竭尽全力用<strong>自动化工具与工程约束</strong>来兜底，而不只是靠程序员脑子清醒。在 AI 时代，这种严格的不信任与检查机制，恰恰能帮助 AI 快速定位系统隐患，让代码变得真正可靠。</p>
+<h3 id="lockdep">加强版 <code>lockdep</code> 与“可审计”的运行时间轴</h3>
+<p><em>(参考时间: 01:25:53)</em></p>
+<p>顺着 <code>lockdep</code> 和 TSan 的思路再往前走一步，在 Agentic AI 时代，我们可以构想一种“加强版”的程序运行时审计体系：</p>
+<p>本质上，程序的执行就是一连串指令，我们完全可以像 Perfetto 性能追踪工具那样，把多线程下每一次函数调用、每一次加锁阻塞、实际执行与释放，全都精准地<strong>对齐到全局时间轴</strong>上。</p>
+<p>更进一步：程序本就是人写的，是物理世界逻辑在信息世界的投影。就像人早上吃饭是为了补充能量、今天来上课是为了期末考试不挂科并找个好工作一样，程序中的每一次函数调用其实也都有清晰的“动机”和“预期”。为什么不让程序一边运行、一边汇报自己正在做什么呢？</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_26_40.avif" alt="可审计时间轴与全课总结" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 可审计时间轴与全课总结<br><a href="https://www.bilibili.com/video/BV1Jg96BjE68/?t=5200" target="_blank" rel="noopener">回到原视频 (01:26:40)</a></p>
+</div>
+
+<ul>
+<li><strong>Formal Semantics（形式化语义）</strong>：传统计算机科学依靠严格、确定性的形式化语义（每条指令、每个语句的行为都是精确 well-defined 的），赋予了人类对机器的绝对控制力；</li>
+<li><strong>Informal Semantics（非形式化语义）</strong>：在 Agentic AI 时代，我们还可以同时赋予函数一层“非形式化语义”——让函数在调用和返回时用自然语言（或映射到 embedding space）报告自己刚才对系统做了什么、期望达成什么。</li>
+</ul>
+<p>一旦整个执行时间轴变得“可审计（auditable）”，我们就能在系统外站着一个大语言模型持续“监工”：当类似 TOCTTOU 中内核函数突然打开了一个符号链接、或者函数返回前后发生了不该被打断的异常序列时，审计模型一眼就能看穿这种反常企图并直接拦截——这既能大幅加速 AI debug，也将重塑未来的软件工程与系统安全防御。</p>
+<h3 id="takeaways">本讲核心要点（Takeaways）</h3>
+<ol>
+<li><strong>认知局限是万恶之源</strong>：人类天生是 sequential creature，习惯于局部视角与顺序同步直觉，而理解并发行为是 NP-Hard 的；不要试图单靠人脑穷举交错执行。</li>
+<li><strong>死锁（Deadlock）</strong>：牢记 AA 型（重入、信号/回调重入）与 ABBA 型死锁；理解 1971 年经典论文提出的四个必要条件（互斥、占有并等待、不可抢占、循环等待）；工程上最实用的是通过 <strong>Lock Ordering（与封装）</strong> 打破循环等待，并借助 <strong><code>goto release</code> / RAII / <code>lockdep</code></strong> 防御性拦截。</li>
+<li><strong>数据竞争（Data Race）</strong>：不同线程并发访问同一内存且至少一写，在 C/C++ 中直接导致未定义行为（UB）；现实中常见于“上错了锁”、“忘了上锁”乃至隐藏在栈与汇编指令中的隐蔽竞争（其极致探索曾催生 RCU），工程上可借助 <strong>ThreadSanitizer (TSan)</strong> 基于 happens-before 图进行自动捕获。</li>
+<li><strong>原子性违反（AV）与顺序违反（OV）</strong>：即使对每次内存访问加锁消除了 Data Race，97% 的非死锁并发 Bug 依然源于“ABA”式强行插入（AV，包括系统级 TOCTTOU 与 Therac-25 医疗悲剧）和“BA”式同步缺失（OV，乃至投机执行导致的 GhostRace）。</li>
+<li><strong>以 Harness Engineering 驾驭并发</strong>：永远做最坏的假设，把防御性编程规范与自动化检查工具链融入开发闭环。</li>
+</ol>
+<hr />
+<h2 id="_9">附：官方参考与延伸阅读</h2>
+<p>本节汇总课程官方讲义与课堂提及的参考资料、演示代码及经典论文（按讲义与行文顺序整理）：</p>
+<ul>
+<li><strong>教科书对应章节</strong>：<em>Operating Systems: Three Easy Pieces</em> 第 32 章 — <em>Concurrency Bugs</em></li>
+<li><strong>课程在线演示（Demos）</strong>：</li>
+<li>死锁演示（AA 死锁与哲学家就餐 ABBA 死锁）：<a href="https://jyywiki.cn/OS/demos/concurrency/deadlock">https://jyywiki.cn/OS/demos/concurrency/deadlock</a></li>
+<li><code>lockdep</code> 运行时锁依赖环检测：<a href="https://jyywiki.cn/OS/demos/concurrency/lockdep">https://jyywiki.cn/OS/demos/concurrency/lockdep</a></li>
+<li>ThreadSanitizer (TSan) 数据竞争检测：<a href="https://jyywiki.cn/OS/demos/concurrency/tsan">https://jyywiki.cn/OS/demos/concurrency/tsan</a></li>
+<li>Therac-25 医疗放射仪并发 Bug 模拟器：<a href="https://jyywiki.cn/OS/demos/concurrency/therac-25">https://jyywiki.cn/OS/demos/concurrency/therac-25</a></li>
+<li><strong>死锁与系统锁实践（第 3–4 节）</strong>：</li>
+<li><em>System Deadlocks (1971)</em>（提出死锁四个必要条件的经典论文）：<a href="https://dl.acm.org/doi/10.1145/356586.356588">https://dl.acm.org/doi/10.1145/356586.356588</a></li>
+<li>百度百科“死锁”词条（课堂对照讨论语料）：<a href="https://baike.baidu.com/item/%E6%AD%BB%E9%94%81/2196938">https://baike.baidu.com/item/%E6%AD%BB%E9%94%81/2196938</a></li>
+<li>Linux Kernel <code>mm/rmap.c</code>（内核中的锁顺序规则文档实例）：<a href="https://elixir.bootlin.com/linux/latest/source/mm/rmap.c">https://elixir.bootlin.com/linux/latest/source/mm/rmap.c</a></li>
+<li><em>Unreliable Guide to Locking</em>（Linux 内核锁封装与可扩展性经验指南）：<a href="https://www.kernel.org/doc/html/latest/kernel-hacking/locking.html">https://www.kernel.org/doc/html/latest/kernel-hacking/locking.html</a></li>
+<li><em>LockDoc</em> (EuroSys '19，内核加锁文档与实际代码一致性实证研究)：<a href="https://dl.acm.org/doi/10.1145/3302424.3303948">https://dl.acm.org/doi/10.1145/3302424.3303948</a></li>
+<li><strong>并发模型、实证研究、TOCTTOU 与 GhostRace（第 7 节）</strong>：</li>
+<li><em>Threads Cannot Be Implemented as a Library</em>（关于底层线程库局限性的经典论述）：<a href="https://dl.acm.org/doi/10.1145/1065010.1065042">https://dl.acm.org/doi/10.1145/1065010.1065042</a></li>
+<li><em>Learning from mistakes — A comprehensive study on real world concurrency bug characteristics</em> (ASPLOS '08, Most Influential Paper Award)：<a href="https://dl.acm.org/doi/10.1145/1346281.1346323">https://dl.acm.org/doi/10.1145/1346281.1346323</a></li>
+<li><em>TOCTTOU Study</em>（文件系统与操作系统状态下的检查-使用时间差漏洞）：<a href="https://www.usenix.org/legacy/events/fast05/tech/full_papers/wei/wei.pdf">https://www.usenix.org/legacy/events/fast05/tech/full_papers/wei/wei.pdf</a></li>
+<li><em>GhostRace</em>（现代处理器投机执行引发的并发竞争侧信道漏洞）：<a href="https://www.vusec.net/projects/ghostrace/">https://www.vusec.net/projects/ghostrace/</a></li>
+</ul>
+<hr />
+<p><em>本电子书由 <a href="https://github.com/Luke-Evan/videobook">videobook</a> 流水线生成。课程讲义与幻灯片版权归讲师所有，依 <a href="http://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a> 发布。</em></p>
+    </article>
+
+    <!-- Mermaid 图表引擎初始化 -->
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10.6.1/dist/mermaid.min.js"></script>
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            mermaid.initialize({ startOnLoad: false, theme: prefersDark ? 'dark' : 'default' });
+            
+            // 兼容普通代码块以及丢失 language-mermaid 类名的情况 (CodeHilite 干扰)
+            const codeNodes = document.querySelectorAll('pre code, .highlight code');
+            codeNodes.forEach(function(node) {
+                const text = node.textContent.trim();
+                // 匹配常见的 mermaid 图表前缀
+                if (text.startsWith('graph ') || text.startsWith('sequenceDiagram') || text.startsWith('gantt') || text.startsWith('pie') || text.startsWith('classDiagram') || text.startsWith('stateDiagram') || text.startsWith('mindmap')) {
+                    const tempDiv = document.createElement('div');
+                    tempDiv.className = 'mermaid';
+                    tempDiv.textContent = text;
+                    
+                    // 获取需要替换的最外层父节点 (比如 div.highlight 或者 pre)
+                    const wrapper = node.closest('.highlight') || node.parentNode;
+                    wrapper.replaceWith(tempDiv); 
+                }
+            });
+            
+            // 所有节点转换完成，统一进行图表动态绘制
+            mermaid.run();
+        });
+    </script>
+    <!-- Lightbox：截图点击放大 -->
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const lightbox = document.createElement('div');
+            lightbox.className = 'lightbox';
+            lightbox.innerHTML = '<img alt=""><div class="lightbox-caption"></div>';
+            document.body.appendChild(lightbox);
+            const lbImg = lightbox.querySelector('img');
+            const lbCap = lightbox.querySelector('.lightbox-caption');
+            function openLightbox(src, alt) {
+                lbImg.src = src; lbImg.alt = alt || '';
+                lbCap.textContent = alt || '';
+                lightbox.classList.add('open');
+                document.body.style.overflow = 'hidden';
+            }
+            function closeLightbox() {
+                lightbox.classList.remove('open');
+                lbImg.src = '';
+                document.body.style.overflow = '';
+            }
+            document.querySelectorAll('.screenshot-card img').forEach(function(img) {
+                img.addEventListener('click', function() { openLightbox(img.src, img.alt); });
+            });
+            lightbox.addEventListener('click', closeLightbox);
+            document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeLightbox(); });
+        });
+    </script>
+</body>
+</html>

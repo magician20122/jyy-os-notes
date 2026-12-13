@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>20 - CPU、SIMD 和 GPU</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        /* ── 西文自托管字体：CaskaydiaCove Nerd Font Mono（中文无字形，自动回落到下面的 Noto Serif SC） ── */
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/caskaydia-nfm-regular.woff2') format('woff2'); }
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 600; font-display: swap; src: url('fonts/caskaydia-nfm-semibold.woff2') format('woff2'); }
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/caskaydia-nfm-bold.woff2') format('woff2'); }
+
+        /* ── 基础重置 ── */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            color-scheme: light dark;
+            --bg-primary: #f7f7f8;
+            --bg-secondary: #ffffff;
+            --bg-card: #eef0f3;
+            --bg-code: #f2f3f5;
+            --text-primary: #1f2328;
+            --text-strong: #0f172a;
+            --text-secondary: #57606a;
+            --text-muted: #6e7781;
+            --text-inverse: #f0f6fc;
+            --accent: #2563eb;
+            --accent-glow: rgba(37, 99, 235, 0.08);
+            --heading-gradient: linear-gradient(135deg, #2563eb 0%, #7c3aed 50%, #db2777 100%);
+            --code-text: #6d28d9;
+            --border: #d9dce1;
+            --border-subtle: #e7e9ec;
+            --radius: 12px;
+            --shadow: 0 4px 24px rgba(15, 23, 42, 0.08);
+            --shadow-hover: 0 8px 32px rgba(15, 23, 42, 0.12);
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg-primary: #0d1117;
+                --bg-secondary: #161b22;
+                --bg-card: #21262d;
+                --bg-code: #161b22;
+                --text-primary: #e6edf3;
+                --text-strong: #f0f6fc;
+                --text-secondary: #b1bac4;
+                --text-muted: #8b949e;
+                --accent: #58a6ff;
+                --accent-glow: rgba(88, 166, 255, 0.15);
+                --heading-gradient: linear-gradient(135deg, #60a5fa 0%, #a78bfa 50%, #f472b6 100%);
+                --code-text: #c4b5fd;
+                --border: #30363d;
+                --border-subtle: #21262d;
+                --shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+                --shadow-hover: 0 8px 32px rgba(0, 0, 0, 0.5);
+            }
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: 'CaskaydiaCove NFM', 'Inter', 'Noto Serif SC', -apple-system, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.8;
+            font-size: 16px;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ── 文章容器 ── */
+        .book-content {
+            max-width: 780px;
+            margin: 0 auto;
+            padding: 60px 32px 120px;
+        }
+
+        /* ── 标题 ── */
+        h1 {
+            font-size: 2.2em;
+            font-weight: 700;
+            margin: 0 0 12px;
+            background: var(--heading-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: -0.02em;
+        }
+
+        h2 {
+            font-size: 1.5em;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin: 56px 0 20px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        h3 {
+            font-size: 1.2em;
+            font-weight: 600;
+            color: var(--accent);
+            margin: 36px 0 12px;
+        }
+
+        /* ── 段落与文字 ── */
+        p {
+            margin: 0 0 16px;
+            color: var(--text-primary);
+        }
+
+        strong {
+            color: var(--text-strong);
+            font-weight: 600;
+        }
+
+        em {
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+
+        a {
+            color: var(--accent);
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: border-color 0.2s;
+        }
+        a:hover {
+            border-bottom-color: var(--accent);
+        }
+
+        /* ── 引用 ── */
+        blockquote {
+            margin: 24px 0;
+            padding: 16px 20px;
+            background: var(--bg-secondary);
+            border-left: 3px solid var(--accent);
+            border-radius: 0 var(--radius) var(--radius) 0;
+            color: var(--text-secondary);
+        }
+        blockquote p { margin: 0; }
+
+        /* ── 列表 ── */
+        ul, ol {
+            margin: 12px 0 20px 24px;
+            color: var(--text-primary);
+        }
+        li {
+            margin: 6px 0;
+        }
+
+        /* ── 分割线 ── */
+        hr {
+            border: none;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--border), transparent);
+            margin: 48px 0;
+        }
+
+        /* ── 表格 ── */
+        table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            margin: 24px 0;
+            border-radius: var(--radius);
+            overflow: hidden;
+            box-shadow: var(--shadow);
+        }
+        thead {
+            background: var(--bg-card);
+        }
+        th {
+            padding: 12px 16px;
+            font-weight: 600;
+            text-align: left;
+            color: var(--accent);
+            font-size: 0.9em;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        td {
+            padding: 12px 16px;
+            border-top: 1px solid var(--border-subtle);
+        }
+        tbody tr {
+            background: var(--bg-secondary);
+            transition: background 0.15s;
+        }
+        tbody tr:hover {
+            background: var(--bg-card);
+        }
+
+        /* ── 代码 ── */
+        code {
+            font-family: 'CaskaydiaCove NFM', 'JetBrains Mono', monospace;
+            background: var(--bg-code);
+            padding: 2px 7px;
+            border-radius: 5px;
+            font-size: 0.88em;
+            color: var(--code-text);
+        }
+
+        pre {
+            margin: 20px 0;
+            padding: 20px 24px;
+            background: var(--bg-code);
+            border-radius: var(--radius);
+            overflow-x: auto;
+            border: 1px solid var(--border);
+        }
+        pre code {
+            background: none;
+            padding: 0;
+            font-size: 0.9em;
+            color: var(--text-primary);
+        }
+
+        /* ── 视频嵌入卡片 ── */
+        .video-card {
+            margin: 32px 0;
+            border-radius: var(--radius);
+            overflow: hidden;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .video-card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-hover);
+        }
+
+        .video-wrapper {
+            position: relative;
+            padding-bottom: 56.25%; /* 16:9 */
+            height: 0;
+            overflow: hidden;
+        }
+        .video-wrapper iframe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .video-card img {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .video-caption {
+            padding: 12px 16px;
+            font-size: 0.88em;
+            color: var(--text-secondary);
+            text-align: center;
+            line-height: 1.6;
+            margin: 0;
+        }
+        .video-caption a {
+            color: var(--accent);
+        }
+
+        .video-card.fallback {
+            padding: 20px;
+            text-align: center;
+        }
+
+        /* ── Lightbox：截图点击放大 ── */
+        .screenshot-card img { cursor: zoom-in; transition: opacity 0.15s; }
+        .screenshot-card img:hover { opacity: 0.9; }
+        .lightbox {
+            position: fixed; inset: 0; z-index: 999;
+            display: none; align-items: center; justify-content: center;
+            background: rgba(5, 5, 8, 0.92); backdrop-filter: blur(4px);
+            cursor: zoom-out; padding: 24px;
+        }
+        .lightbox.open { display: flex; }
+        .lightbox img {
+            max-width: 96vw; max-height: 90vh;
+            border-radius: 8px; box-shadow: 0 12px 60px rgba(0,0,0,0.7);
+        }
+        .lightbox-caption {
+            position: absolute; bottom: 14px; left: 0; right: 0;
+            text-align: center; color: var(--text-inverse); font-size: 0.85em;
+        }
+
+        /* ── 顶部信息栏 ── */
+        .book-content > blockquote:first-of-type {
+            background: var(--accent-glow);
+            border-left-color: var(--accent);
+            border-radius: var(--radius);
+            margin-bottom: 32px;
+        }
+
+        /* ── 图表居中 ── */
+        .mermaid {
+            display: flex;
+            justify-content: center;
+            margin: 32px 0;
+            overflow-x: auto;
+        }
+
+        /* ── 滚动条 ── */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+        /* ── 响应式 ── */
+        @media (max-width: 640px) {
+            .book-content { padding: 32px 16px 80px; }
+            h1 { font-size: 1.7em; }
+            h2 { font-size: 1.3em; }
+        }
+    </style>
+</head>
+<body>
+    <article class="book-content">
+        <h1 id="20-cpusimd-gpu">20 - CPU、SIMD 和 GPU</h1>
+<ul>
+<li><strong>课程</strong>：南京大学《操作系统原理》2026 春季学期</li>
+<li><strong>讲师</strong>：蒋炎岩 (jyy)</li>
+<li><strong>课程主页</strong>：https://jyywiki.cn/OS/2026/</li>
+<li><strong>官方讲义</strong>：https://jyywiki.cn/OS/2026/lect20.md</li>
+<li><strong>原视频</strong>：https://www.bilibili.com/video/BV1df536aEMk/</li>
+<li><strong>版权声明</strong>：CC BY-NC 4.0，署名归南京大学蒋炎岩</li>
+</ul>
+<h2 id="_1">目录</h2>
+<ol>
+<li><a href="#cpu">引言：告别单核 CPU 统治的并发全景</a></li>
+<li><a href="#1-cpu">CPU 内部的并行编程</a></li>
+<li><a href="#2-simd">分摊指令调度的开销：SIMD</a></li>
+<li><a href="#3">改变人类命运的另一条时间线：图形处理器</a></li>
+<li><a href="#4-gpgpucuda-simt">GPGPU、CUDA 与 SIMT 编程模型</a></li>
+<li><a href="#_2">附：官方参考与延伸阅读</a></li>
+</ol>
+<h2 id="cpu">引言：告别单核 CPU 统治的并发全景</h2>
+<p><em>(参考时间: 00:00:00)</em></p>
+<p>在前面的课程中，我们已经系统地探讨了如何构建和控制并发程序。从最基础的线程库出发，我们在 <code>spawn</code>（创建线程）的基础上引入了互斥锁、信号量、条件变量等互斥与同步原语。当我们用这些工具编排并发执行时，本质上是在大脑中勾勒出一张<strong>计算图（Computation Graph）</strong>：计算图中存在依赖关系的部分必须按顺序执行，而彼此独立的部分则可以释放出去并发运行。理解计算图，正是理解一切并行计算的钥匙。</p>
+<p>然而，要在常规线程上高效实现复杂的计算图并非易事。为此，编程语言和运行时系统演化出了两条思路：</p>
+<ol>
+<li><strong>轻量化线程</strong>：为了降低线程创建与切换的开销，我们从 Python 的生成器（Generator）与协程（Coroutine）讲起，结合非阻塞 I/O（Non-blocking I/O），一路演进到 Go 语言中借助编译器技巧实现的 <code>goroutine</code>——它用起来与操作系统线程无异，却拥有协程般的极致轻量。</li>
+<li><strong>异步编程与语言级并发描述</strong>：既然编译器和运行时受到开发者的控制，编程语言本身就可以直接提供并发抽象（例如在 JavaScript 中采用基于事件的并发模型 Event-based Concurrency），利用 <code>Promise</code> API（如 <code>Promise.all</code>）来动态描述计算图，并借助 <code>async</code>/<code>await</code> 语法糖降低心智负担。</li>
+</ol>
+<p>但回过头来看，此前所有的讨论都建立在同一个前提之上：<strong>它们全都是 CPU 上的并行与并发模型</strong>。从本讲开始，我们将从硬件体系结构的演进脉络出发，把目光投向单处理器内部、SIMD 向量指令，乃至彻底改变计算机发展史的图形处理器（GPU）与 SIMT 编程模型——是时候推翻 CPU 在计算领域“唯我独尊”的统治了。</p>
+<hr />
+<h2 id="1-cpu">1. CPU 内部的并行编程</h2>
+<h3 id="11-cpu">1.1 回顾：什么是 CPU？顺序执行的“精心假象”</h3>
+<p><em>(参考时间: 00:01:42)</em></p>
+<p>在课程导论部分，我们曾通过单文件 RISC-V 系统模拟器 <a href="https://jyywiki.cn/OS/demos/intro/mini-rv32ima"><code>mini-rv32ima.h</code></a> 建立过对 CPU 最直观的认知：CPU 内部维护着一组状态（<code>CPU state</code>），每次调用 <code>rv32ima_step()</code> 就从中取出一条指令、执行一小步状态转移，周而复始。在这套软件模拟模型里，CPU 像是一台无情、按部就班顺序执行指令的机器。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_01_45.avif" alt="回顾 RISC-V 处理器状态与顺序执行模型" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 回顾 RISC-V 处理器状态与顺序执行模型<br><a href="https://www.bilibili.com/video/BV1df536aEMk/?t=105" target="_blank" rel="noopener">回到原视频 (00:01:45)</a></p>
+</div>
+
+<p>然而，<strong>“顺序执行”其实只是现代 CPU 为程序员精心维护的一个假象</strong>。当你在代码里写下两条互不相干的语句：</p>
+<div class="highlight"><pre><span></span><code><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span>
+</code></pre></div>
+
+<p>它们在编译成机器指令并送入真实 CPU 后，几乎一定是<strong>并行执行</strong>的。背后的物理根源在于：<strong>数字电路中的逻辑门天生就是并行的</strong>。</p>
+<p>回顾大一数字逻辑课程中用 Logisim 连线的经历——虽然手动拖拽成千上万根连线会让不少同学“极大地提升鼠标操纵精度”（远不如写一个 <code>for</code> 循环轻松），但 Logisim 的电路图却能给人最直观的硬件直觉：当电信号从左侧流入组合逻辑电路时，所有逻辑门是在同一个瞬间同时响应并完成求值的。</p>
+<p>既然物理电路天生并行，CPU 设计师便没有任何理由把自己束缚在“每周期只取一条指令”的框框里：</p>
+<ol>
+<li><strong>多路取指与多路译码</strong>：既然一次能从内存读取 32 bit，那么只需在电路上加宽数据通路，就可以一次取出 64 bit 甚至 128 bit 的指令流，送入多份复制的译码电路（Decoder）同时译码。例如，在同一时刻译出两条指令：<code>mov $1, %eax</code> 和 <code>mov $2, %ebx</code>。</li>
+<li><strong>硬件数据依赖检查与并行写回</strong>：紧接着，设计师只需增加一组组合逻辑电路，判断这两条指令之间是否存在数据依赖（即后一条指令是否需要等待前一条的结果）。如果彼此独立，借助计算机组成原理实验中实现过的<strong>双端口寄存器堆（Dual-port Register File）</strong>，就可以在同一个时钟周期内同时把结果写入两个不同的寄存器。</li>
+</ol>
+<p>把这种思路推向极致，<strong>每一颗现代 CPU 内部其实都内置了一个“硬件编译器”</strong>：</p>
+<div class="highlight"><pre><span></span><code>graph LR
+    Fetch["多路取指 (Fetch)"] --&gt; Decode["多路并行译码 (Decode)"]
+    Decode --&gt; Queue["指令队列 (FIFO Buffer)"]
+    Queue --&gt; Analyze["硬件动态数据流分析 (依赖检查 / 重命名)"]
+    Analyze --&gt; Exec["多执行单元乱序发射 (ALU / FPU / Load-Store)"]
+    Exec --&gt; Commit["按序提交 (In-order Commit)"]
+</code></pre></div>
+
+<p>CPU 每个时钟周期都会源源不断地往内部很长的指令队列里塞入 3 条、4 条甚至更多指令。硬件中的动态数据流分析器会实时分析队列中任意指令之间的依赖关系：哪条指令要等哪条指令的结果、哪条指令触发了 Cache Miss 需要漫长等待，它都了如指掌。只要分支预测（Branch Prediction）保持准确，且执行单元的整体吞吐能够跟上，即使某条指令因 Cache Miss 暂时卡住，后续独立指令依然可以先“乱序发射”执行，最后再“按序提交”，从而在宏观上维持极高的指令吞吐量。</p>
+<hr />
+<h3 id="12-bogomips-ilp">1.2 实证：BogoMips 与指令级并行（ILP）实验</h3>
+<p><em>(参考时间: 00:05:48)</em></p>
+<p>在真实的操作系统上，我们完全可以通过实验观测到<strong>指令级并行（Instruction-Level Parallelism, ILP）</strong>的存在。比如在一道经典的开放式期末考题中：<em>如何向他人证明你的处理器在一个时钟周期内确实可以执行超过一条指令？</em></p>
+<p>沿着系统工程师的思路，线索其实就藏在 Linux 内核的 <code>/proc/cpuinfo</code> 中。查看 <code>/proc/cpuinfo</code> 时，你会注意到一个有趣的指标——<code>BogoMips</code>（Bogus MIPS，意为“伪造的每秒百万条指令数”）。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_07_35.avif" alt="/proc/cpuinfo 中的 BogoMips 数值" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 /proc/cpuinfo 中的 BogoMips 数值<br><a href="https://www.bilibili.com/video/BV1df536aEMk/?t=455" target="_blank" rel="noopener">回到原视频 (00:07:35)</a></p>
+</div>
+
+<p>为什么内核里会有这么一个名字听起来有点搞笑的指标？现代 CPU 通常内置了高精度时间戳寄存器，能够以纳秒级精度记录从开机以来的时钟周期。但在早期硬件或 CPU 刚上电、定时器外设尚未就绪的阶段，内核驱动或固件代码常常需要等待硬件电路电平稳定——例如发出一个控制信号后，需要精确延时 20 毫秒（<code>mdelay(20)</code>）。在没有高精度硬件计时器的情况下，Linux 内核的解法是：假设 CPU 主频固定，先借助一个粗粒度的 1 秒计数器来标定以下空转循环的执行速度：</p>
+<div class="highlight"><pre><span></span><code><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">loops</span><span class="o">--</span><span class="p">)</span>
+<span class="w">    </span><span class="n">cpu_relax</span><span class="p">();</span><span class="w"> </span><span class="c1">// 通常是 nop 或 pause 等确定性指令</span>
+</code></pre></div>
+
+<p>通过测量一秒钟内能执行多少次这样的循环，内核就估算出了一套用于粗略延时的基准值 <code>BogoMips</code>。在演示的低功耗嵌入式处理器上，这个值只有 <code>108</code>；而在现代桌面级 Intel/AMD 处理器上，<code>BogoMips</code> 往往高达 <code>4000</code>、<code>5000</code> 甚至更高——<strong>往往显著高于 CPU 本身的主频（GHz）</strong>。这在某种程度上已经暗示：处理器在单个时钟周期内能够吞吐多条指令。</p>
+<p>为了给出更严谨的硬件实证，我们可以在树莓派 2（搭载 ARM Cortex-A7 处理器，顺序双发射架构）上运行课程配套的 <a href="https://jyywiki.cn/OS/demos/concurrency/cpu-ilp"><code>cpu-ilp</code></a> 基准测试程序。在 AI 辅助编程的时代，这类用于探测底层硬件特性的微基准测试代码（内联汇编构造不同依赖链 + 调用 Linux 性能分析工具 <code>perf stat</code> 统计 <code>instructions</code> 与 <code>cycles</code>），完全可以让 Claude Code 等 AI 工具编写并调试完成；作为系统开发者，真正不可替代的是<strong>知道世界上存在这样的方法（利用无冲突指令组合 + <code>perf</code> 硬件计数器），并懂得如何验证结果的正确性</strong>。</p>
+<p>测试构造了几种截然不同的指令序列：
+- <strong>强依赖链</strong>：不断对同一个寄存器做加一操作（如连续对 <code>w0</code> 加 1），后一条指令必须等待前一条指令的结果，理论上无法并行。
+- <strong>独立寄存器序列</strong>：分别对 <code>r0</code>、<code>r1</code>、<code>r2</code>、<code>r3</code> 等互不冲突的寄存器操作，可触发多发射流水线并行。
+- <strong>混合指令</strong>：同时混合整数运算、VFP 浮点运算、NEON SIMD 及乘法指令。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_12_45.avif" alt="树莓派 2 上运行 ILP benchmark 与 perf stat 测量 IPC 结果" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 树莓派 2 上运行 ILP benchmark 与 perf stat 测量 IPC 结果<br><a href="https://www.bilibili.com/video/BV1df536aEMk/?t=765" target="_blank" rel="noopener">回到原视频 (00:12:45)</a></p>
+</div>
+
+<p>从 <code>perf stat</code> 的实测输出可以看到：即使在 Cortex-A7 这样相对简单的处理器上，混合指令流的 IPC（Instructions Per Cycle，每周期指令数）也能明显突破 <code>1</code>，最高达到接近 <code>3</code> 的水平（具体数值随微架构实现而异）。</p>
+<hr />
+<h3 id="13-ilp">1.3 ILP 的代价：功耗墙与“暗硅时代”</h3>
+<p><em>(参考时间: 00:13:32)</em></p>
+<p>尽管硬件动态调度带来了惊人的单核性能，但计算机体系结构课程之外，操作系统课程更需要点破 <strong>ILP 背后的系统代价</strong>。</p>
+<p>CPU 设计师其实做了一个极其艰难的权衡。单纯完成一次算术计算需要多少电路？一个超前进位加法器、一个乘法器、若干与或非逻辑门，仅此而已，硬件开销非常小且固定。但为了实现乱序执行，却不得不在芯片里塞进一整套“硬件编译器”：
+- 一个容量巨大的 FIFO 指令队列（比如 1024 项），每一项都要维护有效位、队头/队尾环形指针；
+- 一个复杂的数据流分析器，在最坏情况下需要对队列中任意两条指令两两比较数据依赖（$O(N^2)$ 复杂度，实际硬件通过寄存器重命名等技巧优化，但依然极其庞大）。</p>
+<p>更致命的是能耗问题。在数字电路中，只要时钟门控（enable 信号）关闭、逻辑门保持静止，几乎不消耗动态功耗；可<strong>一旦任何逻辑门发生 <code>0 -&gt; 1</code> 或 <code>1 -&gt; 0</code> 的翻转，就会产生热量</strong>。这导致整个“硬件编译器”与动态流水线所消耗的能量，往往<strong>远大于执行那条加法或写寄存器指令本身的能量</strong>！为了在时间意义上让顺序程序“跑得更快”，大量的能量被消耗在了数据流分析与队列维护上，而没有投入到真正的有效算术运算中。</p>
+<p>1995 年到 2005 年是单核处理器狂飙突进的黄金十年。当时半导体工艺制程从一百多纳米一路微缩到十几纳米，Intel 甚至制定了著名的 <strong>Tick-Tock（钟摆）战略</strong>：一年更新制造工艺（缩小晶体管体积与工作电压），下一年推出更深、更宽的动态流水线（比如把指令队列从 1024 项粗暴地翻倍到 2048 项）。</p>
+<p>但这场盛宴终究会撞上物理规律的铁壁。芯片的热功耗公式如下：</p>
+<p>$$P = C \cdot V^2 \cdot f$$</p>
+<p>其中 $C$ 为等效电容（随制程微缩而减小），$V$ 为工作电压，$f$ 为时钟频率。随着制程微缩接近物理极限，电压 $V$ 无法继续大幅降低，封装的散热能力却被死死限制在百余瓦的量级。当晶体管密度越来越高却不能同时全部通电翻转时，人类便进入了所谓的<strong>“暗硅时代”（Dark Silicon）</strong>——纵使芯片上有足够面积塞下更复杂的电路，<strong>功耗墙（Power Wall）</strong>也彻底锁死了单核性能的无限增长。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_18_05.avif" alt="功耗墙公式与暗硅时代" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 功耗墙公式与暗硅时代<br><a href="https://www.bilibili.com/video/BV1df536aEMk/?t=1085" target="_blank" rel="noopener">回到原视频 (00:18:05)</a></p>
+</div>
+
+<p>在计算机系统领域，工程师常用<strong>“墙”（Wall）</strong>来指代不可逾越的物理极限，例如：
+- <strong>功耗墙（Power Wall）</strong>：散热能力限制了总功耗上限；
+- <strong>频率墙（Frequency Wall）</strong>：主频无法继续无限飙升；
+- <strong>内存墙（Memory Wall）</strong>：处理器运算速度远超缓存与内存总线带宽，导致核心被迫空转等待数据；
+- <strong>I/O 墙（I/O Wall）</strong>：外部存储与网络吞吐限制。</p>
+<p>与之相对，另一个常用的系统黑话叫做<strong>“税”（Tax / Overhead）</strong>：为了完成一件核心工作，不得不额外付出的辅助性开销。就像在淘宝下单发送一个 HTTP 请求时，真正承载业务的只有应用层的字符串，但为了把它送达服务器，必须层层封装 TCP/IP 报头、以太网帧头帧尾——这些包头就是“网络税”。同样地，CPU 内部用来维护指令队列、做依赖分析和重命名的功耗，就是人类为了维持“顺序执行假象”而交纳的巨额<strong>计算调度税</strong>。</p>
+<hr />
+<h3 id="14">1.4 面对功耗墙的两条出路</h3>
+<p><em>(参考时间: 00:20:43)</em></p>
+<p>既然“每单位面积上能同时翻转的逻辑门数量是有限的”，芯片设计师的核心目标就从“不计代价地让单线程跑得最快”，转向了<strong>压榨更高的每瓦特性能（Performance per Watt）</strong>——让每一次逻辑门的翻转尽可能都服务于真正的计算，而不是交“调度税”。</p>
+<p>面对功耗墙，业界演化出了两条截然不同却又相辅相成的路径：</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_21_20.avif" alt="面对功耗墙的两条出路：SIMD 与异构多核" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 面对功耗墙的两条出路：SIMD 与异构多核<br><a href="https://www.bilibili.com/video/BV1df536aEMk/?t=1280" target="_blank" rel="noopener">回到原视频 (00:21:20)</a></p>
+</div>
+
+<ol>
+<li>
+<p><strong>Approach I：让一条指令处理更多的数据（SIMD）</strong>
+   在动态流水线里，“调度一条指令”所耗费的队列操作、重命名和依赖分析功耗大致是一个常数。做一次标量加法的纯计算能耗，甚至远不如调度这条指令本身的能耗（好比赚 100 块钱交了 99 块钱的税）。如果我们能让一条指令同时操纵 4 个、8 个甚至 32 个数据，那么指令调度的固定税负就被分摊到了 $1/4$ 或 $1/32$，而动态流水线几乎不需要为此大幅增加复杂度。这便是 <strong>SIMD（Single Instruction, Multiple Data，单指令多数据流）</strong>。</p>
+</li>
+<li>
+<p><strong>Approach II：用更多、更简单的处理器（多核与异构计算）</strong>
+   在同等芯片面积和功耗预算下，与其放 2 个带着庞大“硬件编译器”的复杂大核，不如放 4 个、8 个甚至 16 个结构简单的核心。虽然单个核心变慢了（单核运行 Word、Excel 等串行软件可能会变卡），但完成相同并行任务的总功耗大幅下降。2005 年前后，Intel 推出了首款双核处理器，标志着靠堆砌单核复杂度维持摩尔定律的时代结束；到了 2011 年，随着移动互联网兴起，ARM 率先提出 <strong>big.LITTLE 大小核异构架构</strong>（后来 Intel 也引入了 P-cores 性能核与 E-cores 能效核），在芯片上同时集成高性能大核与高能效小核——系统空闲或处理后台任务时只唤醒微小的能效核，将每一焦耳电能都用在刀刃上。</p>
+</li>
+</ol>
+<hr />
+<h2 id="2-simd">2. 分摊指令调度的开销：SIMD</h2>
+<h3 id="21-intel-mmx-packed-registers">2.1 Intel MMX 与 Packed Registers</h3>
+<p><em>(参考时间: 00:25:17)</em></p>
+<p>当然，现实中的 CPU 设计师不会去发明一条“把所有通用寄存器都加一”的傻瓜指令，因为那会彻底破坏微架构的物理规则。他们给出的第一份工程答卷，诞生于 1997 年的 32 位时代——<strong>Intel MMX（MultiMedia eXtension，多媒体扩展指令集）</strong>。</p>
+<p>“Multimedia（多媒体）”这个词在今天已经充满年代感——如今打开手机刷抖音，图像和声音的融合已是理所当然；但在 1997 年，让电脑流畅播放音视频和带光照的 3D 渲染画面却是轰动一时的尖端能力。MMX 的核心设计非常巧妙：
+- 在芯片中新增一组 64 位宽的 <code>%mm</code> 寄存器（即 <strong>Packed Registers，紧缩寄存器</strong>），搭配 57 条专用指令实现加载、存储与并行算术操作。
+- 一个 64 位的 <code>%mm</code> 寄存器不再被当作单一的 64 位整数，而是被<strong>逻辑拆分成 4 个互不干扰的 16-bit 整数</strong>（或 8 个 8-bit 整数等）。
+- 当执行一次 MMX 加法指令时，这 4 对 16-bit 整数会同时完成相加，并且<strong>高位溢出不会进位到相邻的下一个 16-bit 槽位</strong>；不仅如此，MMX 还提供了饱和运算（Saturation）模式——一旦某个槽位发生上溢或下溢，就将其钳位在最大值或最小值，非常适合图像像素亮度混合等场景。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_26_10.avif" alt="MMX 64 位寄存器拆分示意图与带 MMX 标识的 Pentium 处理器" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 MMX 64 位寄存器拆分示意图与带 MMX 标识的 Pentium 处理器<br><a href="https://www.bilibili.com/video/BV1df536aEMk/?t=1570" target="_blank" rel="noopener">回到原视频 (00:26:10)</a></p>
+</div>
+
+<p>为了展示 MMX 技术的威力，Intel 甚至在零售版处理器包装里随盒附赠了一张游戏演示光盘（见延伸阅读视频）。在 1997 年的视角下，光盘中展现的高清三维场景以及子弹射出时附带的实时动态光照效果令人惊艳——而这一切，正是靠单条 MMX 指令分摊调度开销压榨出来的算力。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_27_25.avif" alt="1997 年随 MMX 处理器附赠光盘中的游戏演示画面" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 1997 年随 MMX 处理器附赠光盘中的游戏演示画面<br><a href="https://www.bilibili.com/video/BV1df536aEMk/?t=1645" target="_blank" rel="noopener">回到原视频 (00:27:25)</a></p>
+</div>
+
+<hr />
+<h3 id="22-asidesimd">2.2 Aside：软件编程中的“SIMD”思维</h3>
+<p><em>(参考时间: 00:28:00)</em></p>
+<p>其实，在日常编写 C 语言程序时，不少同学已经在不经意间运用过完全相同的 SIMD 思想——把一个大字长的整型变量拆成多个小数据位并行处理：</p>
+<ul>
+<li><strong>Bitset（位图集合）</strong>：为了存储 $0 \sim 31$ 之间的整数集合，与其使用沉重的 <code>set&lt;int&gt;</code>，不如直接用一个 <code>uint32_t</code> 当作 32 个独立的 1-bit 布尔值来使用；若进一步扩展成 <code>uint8_t arr[]</code> 数组，就可以通过 <code>(arr[x / 8] &gt;&gt; (x % 8)) &amp; 1</code> 快速查询任意元素，甚至衍生出树状数组中经典的 <code>lowbit</code> 技巧 <code>(x &amp; -x) == (x &amp; (~x + 1))</code>。</li>
+<li><strong><code>popcount()</code> 的位运算分治法</strong>：统计一个 32 位无符号整数的二进制表示中有多少个 <code>1</code>，如果把 32 个比特看作 32 个并行的数据通道，可以写出如下经典的“两眼一黑”但极具美感的分治代码：</li>
+</ul>
+<div class="highlight"><pre><span></span><code><span class="kr">inline</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">popcount</span><span class="p">(</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">x</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mh">0x55555555</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">((</span><span class="n">x</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mh">0xaaaaaaaa</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
+<span class="w">    </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">x</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mh">0x33333333</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">((</span><span class="n">x</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mh">0xcccccccc</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="mi">2</span><span class="p">);</span>
+<span class="w">    </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">x</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mh">0x0f0f0f0f</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">((</span><span class="n">x</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mh">0xf0f0f0f0</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="mi">4</span><span class="p">);</span>
+<span class="w">    </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">x</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mh">0x00ff00ff</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">((</span><span class="n">x</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mh">0xff00ff00</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="mi">8</span><span class="p">);</span>
+<span class="w">    </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">x</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mh">0x0000ffff</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">(</span><span class="n">x</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="mi">16</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">x</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_29_55.avif" alt="位运算实现 popcount() 的分治掩码代码" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 位运算实现 popcount() 的分治掩码代码<br><a href="https://www.bilibili.com/video/BV1df536aEMk/?t=1795" target="_blank" rel="noopener">回到原视频 (00:29:55)</a></p>
+</div>
+
+<p>这段代码的原理是典型的“微缩版 SIMD”：
+1. <code>0x55555555</code>（二进制 <code>0101...</code>）和 <code>0xaaaaaaaa</code>（二进制 <code>1010...</code>）分别掩码取出偶数位与奇数位；将奇数位右移 1 位与偶数位对齐后相加，一次性就同时算出了 16 对相邻比特各自的 <code>1</code> 的个数（每 2 bit 存一个和）。
+2. 紧接着用 <code>0x33333333</code> 和 <code>0xcccccccc</code> 按每 2 bit 为一组对齐相加，得到每 4 bit 内的 <code>1</code> 的个数；
+3. 依次类推，经过 <code>4 bit -&gt; 8 bit -&gt; 16 bit</code> 的五步规约，用极少的指令替代了 32 次循环。</p>
+<blockquote>
+<p><strong>架构师的现实提醒</strong>：虽然上述位运算技巧堪称软件层面的 SIMD 教科书，但在现代超标量乱序 CPU 上，它的实际运行速度未必理想——因为每一行都强依赖上一行的计算结果，形成了长长的串行依赖链，对动态流水线极不友好。如果在不支持硬件 <code>popcnt</code> 指令的机器上追求极致速度，工程上往往更倾向于<strong>查表法</strong>：把 32 位整数拆成 4 个 8-bit 字节，并发发起 4 次内存读取（常用查找表在 L1 Cache 中是热的，几乎可以同时命中）再做 3 次加法即可。</p>
+</blockquote>
+<hr />
+<h3 id="23">2.3 寄存器加长之路与指令扩展</h3>
+<p><em>(参考时间: 00:32:30)</em></p>
+<p>回到硬件指令集层面，MMX 的成功让 Intel 意识到：既然一条指令在动态流水线队列里只占一个格子，那么<strong>寄存器越长，指令调度的税负就被摊薄得越多</strong>。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_32_45.avif" alt="MMX 手册与 Packed Registers 指令" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 MMX 手册与 Packed Registers 指令<br><a href="https://www.bilibili.com/video/BV1df536aEMk/?t=1965" target="_blank" rel="noopener">回到原视频 (00:32:45)</a></p>
+</div>
+
+<p>于是，x86 架构踏上了一条不断加宽向量寄存器的漫长征途（在 Linux 中查看 <code>/proc/cpuinfo</code> 的 <code>flags</code> 字段时，至今仍能看到它们留下的印记）：</p>
+<div class="highlight"><pre><span></span><code>graph LR
+    MMX["MMX: %mm (64-bit)"] --&gt; SSE["SSE: %xmm (128-bit)"]
+    SSE --&gt; AVX["AVX: %ymm (256-bit)"]
+    AVX --&gt; AVX512["AVX-512: %zmm (512-bit)"]
+</code></pre></div>
+
+<p>这个命名演化背后还有一个颇具喜剧色彩的历史包袱：当年引入 64 位寄存器时，因为属于“Multimedia Extension”，寄存器被命名为 <code>%mm</code>；扩展到 128 位时，“扩展多媒体（Extended MM）”就叫 <code>%xmm</code>；等扩展到 256 位和 512 位时，虽然“多媒体”这个词早已没人再提，但字母表已经被逼着往后顺延成了 <code>%ymm</code> 和 <code>%zmm</code>。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_34_05.avif" alt="从 MMX 到 SSE、AVX、AVX-512 的寄存器演进" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 从 MMX 到 SSE、AVX、AVX-512 的寄存器演进<br><a href="https://www.bilibili.com/video/BV1df536aEMk/?t=2045" target="_blank" rel="noopener">回到原视频 (00:34:05)</a></p>
+</div>
+
+<p>除了位宽从 64 bit 翻倍到 512 bit，SIMD 指令集的能力也在先进制程（更多晶体管预算）的支撑下不断丰富：
+- <strong>支持更丰富的数据类型</strong>：从早期仅支持 <code>int8</code>/<code>int16</code>/<code>int32</code> 整数，逐步完善了对 IEEE 754 <code>float32</code> 和 <code>float64</code> 浮点数的全面支持。
+- <strong>支持更复杂的运算与三操作数模式</strong>：
+  - <strong>Shuffle（混洗重排）</strong>：支持按照索引向量对寄存器内的元素重新排列，即 <code>c[i] = a[b[i]]</code>；
+  - <strong>FMA（Fused Multiply-Add，融合乘加）</strong>：一条指令直接完成矩阵乘法中最核心的 <code>a * b + c</code> 运算，既省去中间指令，又提高了浮点精度。</p>
+<p>而且 SIMD 还有一个巨大的工程优势：<strong>完全不改变单线程编程模型</strong>。程序员依然在写普通的顺序代码，却能在单条指令里驱动十几个数据通道同时干活。</p>
+<hr />
+<h3 id="24-simd-vliw">2.4 SIMD 的局限性、VLIW 的兴衰与“极致极简”的设想</h3>
+<p><em>(参考时间: 00:35:00)</em></p>
+<p>然而，加宽向量寄存器这条路走到 <strong>AVX-512</strong> 就几乎撞到了天花板。在 Intel 第十代及部分桌面/服务器处理器上，一旦程序密集开启 AVX-512 运算，整颗芯片的瞬时功耗和热密度就会瞬间顶破封装极限，迫使 CPU 触发保护机制主动降频。</p>
+<p>更本质的问题在于，<strong>SIMD 依然没有彻底摆脱 CPU 内部那套昂贵的动态调度体系</strong>：
+1. 每一条 SIMD 指令依然要经过前端取指、译码，挤进动态流水线的缓冲队列中；
+2. 宽寄存器的 <code>load</code> 与 <code>store</code> 依然要经过通用数据缓存（Cache），与其他标量指令争抢缓存容量、内存带宽和芯片功耗预算。</p>
+<p>追求极致效率的计算机科学家从不满足于“摊薄税负”——<strong>只有让指令调度的代价接近于零，才算真正的胜利</strong>。</p>
+<p>历史上，人类曾为此做过一次极为激进的尝试：<strong>VLIW（Very Long Instruction Word，超长指令字）</strong>。VLIW 的理念极其干脆：既然硬件里的“动态编译器”又费电又占面积，那就干脆彻底砍掉硬件动态流水线，把所有调度工作全部甩给离线软件编译器！</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_37_50.avif" alt="VLIW 超长指令字架构分析" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 VLIW 超长指令字架构分析<br><a href="https://www.bilibili.com/video/BV1df536aEMk/?t=2270" target="_blank" rel="noopener">回到原视频 (00:37:50)</a></p>
+</div>
+
+<p>在 VLIW 架构中，一条指令可能长达 256 bit，内部预先打包（pack）好 8 条或 16 条由编译器静态保证互不依赖的微操作。硬件译码器拿到这条超长指令后，无需做任何数据流分析或依赖检查，直接分发执行即可；遇到跳转可能引发冒险时，也全由编译器提前插入 <code>NOP</code> 空指令来填平。</p>
+<p>当年 Intel 曾耗费巨资研发 <strong>IA-64（Itanium 安腾）</strong> 架构推行 VLIW，结果却遭遇了商业上的惨败——在那个时代，静态编译器的分析能力远不如现代成熟，而主流 x86 依靠先进制程红利和零迁移成本的 ILP 持续狂飙，市场并不买账。（不过有趣的是，在大语言模型与专用 AI 加速器兴起的今天，因为神经网络计算图极度规整，VLIW 这种将调度完全静态化、让调度税归零的思路，正重新焕发出新的生命力。）</p>
+<p>而在通用与图形处理器领域，真正活下来并改变世界的，是另一条把硬件彻底简化的道路：</p>
+<ul>
+<li><strong>第一步</strong>：把带复杂乱序流水线的大 CPU，替换成大量结构极简的<strong>单周期简单 CPU</strong>。虽然每个小核心单独运行得很慢，但它几乎没有浪费任何晶体管在动态调度上，每一次逻辑门翻转都在做有意义的计算（取指、译码、ALU、访存）。</li>
+<li><strong>第二步（更疯狂的一步）</strong>：在多核小 CPU 的基础上，能不能再砍掉一些冗余部件？为了实现并行计算，ALU（运算单元）和 Registers（寄存器堆）是绝对省不了的；但译码器（Decoder）呢？回顾 RISC-V 译码器的实现，指令一进来就是密密麻麻的 <code>if-else</code> 判断与控制信号连线，同样要占据可观的逻辑门与触发器面积。<strong>如果让一大群简单的执行单元干脆共享同一个取指/译码单元，只保留各自独立的寄存器和 ALU，会怎样？</strong></li>
+</ul>
+<p>这个看起来有些疯狂的构想，恰恰与人类历史上的另一条时间线完美交汇，共同造就了今天人工智能时代最炙手可热的明星——<strong>GPU</strong>。</p>
+<hr />
+<h2 id="3">3. 改变人类命运的另一条时间线：图形处理器</h2>
+<h3 id="31-1983">3.1 游戏机起源与 1983 年的像素渲染危机</h3>
+<p><em>(参考时间: 00:41:21)</em></p>
+<p>让我们把时钟拨回半个世纪前，去看看一条与服务器和科学计算看似毫不相干的娱乐产业时间线。</p>
+<p>1972 年，世界上第一台商业化家用游戏主机 <strong>Magnavox Odyssey（米罗华奥德赛）</strong> 发售。从外观上看，它已经颇有今天 Xbox 或 PlayStation 的雏形，甚至还配有两个操控旋钮手柄。当然，受限于当时的硬件水平，这台机器没有任何声音，电视屏幕上也只能显示几个亮暗光点——玩家操纵着两块矩形光斑上下移动，玩着最原始的乒乓球（Ping Pong）。即便如此，它依然在市场上卖得不错，点燃了电子游戏产业的第一把火。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_41_35.avif" alt="1972 年 Magnavox Odyssey 游戏主机与乒乓球画面" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 1972 年 Magnavox Odyssey 游戏主机与乒乓球画面<br><a href="https://www.bilibili.com/video/BV1df536aEMk/?t=2495" target="_blank" rel="noopener">回到原视频 (00:41:35)</a></p>
+</div>
+
+<p>短短十一年后的 1983 年，任天堂推出了划时代的 <strong>NES（Nintendo Entertainment System，红白机）</strong>，成为一代人的童年记忆。到了 1986 年初代《塞尔达传说》（<em>The Legend of Zelda</em>）发售时，游戏画面已经具备了相当精细的场景、角色动画以及流畅的交互体验。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_42_40.avif" alt="1986 年 NES 版《塞尔达传说》游戏运行画面" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 1986 年 NES 版《塞尔达传说》游戏运行画面<br><a href="https://www.bilibili.com/video/BV1df536aEMk/?t=2560" target="_blank" rel="noopener">回到原视频 (00:42:40)</a></p>
+</div>
+
+<p>但在这幅精美画面背后，却隐藏着一个令单核 CPU 绝望的计算危机。</p>
+<p>学过基础编程的人都知道，在屏幕上画图本质上就是一个二重循环：</p>
+<div class="highlight"><pre><span></span><code><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">H</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">y</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">W</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">x</span><span class="p">)</span>
+<span class="w">        </span><span class="n">putchar</span><span class="p">(</span><span class="n">f</span><span class="p">(</span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">y</span><span class="p">)</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="sc">'*'</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="sc">' '</span><span class="p">);</span>
+<span class="w">    </span><span class="n">putchar</span><span class="p">(</span><span class="sc">'\n'</span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>对于屏幕上每一个坐标 $(x, y)$，计算像素颜色的函数 $f(x, y)$ 互相独立——这和此前并发课上讲过的分形图 <strong>Mandelbrot Set</strong> 一样，是一个标准的 <strong>Embarrassingly Parallel（易并行）</strong> 问题。如果在现代拥有轻量级线程的机器上，我们甚至可以为每个像素都创建一个线程去各自计算。</p>
+<p>可时间是 1983 年，多核处理器连影子都还没有。NES 搭载的是一颗主频仅 <strong>1.79 MHz</strong> 的 <strong>MOS 6502</strong> 处理器，它不仅没有动态流水线，访存还需等待总线周期，实测 <strong>IPC ≈ 0.43</strong>。与此同时，NES 的电视画面分辨率是 $256 \times 240 = 61,440$ 个像素（支持 64 色调色板），并且所有游戏都运行在极其丝滑的 <strong>60 FPS</strong>（相比之下，今天的 Switch 上不少游戏反而倒退回 30 FPS）。</p>
+<p>我们来算一笔账：
+- 每秒钟 1.79 MHz × 0.43 IPC ≈ 每秒只能执行约 77 万条指令；
+- 除以 60 帧，意味着<strong>每一帧的预算只有大约 10,000 多条指令</strong>；
+- 而在 CPU 除了画图之外，还得处理手柄输入、游戏物理、怪物 AI 和背景音乐的背景下，它根本不可能用二重循环逐个像素去算完这 61K 个像素！</p>
+<hr />
+<h3 id="32-nes-ppu">3.2 核心解耦：把“画什么”与“怎么画”分离（NES PPU）</h3>
+<p><em>(参考时间: 00:45:10)</em></p>
+<p>1983 年的工程师给出了一个影响深远的系统设计解法：<strong>解耦</strong>——CPU 不再亲自去画每一个像素，而是只负责在内存/显存中维护一套极简的<strong>“场景描述（Scene Description）”数据结构</strong>，告诉硬件“我想画什么”；至于“怎么把描述变成屏幕上的 6 万个像素”，则完全交给一颗专用的硬件协处理器 <strong>PPU（Picture Processing Unit，图像处理单元）</strong> 去并行完成。</p>
+<p>受限于极度拮据的容量（ROM 与 RAM 都只有几 KB），NES 的场景描述数据结构充满了精打细算的工程智慧：</p>
+<ol>
+<li><strong>8×8 贴块（Tile）与调色板复用</strong>：
+   画面不是按像素存的，而是以 $8 \times 8$ 像素的小方格（Tile）作为基本积木存放在 Tile ROM 中。为了省空间，每个 Tile 里的像素只用 2 bit 编码，即最多只有 4 种索引色（1 个透明/背景色 + 3 个前景色）。渲染时，再由属性表（Attribute Tables）为它映射不同的调色板（Palette）。经典游戏《超级马里奥兄弟》里的 1P 马里奥（红衣服）和 2P 路易吉（绿衣服），在 Tile ROM 里其实是完全相同的两套图元，仅仅更换了调色板配色就变出了两个角色。</li>
+<li><strong>Tile Map（Name Tables）与背景卷轴</strong>：
+   背景画面由一张比实际屏幕稍大的 Tile 网格拼成。PPU 只需改变视口偏移寄存器，就能让整块背景平滑移动；当视口滑到最右侧时，悄悄把左侧滚出屏幕的那一列 Tile 替换成新地形再循环回来，便以极小的 CPU 开销实现了经典的“横向卷轴”效果（早期马里奥只能向右走不能回头，也正是受限于这一单向卷轴更新机制）。至于某些全屏闪烁或黑屏转场动画，甚至不需要改动任何 Tile 数据，只需瞬间切换全局调色板即可实现。</li>
+</ol>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_45_40.avif" alt="NES PPU 的 8×8 Tile 与背景卷轴结构示意图" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 NES PPU 的 8×8 Tile 与背景卷轴结构示意图<br><a href="https://www.bilibili.com/video/BV1df536aEMk/?t=2740" target="_blank" rel="noopener">回到原视频 (00:45:40)</a></p>
+</div>
+
+<ol>
+<li><strong>动态前景精灵（Sprites）与位域技巧</strong>：
+   除了规则排列的背景，画面上还需要自由移动的角色、子弹和怪物，即 <strong>Sprite（精灵）</strong>。NES 专门划出了一块 256 字节的 Sprite RAM，最多同时管理 64 个 Sprite。每个 Sprite 仅占 4 字节：横坐标 $x$、纵坐标 $y$、Tile 编号，以及一个被榨干到每一比特的 <strong>8-bit 属性字节</strong>：</li>
+</ol>
+<div class="highlight"><pre><span></span><code>76543210
+||||||||
+||||||++- Palette (选哪套调色板)
+|||+++--- Unimplemented (未实现)
+||+------ Priority (Z 轴前后遮挡优先级)
+|+------- Flip horizontally (水平翻转)
++-------- Flip vertically (垂直翻转)
+</code></pre></div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_49_10.avif" alt="NES Sprite 256 字节属性表与位域结构" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 NES Sprite 256 字节属性表与位域结构<br><a href="https://www.bilibili.com/video/BV1df536aEMk/?t=2950" target="_blank" rel="noopener">回到原视频 (00:49:10)</a></p>
+</div>
+
+<p>凭借 <code>Flip horizontally</code> 和 <code>Flip vertically</code> 这两个控制位，早期的游戏美术和程序员玩出了无数令人拍案叫绝的省空间技巧：画一个对称的圆形或大图标，只需在 ROM 里存 $1/4$ 个圆的 Tile，其余三个象限通过水平/垂直镜像翻转拼出来；《超级马里奥》里那个一碰就死的栗子蘑菇，两条腿其实一长一短，程序员只需在两帧之间交替对同一个 Tile 做水平镜像翻转并平移位置，就制造出了活灵活现的左右脚迈步动画。</p>
+<hr />
+<h3 id="33-fixed-function-pipeline-gpu">3.3 早期固定渲染管线（Fixed-Function Pipeline GPU）</h3>
+<p><em>(参考时间: 00:51:40)</em></p>
+<p>如果我们用今天做 NEMU 模拟器时的视角去审视 NES 的 PPU，会发现这颗硬件芯片的本质其实异常清晰：<strong>就像 CPU 是在执行 <code>struct CPU_state</code> 的状态转移一样，GPU 本质上就是一个把 <code>struct GPU_state</code>（场景描述数据结构）翻译成像素数组的程序</strong>——只不过它是一个高度并行化的硬件固化程序。</p>
+<p>在物理电路上，PPU 按照电视机的光栅特性逐行扫描（<code>row</code> 从 0 扫到 239），对每一行再划分成若干并行的 <code>chunk</code>，同时算出多个像素的颜色。用带有 OpenMP 并行标记的 C 伪代码来“作弊”模拟它的工作原理，就是下面这个样子：</p>
+<div class="highlight"><pre><span></span><code><span class="c1">// 逐行扫描</span>
+<span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">row</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">row</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">lines</span><span class="p">;</span><span class="w"> </span><span class="n">row</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+
+<span class="w">    </span><span class="c1">// 硬件电路内部可以同时并行计算多个像素/精灵</span>
+<span class="w">    </span><span class="cp">#pragma omp parallel for</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">64</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">struct</span><span class="w"> </span><span class="nc">sprite</span><span class="w"> </span><span class="o">*</span><span class="n">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">SPRAM</span><span class="p">[</span><span class="n">i</span><span class="p">];</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">s</span><span class="o">-&gt;</span><span class="n">y</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="n">row</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">row</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">s</span><span class="o">-&gt;</span><span class="n">y</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">8</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="c1">// 绘制覆盖到当前扫描行的 sprite 像素</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="n">display_row</span><span class="p">(</span><span class="n">row</span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_52_25.avif" alt="PPU 逐行扫描与静态渲染管线伪代码" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 PPU 逐行扫描与静态渲染管线伪代码<br><a href="https://www.bilibili.com/video/BV1df536aEMk/?t=3145" target="_blank" rel="noopener">回到原视频 (00:52:25)</a></p>
+</div>
+
+<p>对于屏幕上的每一个像素，PPU 依次执行完全固定的逻辑：先根据坐标算出它在背景 Tile Map 上的底色，再并行比对 64 个 Sprite 看谁落在了这个像素上，最后根据 <code>Priority</code> 优先级决定谁覆盖谁（这其实就是现代图形学中 <strong>Z-buffer 深度缓冲</strong>的雏形）。因为这套渲染流程的逻辑是<strong>彻底写死</strong>的，硬件工程师便可以把它完美固化成纯组合与时序逻辑电路——就像后来比特币热潮中把 SHA-256 哈希算法彻底固化到矿机 ASIC 芯片里一样，彻底把 CPU 从繁重的像素遍历中解放出来。</p>
+<p>这就是人类历史上早期的<strong>固定功能渲染管线 GPU（Fixed-Function Pipeline GPU）</strong>。虽然它远没有今天的可编程能力，但一个至关重要的特征已经悄然浮现：<strong>在这套管线里，负责处理每个像素的硬件“线程”，都在执行完全一模一样的动作。</strong></p>
+<hr />
+<h3 id="34-2d-3d">3.4 从 2D 贴图到 3D 渲染管线</h3>
+<p><em>(参考时间: 00:54:40)</em></p>
+<p>娱乐是人类的天性。NES 取得巨大的商业成功后，游戏产业赚到了大把利润，得以雇佣全世界最顶尖的软硬件工程师继续升级“场景描述数据结构”和对应的硬件管线：</p>
+<ul>
+<li><strong>2D 图形管线（Texture 贴图拼接）</strong>：既然硬件已经能并行渲染小方块，那就不必死守 $8 \times 8$ 的 4 色 Tile。下一代 2D 引擎（如 Game Boy Advance）允许开发者直接在显存里存放真彩色位图（Texture），并用 4 个顶点的坐标把这张“有弹性的纸”随意放大、缩小、旋转、裁剪并拼贴到画布上。然而，无论是卷轴、缩放还是模糊特效，硬件底层的执行模式依然是那个固定循环——遍历每个像素，找出最上层的贴图颜色。</li>
+<li><strong>用 2D 引擎强行模拟 3D 效果</strong>：在 GBA 时代，像《V-Rally 3》（拉力赛车）这样的游戏甚至在纯 2D 硬件上做出了令人惊叹的“伪 3D”驾驶体验——硬件虽然先在 CPU 里算好了三维世界坐标，最终却只是把矩形贴图强行挤压成梯形贴到屏幕上。细看赛道纹理时，你会发现画面有些扭曲和“穿帮”：因为缺少真正的深度（Z 轴）透视信息，纯 2D 仿射变换（Affine Texture Mapping）无法还原“近大远小”的非线性透视比例。</li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_57_55.avif" alt="Game Boy Advance《V-Rally 3》用 2D 模拟 3D 效果的画面" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Game Boy Advance《V-Rally 3》用 2D 模拟 3D 效果的画面<br><a href="https://www.bilibili.com/video/BV1df536aEMk/?t=3475" target="_blank" rel="noopener">回到原视频 (00:57:55)</a></p>
+</div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_02_10.avif" alt="缺乏深度信息导致的 2D 仿射贴图失真对比" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 缺乏深度信息导致的 2D 仿射贴图失真对比<br><a href="https://www.bilibili.com/video/BV1df536aEMk/?t=3730" target="_blank" rel="noopener">回到原视频 (01:02:10)</a></p>
+</div>
+
+<ul>
+<li><strong>迈向真正的 3D 图形管线</strong>：为了解决失真问题，场景描述数据结构进一步扩展为 <strong>Vertex（顶点）、Face（面）、Texture（纹理）、Material（材质）、Light（光照）、Camera（相机）</strong>。得益于几何学中的三角剖分定理，你在现代 3D 游戏里看到的一切复杂曲面本质上全都是<strong>三角形</strong>。同时，三维空间中的旋转、缩放、相机透视投影，连同本不是线性变换的“平移”，只需引入一个额外的维度升级为 <strong>4D 齐次坐标（Homogeneous Coordinates）</strong>，便全部统一成了简单的 $4 \times 4$ 矩阵乘法：</li>
+</ul>
+<p>$$\begin{bmatrix} 1 &amp; 0 &amp; 0 &amp; t_x \ 0 &amp; 1 &amp; 0 &amp; t_y \ 0 &amp; 0 &amp; 1 &amp; t_z \ 0 &amp; 0 &amp; 0 &amp; 1 \end{bmatrix} \begin{bmatrix} x \ y \ z \ 1 \end{bmatrix} = \begin{bmatrix} x + t_x \ y + t_y \ z + t_z \ 1 \end{bmatrix}$$</p>
+<p>事实上，只要掌握了高中水平的线性代数，甚至不需要贴图，仅仅依靠矩阵乘法在屏幕上画线，就能做出像早期经典游戏《Battlezone》（坦克大战）那样的线框 3D 游戏。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_00_35.avif" alt="4D 齐次坐标与相机投影变换矩阵示意图" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 4D 齐次坐标与相机投影变换矩阵示意图<br><a href="https://www.bilibili.com/video/BV1df536aEMk/?t=3635" target="_blank" rel="noopener">回到原视频 (01:00:35)</a></p>
+</div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_01_40.avif" alt="早期线框 3D 游戏《Battlezone》画面" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 早期线框 3D 游戏《Battlezone》画面<br><a href="https://www.bilibili.com/video/BV1df536aEMk/?t=3700" target="_blank" rel="noopener">回到原视频 (01:01:40)</a></p>
+</div>
+
+<hr />
+<h3 id="35-shader">3.5 从数据结构到编程语言：可编程着色器（Shader）</h3>
+<p><em>(参考时间: 01:02:58)</em></p>
+<p>至此，图形硬件已经变得越来越强大——它不仅要吞吐海量 $4 \times 4$ 矩阵乘法，还要做纹理采样、深度遮挡和光照混合，其算力单元已经非常接近通用处理器。</p>
+<p>于是，硬件设计师和图形程序员顺理成章地迈出了关键一步：<strong>既然无论是传一堆结构体还是写一段代码，本质上都是对场景的“描述”，那为什么不干脆把固定管线的某些环节开放成一门编程语言呢？</strong> 只要把这段程序编译后烧录进 GPU，让 GPU 对每个顶点或每个像素并行执行它，就能释放出无穷无尽的视觉表现力。</p>
+<p>这个在图形渲染管线中诞生的编程抽象，就是<strong>着色器（Shader）</strong>，主要分为两类核心阶段：</p>
+<ol>
+<li>
+<p><strong>Vertex Shader（顶点着色器）</strong>：
+   接收场景中的每一个顶点，允许程序直接修改它的坐标（<code>this.x</code>、<code>this.y</code>、<code>this.z</code>）或顶点颜色。它的杀手级应用（Killer Application）是实现动态的几何“扭曲”——例如<strong>水面的波纹</strong>、<strong>角色毛发与草丛的随风摆动</strong>。以往这些成千上万个顶点的波形方程计算必须由 CPU 承担；现在只需写一段几十行的 Vertex Shader 交给 GPU，不占用任何 CPU 资源就能让整片水面实时荡漾起来。</p>
+</li>
+<li>
+<p><strong>Fragment / Pixel Shader（片元/像素着色器）</strong>：
+   等到 Vertex Shader 算完几何位置、光栅化成具体像素之后，Pixel Shader 便针对每一个像素的 <code>(x, y, R, G, B)</code> 进行后处理。这就好比摄影师用 Lightroom 对相机拍出的灰蒙蒙 RAW 格式原始照片进行批量调色——无论是拉高曝光、调整对比度，还是用蒙版（Mask）做局部处理，本质上都是针对每个像素执行同一套数值公式。
+   但 Pixel Shader 能干的远不止“P 图”，一个极具代表性的黑科技叫做 <strong>Normal Mapping（法线贴图）</strong>：
+   假设游戏里有一面砖墙，如果用真实三角形去建模每一块凹凸不平的砖缝，显存和几何算力根本扛不住。于是程序员干脆只用两块三角形拼成一张平面的“纸”，再额外附带一张法线纹理图，记录每个像素点上光线反射的虚拟法线方向。Pixel Shader 在计算光照时，用光线向量与这个虚拟法线做内积（Inner Product），算出该像素该亮还是该暗。结果，<strong>在不增加任何多边形的前提下，远距离观察这面平面砖墙时，竟获得了逼真无比的凹凸立体光影质感</strong>（当然，一旦凑近了从侧面看，因为没有真实的几何遮挡还是会“穿帮”）。</p>
+</li>
+</ol>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_09_45.avif" alt="Normal Mapping 法线贴图与平面贴图的光照效果对比" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Normal Mapping 法线贴图与平面贴图的光照效果对比<br><a href="https://www.bilibili.com/video/BV1df536aEMk/?t=4185" target="_blank" rel="noopener">回到原视频 (01:09:45)</a></p>
+</div>
+
+<p>正如课程配套的 <a href="https://jyywiki.cn/OS/demos/concurrency/gl-shader"><code>gl-shader</code></a> 示例所展示的，在 OpenGL 程序中，开发者甚至可以用“套娃”的方式把 GLSL 着色器源码当作一段字符串嵌入 C 程序，运行时由图形驱动将其编译成 GPU 机器码，并作用到每一个顶点与像素上。虽然着色器是一门受限的语言（你不能在里面发起操作系统的 <code>syscall</code>），但它已经支持完整的算术运算、条件分支以及对显存纹理的加载与存储（load/store）。</p>
+<hr />
+<h2 id="4-gpgpucuda-simt">4. GPGPU、CUDA 与 SIMT 编程模型</h2>
+<h3 id="41-hacking-shader">4.1 Hacking 可编程 Shader：从图像处理到科学计算</h3>
+<p><em>(参考时间: 01:11:46)</em></p>
+<p>当图形管线具备了执行自定义 <code>for each vertex</code> 和 <code>for each pixel</code> 程序的能力时，一些敏锐的计算机科学家立刻嗅到了新的可能：<strong>既然 GPU 能在毫秒级内并行处理数百万个像素的浮点运算，我们能不能“骗过”显卡，用它来做通用的科学计算？</strong></p>
+<p>2001 年超级计算大会（SC'01）上发表了一篇里程碑式的论文：<a href="https://dl.acm.org/doi/pdf/10.1145/582034.582089"><em>Fast matrix multiplies using graphics hardware</em></a>。在那个还没有 CUDA 的蛮荒年代，研究人员硬是靠“Hacking 可编程 Shader”把矩阵乘法搬上了显卡。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_12_35.avif" alt="SC'01 论文将矩阵外积分解映射为 GPU 图像处理管线的示意图" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 SC'01 论文将矩阵外积分解映射为 GPU 图像处理管线的示意图<br><a href="https://www.bilibili.com/video/BV1df536aEMk/?t=4355" target="_blank" rel="noopener">回到原视频 (01:12:35)</a></p>
+</div>
+
+<p>为了迎合 GPU 的纹理处理特性，论文巧妙地避开了常规的内积做法，改用<strong>矩阵外积分解</strong>：</p>
+<p>$$AB = \sum_k A_{:,k} B_{k,:}$$</p>
+<p>也就是说，把矩阵 $A$ 的第 $k$ 列与矩阵 $B$ 的第 $k$ 行做外积，生成一张完整的秩为 1 的矩阵“图片”（<code>.bmp</code> 纹理）；再把这 $k$ 张奇奇怪怪、在视觉上毫无意义、却实打实来自气象预报或物理模拟的“噪声图片”送进显卡的 Pixel Shader 里做图像叠加求和，最终竟奇迹般地算出了比当时 CPU 快得多的矩阵乘积！这场“曲线救国”的实验，正式拉开了 <strong>GPGPU（General-Purpose computing on Graphics Processing Units，通用图形处理器计算）</strong> 的序幕。</p>
+<hr />
+<h3 id="42-shader-program">4.2 什么是 Shader Program？绕回并发的第一课</h3>
+<p><em>(参考时间: 01:14:35)</em></p>
+<p>让我们跳出图形学的行话，用《操作系统》课程最熟悉的语言重新翻译一遍“什么是 Shader Program”：</p>
+<p><strong>Shader Program 的本质，就是为海量的同构数据对象，执行同一段代码。</strong></p>
+<p>绕了一大圈，这居然又回到了我们学习并发编程的第一节课！假如我们要在显卡上绘制一幅 $1920 \times 1080$ 分辨率的 Mandelbrot Set 分形图，只需要向操作系统课的线程模型靠拢一步：</p>
+<div class="highlight"><pre><span></span><code><span class="n">__device__</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="o">*</span><span class="n">screen</span><span class="p">;</span><span class="w"> </span><span class="c1">// 显存中分配 1920 * 1080 大小的数组</span>
+
+<span class="kt">void</span><span class="w"> </span><span class="nf">T_kernel</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">row</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">col</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">color</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">f</span><span class="p">(</span><span class="n">row</span><span class="p">,</span><span class="w"> </span><span class="n">col</span><span class="p">);</span><span class="w"> </span><span class="c1">// 任意 C/C++ 计算代码</span>
+<span class="w">    </span><span class="n">screen</span><span class="p">[</span><span class="n">row</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">1920</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">col</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">color</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="c1">// 启动 2,073,600 个线程并发执行</span>
+<span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">row</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">row</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">1080</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">row</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">col</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">col</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">1920</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">col</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">spawn</span><span class="p">(</span><span class="n">T_kernel</span><span class="p">,</span><span class="w"> </span><span class="n">row</span><span class="p">,</span><span class="w"> </span><span class="n">col</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_15_30.avif" alt="Shader Program 演化为 CUDA T_kernel 线程启动模型" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Shader Program 演化为 CUDA T_kernel 线程启动模型<br><a href="https://www.bilibili.com/video/BV1df536aEMk/?t=4530" target="_blank" rel="noopener">回到原视频 (01:15:30)</a></p>
+</div>
+
+<p>请仔细端详这段伪代码：在显存上分配一块数组，定义一个计算核函数 <code>T_kernel(row, col)</code>，然后一口气 <code>spawn</code> 出 $1920 \times 1080 = 2,073,600$ 个并行执行的线程，并允许它们访问共享内存。</p>
+<p><strong>恭喜！就在这一刻，你已经发明了 CUDA 的编程模型。</strong></p>
+<p>很多同学第一次打开 CUDA 代码时，看到 <code>__device__</code>、<code>__global__</code> 修饰符以及启动核函数时诡异的三重尖括号语法 <code>mandelbrot_kernel&lt;&lt;&lt;grid, block&gt;&gt;&gt;(...)</code> 都会心生畏惧。但拨开语法糖的外衣，它一点也不可怕——你看到的，不过是在 GPU 硬件上创建海量同构轻量级线程的机制而已。</p>
+<hr />
+<h3 id="43-simt">4.3 SIMT 模型与硬件极简之道</h3>
+<p><em>(参考时间: 01:17:40)</em></p>
+<p>不过，就算采用上一讲介绍的 <code>goroutine</code> 等用户态轻量化线程方案，如果每个线程哪怕只占用 1 KB 栈空间，创建 200 万个线程也需要消耗 2 GB 内存，调度开销更是不可接受。NVIDIA 是如何在硬件上塞进成千上万个核心，并让这些线程共享内存跑起来的？</p>
+<p>答案就是我们在第二节末尾埋下的那个“疯狂设想”，在显卡领域，它被称为 <strong>SIMT（Single Instruction, Multiple Threads，单指令多线程）</strong> 模型：</p>
+<ul>
+<li>在传统的多核 CPU 系统里，每个核心都包含完整的取指、译码、PC（程序计数器）、执行单元和缓存，因此每个核心能执行完全不同的程序；</li>
+<li>但在 GPU 的典型负载下，成千上万个 <code>T_kernel</code> 跑的是<strong>完全同一份代码</strong>！</li>
+<li>既然如此，何必为每个执行单元都配备一套沉重、费电的取指译码电路和独立的 PC 呢？只保留并行执行绝对离不开的 <strong>ALU（算术逻辑单元）</strong> 和 <strong>Registers（寄存器堆）</strong>，然后<strong>让一捆线程彻底捆绑在一起，共享同一个 Program Counter 和译码器</strong>！</li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_21_20.avif" alt="SIMT 架构：多个线程共享单一 PC 与译码单元的硬件结构" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 SIMT 架构：多个线程共享单一 PC 与译码单元的硬件结构<br><a href="https://www.bilibili.com/video/BV1df536aEMk/?t=4880" target="_blank" rel="noopener">回到原视频 (01:21:20)</a></p>
+</div>
+
+<p>2006 年，NVIDIA 发布了首款支持 CUDA 的显卡 <strong>GeForce 8800（G80 架构，65nm 工艺）</strong>：当同期的 Intel 桌面旗舰 CPU 还停留在 2 核 4 线程（2C4T）时，G80 已经塞进了 <strong>128 个标量流处理器核心</strong>，并第一次让程序员能够直接用 C 语言编写 GPU 程序，而无需手动去操纵繁琐的向量寄存器（详见 <a href="https://www.nvidia.com/content/PDF/fermi_white_papers/NVIDIA_Fermi_Compute_Architecture_Whitepaper.pdf">NVIDIA Fermi 架构白皮书</a>）。到了今天，一张 RTX 5080 已经拥有多达 <strong>10,752 个 CUDA Cores</strong>，且同样支持共享内存模型！</p>
+<hr />
+<h3 id="44-simt-thread-warp">4.4 “单步执行”SIMT 程序与 Thread Warp</h3>
+<p><em>(参考时间: 01:22:19)</em></p>
+<p>在现代 NVIDIA GPU 中，这“一捆”共享同一个 PC 的线程通常固定为 <strong>32 个线程</strong>，被称为一个 <strong>Thread Warp（线程束）</strong>。</p>
+<p>让我们像在模拟器里一样，试着手动“单步执行”一个正在运行像素着色任务的 Thread Warp。假设坐标为 <code>(3, 0)</code>、<code>(3, 1)</code>、……、<code>(3, 31)</code> 的 32 个 <code>T_kernel</code> 线程刚好被分配到了同一个物理核心上，共享唯一一个 PC，但各自拥有独立的寄存器来存放自己的 <code>row</code>、<code>col</code> 和算出来的 <code>color</code>：</p>
+<ol>
+<li><strong>计算偏移地址</strong>：所有线程在同一个 PC 的指挥下，同时执行 <code>row * 1920</code>（32 个线程算出的中间值都是 $3 \times 1920$），接着同时执行 <code>+ col</code>——这时，32 个线程各自寄存器里的地址便依次变成了 <code>3*1920 + 0</code>、<code>3*1920 + 1</code>、<code>3*1920 + 2</code>、……、<code>3*1920 + 31</code>。</li>
+<li><strong>神奇的内存合并访问（Memory Coalescing）</strong>：紧接着，唯一的一条 <code>store</code> 指令被译码发射，要求把每个线程寄存器里的 <code>color</code> 写回显存：</li>
+</ol>
+<div class="highlight"><pre><span></span><code><span class="n">screen</span><span class="p">[</span><span class="mi">3</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">1920</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">0</span><span class="p">]</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="n">color_0</span><span class="p">;</span>
+<span class="n">screen</span><span class="p">[</span><span class="mi">3</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">1920</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">]</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="n">color_1</span><span class="p">;</span>
+<span class="n">screen</span><span class="p">[</span><span class="mi">3</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">1920</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">2</span><span class="p">]</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="n">color_2</span><span class="p">;</span>
+<span class="p">...</span>
+<span class="n">screen</span><span class="p">[</span><span class="mi">3</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">1920</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">31</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">color_31</span><span class="p">;</span>
+</code></pre></div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_24_15.avif" alt="Thread Warp 单步执行与连续内存合并访问（Memory Coalescing）" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Thread Warp 单步执行与连续内存合并访问（Memory Coalescing）<br><a href="https://www.bilibili.com/video/BV1df536aEMk/?t=5055" target="_blank" rel="noopener">回到原视频 (01:24:15)</a></p>
+</div>
+
+<p>此时，流多处理器（Streaming Multiprocessor, SM）上的内存控制单元俯瞰这 32 个线程的写请求，瞬间就看穿了它们的意图：<strong>这根本就是往连续地址写入 32 个 4 字节整数——合并成一笔整整齐齐的 128-byte 连续突发存储（Store）即可！</strong></p>
+<p>回顾前文，CPU 的 AVX-512 需要费尽心思引入 512 位宽的 <code>%zmm</code> 寄存器和专用矢量指令才能压榨内存控制器带宽；而 GPU 借助 SIMT 模型，在程序员毫无察觉的情况下，自然而然地就以标量线程的写法实现了硬件级别的连续带宽合并（Memory Coalescing）！并且，如果线程访问的是不连续的分散地址，SIMT 硬件依然能够“照做不误”——只是内存控制器不得不拆分成多次零散访存，让整个 Warp 多等几个周期罢了。</p>
+<p>更进一步，为了彻底掩盖显存访存的漫长延迟（Stall），NVIDIA 在一个 SM 上通常会同时驻留并管理<strong>多个（例如 32 个）Thread Warp</strong>。一旦当前正在运行的 Warp 发起全局显存读写进入等待，硬件调度器无需任何复杂的动态流水线重排序，只需以近乎零开销的速度瞬间切换到另一个已经就绪的 Warp（比如正在计算第 4 行像素的那 32 个线程）继续执行计算。这就是 CUDA 鼓励你放心创建数百万个海量线程的底气所在——用线程数量切换去“淹没”访存延迟，这种硬件切换与指令编译期调度配合的韵味，甚至隐隐带有几分 VLIW 的神韵。</p>
+<hr />
+<h3 id="45-simt-mandelbrot-set">4.5 SIMT 编程的代价与 Mandelbrot Set 实战对比</h3>
+<p><em>(参考时间: 01:27:15)</em></p>
+<p>天下没有免费的午餐。SIMT 极致的晶体管能效比，意味着 <strong>CUDA 高性能程序其实非常难写</strong>——只要你的代码稍不留神破坏了硬件默契，性能就会断崖式暴跌。这种代价主要体现在两个方面：</p>
+<ol>
+<li><strong>内存访问步长陷阱（Coalesced vs. Strided）</strong>：
+   下面两行在逻辑上几乎等价的二维数组赋值代码，在 CUDA 上却有着天壤之别：</li>
+</ol>
+<div class="highlight"><pre><span></span><code><span class="n">map</span><span class="p">[</span><span class="n">row</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">1920</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">col</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">t</span><span class="p">;</span><span class="w"> </span><span class="c1">// 连续访问：同 Warp 内 col 相邻，触发 Memory Coalescing，性能极佳</span>
+<span class="n">map</span><span class="p">[</span><span class="n">row</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">col</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">1080</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">t</span><span class="p">;</span><span class="w"> </span><span class="c1">// 跨步访问：同 Warp 内线程地址跳变 1080*4 字节，性能暴跌</span>
+</code></pre></div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_27_30.avif" alt="行优先与列优先访问性能差异及分支掩码机制对比" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 行优先与列优先访问性能差异及分支掩码机制对比<br><a href="https://www.bilibili.com/video/BV1df536aEMk/?t=5250" target="_blank" rel="noopener">回到原视频 (01:27:30)</a></p>
+</div>
+
+<ol>
+<li><strong>分支分歧代价（Warp Divergence）</strong>：
+   你一定立刻会问：<em>如果一个 Thread Warp 里的 32 个线程共享同一个 PC，那代码里写了 <code>if (cond) A(); else B();</code>，一部分线程想走 <code>if</code> 分支，另一部分想走 <code>else</code> 分支，只有一个 PC 该怎么跳？</em>
+   答案是：<strong>GPU 汇编里根本没有传统意义上的“二选一”条件跳转，它靠“掩码（Predicate Mask）+ 线性化执行”来解决</strong>！编译器会把 <code>if-else</code> 拆成一条线性序列：先计算条件放入谓词寄存器，然后<strong>屏蔽（Disable）掉不满足条件的线程</strong>，让满足条件的线程把 <code>A()</code> 走一遍；紧接着反转掩码，屏蔽掉刚才执行过的线程，再让另一批线程把 <code>B()</code> 走一遍。也就是说，只要一个 Warp 内出现分支分歧，整个 Warp 就必须把两条路径的耗时全部串行吞下！</li>
+</ol>
+<p>尽管限制重重，只要找准场景，SIMT 带来的算力收益是极其震撼的。在课程提供的 <a href="https://jyywiki.cn/OS/demos/concurrency/mandelbrot-cu"><code>mandelbrot-cu</code></a> 演示程序中，核心分形计算函数 <code>mandelbrot()</code> 相比原版 CPU C 代码<strong>一字未改</strong>，仅仅加上了 <code>__device__</code> 修饰，并把原先的多线程 <code>worker</code> 替换成了通过 <code>blockIdx</code>、<code>blockDim</code> 与 <code>threadIdx</code> 定位像素坐标的 <code>mandelbrot_kernel</code>。</p>
+<p>实测渲染一张 $25600 \times 25600$ 超高分辨率的 Mandelbrot Set：
+- <strong>CPU（AMD Ryzen 5 9600X）</strong>：耗时 <strong>25.1 秒</strong> @ 65W；
+- <strong>GPU（NVIDIA RTX 4060Ti 16GB）</strong>：耗时 <strong>6.1 秒</strong> @ 42W。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_29_15.avif" alt="Mandelbrot Set 在 CPU 与 GPU 上的性能对比及 CUDA 汇编代码" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Mandelbrot Set 在 CPU 与 GPU 上的性能对比及 CUDA 汇编代码<br><a href="https://www.bilibili.com/video/BV1df536aEMk/?t=5355" target="_blank" rel="noopener">回到原视频 (01:29:15)</a></p>
+</div>
+
+<p>尤为值得一提的是，Mandelbrot Set 其实已经算是一个对 CUDA <strong>不太友好</strong>的程序了——因为每个像素内部的 <code>while</code> 逃逸迭代次数都不确定，同一个 Thread Warp 内只要有一个像素没算完，其余 31 个早已结束的线程就必须跟着一起等待。即便在如此不利的条件下，GPU 依然在更低的功耗下跑出了超过 4 倍的绝对速度优势！</p>
+<p>同学们课后甚至可以直接让 AI 辅助阅读编译器为这段 CUDA 代码生成的真实 GPU 汇编（PTX / SASS）。经过编译器激进优化后的汇编代码往往比大家想象得更短小精悍，从中可以清晰地看到条件分支是如何被消解成谓词掩码线性执行的——同时你也能直观地体会到，为什么擅长海量规整计算与分支极简的 GPU，并不适合用来跑数据中心里充斥着大量复杂 <code>if-else</code> 业务逻辑的服务端代码。</p>
+<hr />
+<h3 id="46">4.6 总结：从游戏机到人工智能时代</h3>
+<p><em>(参考时间: 01:29:30)</em></p>
+<div class="highlight"><pre><span></span><code>graph LR
+    CPU["通用 CPU (追求单线程延迟: 复杂乱序 / 功耗墙)"] --&gt; SIMD["SIMD 扩展 (MMX -&gt; AVX-512: 分摊调度开销)"]
+    CPU --&gt; Multi["多核与异构 (big.LITTLE: 降低复杂度)"]
+    Console["游戏机图形危机 (1972 Odyssey -&gt; 1983 NES PPU)"] --&gt; Fixed["固定渲染管线 GPU (Tile/Sprite -&gt; 3D 变换)"]
+    Fixed --&gt; Shader["可编程 Shader (Vertex / Pixel Shader)"]
+    Shader --&gt; GPGPU["Hacking Shader 做矩阵外积 (SC'01)"]
+    GPGPU --&gt; CUDA["CUDA / SIMT 模型 (共享 PC + Warp 掩盖延迟)"]
+</code></pre></div>
+
+<p>回头审视这一整条波澜壮阔的技术演化史，一切的跃迁都显得既意外又无比理所应当：<strong>人类世界的真实需求，永远是驱动技术革新的原动力</strong>。</p>
+<p>通用 CPU 为了守住“顺序执行”的假象，堆砌出庞大昂贵的硬件动态调度器，最终撞上了功耗墙；而另一边，仅仅是为了让游戏画面跑得更丝滑、更有立体感，工程师们从固定功能的 PPU 一路演进到可编程 Shader，又被不甘寂寞的科学家“滥用”为通用计算加速器（GPGPU），最终在 CUDA 与 SIMT 架构中找到了让逻辑门翻转几乎全部服务于算力的最优解。</p>
+<p>也许连 NVIDIA 自己最初也没有料到，CUDA 并没有如当初预期的那样仅仅在传统科学计算领域掀起波澜，却阴差阳错地为后来深度学习与大语言模型（矩阵乘法密集型负载）的爆发备好了最称手的利器，引领了整个人工智能时代。回望历史、理解系统演进的底层逻辑，大家也将在未来的计算机技术浪潮中找到属于自己的位置。</p>
+<hr />
+<h2 id="_2">附：官方参考与延伸阅读</h2>
+<ol>
+<li><strong>第 1.1 节</strong>：<a href="https://jyywiki.cn/OS/demos/intro/mini-rv32ima">RISC-V 处理器模拟器（mini-rv32ima 修改版）</a> 与上游开源项目 <a href="https://github.com/cnlohr/mini-rv32ima">mini-rv32ima</a></li>
+<li><strong>第 1.2 节</strong>：<a href="https://jyywiki.cn/OS/demos/concurrency/cpu-ilp">指令级并行 (ILP) 实验程序（cpu-ilp）</a></li>
+<li><strong>第 2.1 节</strong>：<a href="https://www.bilibili.com/video/BV1sKszezEDi/">Intel MMX 随 CPU 附赠的演示游戏视频</a></li>
+<li><strong>第 2.3 节</strong>：<a href="https://jyywiki.cn/OS/manuals/mmx.pdf">Intel MMX 指令集架构手册（PDF）</a></li>
+<li><strong>第 3.4 节</strong>：<a href="https://www.bilibili.com/video/BV1bT4y1g75x/">Game Boy Advance《V-Rally 3》演示视频</a></li>
+<li><strong>第 3.5 节</strong>：<a href="https://jyywiki.cn/OS/demos/concurrency/gl-shader">OpenGL Shader 编程演示（gl-shader）</a></li>
+<li><strong>第 4.1 节</strong>：<a href="https://dl.acm.org/doi/pdf/10.1145/582034.582089">Fast matrix multiplies using graphics hardware (SC'01 论文)</a></li>
+<li><strong>第 4.3 节</strong>：<a href="https://www.nvidia.com/content/PDF/fermi_white_papers/NVIDIA_Fermi_Compute_Architecture_Whitepaper.pdf">NVIDIA Fermi 计算架构白皮书（PDF）</a></li>
+<li><strong>第 4.5 节</strong>：<a href="https://jyywiki.cn/OS/demos/concurrency/mandelbrot-cu">CUDA 实现的 Mandelbrot Set 演示（mandelbrot-cu）</a></li>
+</ol>
+<hr />
+<p><em>本电子书由 <a href="https://github.com/Luke-Evan/videobook">videobook</a> 流水线生成。课程讲义与幻灯片版权归讲师所有，依 <a href="http://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a> 发布。</em></p>
+    </article>
+
+    <!-- Mermaid 图表引擎初始化 -->
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10.6.1/dist/mermaid.min.js"></script>
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            mermaid.initialize({ startOnLoad: false, theme: prefersDark ? 'dark' : 'default' });
+            
+            // 兼容普通代码块以及丢失 language-mermaid 类名的情况 (CodeHilite 干扰)
+            const codeNodes = document.querySelectorAll('pre code, .highlight code');
+            codeNodes.forEach(function(node) {
+                const text = node.textContent.trim();
+                // 匹配常见的 mermaid 图表前缀
+                if (text.startsWith('graph ') || text.startsWith('sequenceDiagram') || text.startsWith('gantt') || text.startsWith('pie') || text.startsWith('classDiagram') || text.startsWith('stateDiagram') || text.startsWith('mindmap')) {
+                    const tempDiv = document.createElement('div');
+                    tempDiv.className = 'mermaid';
+                    tempDiv.textContent = text;
+                    
+                    // 获取需要替换的最外层父节点 (比如 div.highlight 或者 pre)
+                    const wrapper = node.closest('.highlight') || node.parentNode;
+                    wrapper.replaceWith(tempDiv); 
+                }
+            });
+            
+            // 所有节点转换完成，统一进行图表动态绘制
+            mermaid.run();
+        });
+    </script>
+    <!-- Lightbox：截图点击放大 -->
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const lightbox = document.createElement('div');
+            lightbox.className = 'lightbox';
+            lightbox.innerHTML = '<img alt=""><div class="lightbox-caption"></div>';
+            document.body.appendChild(lightbox);
+            const lbImg = lightbox.querySelector('img');
+            const lbCap = lightbox.querySelector('.lightbox-caption');
+            function openLightbox(src, alt) {
+                lbImg.src = src; lbImg.alt = alt || '';
+                lbCap.textContent = alt || '';
+                lightbox.classList.add('open');
+                document.body.style.overflow = 'hidden';
+            }
+            function closeLightbox() {
+                lightbox.classList.remove('open');
+                lbImg.src = '';
+                document.body.style.overflow = '';
+            }
+            document.querySelectorAll('.screenshot-card img').forEach(function(img) {
+                img.addEventListener('click', function() { openLightbox(img.src, img.alt); });
+            });
+            lightbox.addEventListener('click', closeLightbox);
+            document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeLightbox(); });
+        });
+    </script>
+</body>
+</html>
