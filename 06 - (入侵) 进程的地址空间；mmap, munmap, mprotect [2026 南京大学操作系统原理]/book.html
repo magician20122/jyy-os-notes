@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>进程的地址空间：mmap, munmap, mprotect</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        /* ── 西文自托管字体：CaskaydiaCove Nerd Font Mono（中文无字形，自动回落到下面的 Noto Serif SC） ── */
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/caskaydia-nfm-regular.woff2') format('woff2'); }
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 600; font-display: swap; src: url('fonts/caskaydia-nfm-semibold.woff2') format('woff2'); }
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/caskaydia-nfm-bold.woff2') format('woff2'); }
+
+        /* ── 基础重置 ── */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            color-scheme: light dark;
+            --bg-primary: #f7f7f8;
+            --bg-secondary: #ffffff;
+            --bg-card: #eef0f3;
+            --bg-code: #f2f3f5;
+            --text-primary: #1f2328;
+            --text-strong: #0f172a;
+            --text-secondary: #57606a;
+            --text-muted: #6e7781;
+            --text-inverse: #f0f6fc;
+            --accent: #2563eb;
+            --accent-glow: rgba(37, 99, 235, 0.08);
+            --heading-gradient: linear-gradient(135deg, #2563eb 0%, #7c3aed 50%, #db2777 100%);
+            --code-text: #6d28d9;
+            --border: #d9dce1;
+            --border-subtle: #e7e9ec;
+            --radius: 12px;
+            --shadow: 0 4px 24px rgba(15, 23, 42, 0.08);
+            --shadow-hover: 0 8px 32px rgba(15, 23, 42, 0.12);
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg-primary: #0d1117;
+                --bg-secondary: #161b22;
+                --bg-card: #21262d;
+                --bg-code: #161b22;
+                --text-primary: #e6edf3;
+                --text-strong: #f0f6fc;
+                --text-secondary: #b1bac4;
+                --text-muted: #8b949e;
+                --accent: #58a6ff;
+                --accent-glow: rgba(88, 166, 255, 0.15);
+                --heading-gradient: linear-gradient(135deg, #60a5fa 0%, #a78bfa 50%, #f472b6 100%);
+                --code-text: #c4b5fd;
+                --border: #30363d;
+                --border-subtle: #21262d;
+                --shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+                --shadow-hover: 0 8px 32px rgba(0, 0, 0, 0.5);
+            }
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: 'CaskaydiaCove NFM', 'Inter', 'Noto Serif SC', -apple-system, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.8;
+            font-size: 16px;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ── 文章容器 ── */
+        .book-content {
+            max-width: 780px;
+            margin: 0 auto;
+            padding: 60px 32px 120px;
+        }
+
+        /* ── 标题 ── */
+        h1 {
+            font-size: 2.2em;
+            font-weight: 700;
+            margin: 0 0 12px;
+            background: var(--heading-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: -0.02em;
+        }
+
+        h2 {
+            font-size: 1.5em;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin: 56px 0 20px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        h3 {
+            font-size: 1.2em;
+            font-weight: 600;
+            color: var(--accent);
+            margin: 36px 0 12px;
+        }
+
+        /* ── 段落与文字 ── */
+        p {
+            margin: 0 0 16px;
+            color: var(--text-primary);
+        }
+
+        strong {
+            color: var(--text-strong);
+            font-weight: 600;
+        }
+
+        em {
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+
+        a {
+            color: var(--accent);
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: border-color 0.2s;
+        }
+        a:hover {
+            border-bottom-color: var(--accent);
+        }
+
+        /* ── 引用 ── */
+        blockquote {
+            margin: 24px 0;
+            padding: 16px 20px;
+            background: var(--bg-secondary);
+            border-left: 3px solid var(--accent);
+            border-radius: 0 var(--radius) var(--radius) 0;
+            color: var(--text-secondary);
+        }
+        blockquote p { margin: 0; }
+
+        /* ── 列表 ── */
+        ul, ol {
+            margin: 12px 0 20px 24px;
+            color: var(--text-primary);
+        }
+        li {
+            margin: 6px 0;
+        }
+
+        /* ── 分割线 ── */
+        hr {
+            border: none;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--border), transparent);
+            margin: 48px 0;
+        }
+
+        /* ── 表格 ── */
+        table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            margin: 24px 0;
+            border-radius: var(--radius);
+            overflow: hidden;
+            box-shadow: var(--shadow);
+        }
+        thead {
+            background: var(--bg-card);
+        }
+        th {
+            padding: 12px 16px;
+            font-weight: 600;
+            text-align: left;
+            color: var(--accent);
+            font-size: 0.9em;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        td {
+            padding: 12px 16px;
+            border-top: 1px solid var(--border-subtle);
+        }
+        tbody tr {
+            background: var(--bg-secondary);
+            transition: background 0.15s;
+        }
+        tbody tr:hover {
+            background: var(--bg-card);
+        }
+
+        /* ── 代码 ── */
+        code {
+            font-family: 'CaskaydiaCove NFM', 'JetBrains Mono', monospace;
+            background: var(--bg-code);
+            padding: 2px 7px;
+            border-radius: 5px;
+            font-size: 0.88em;
+            color: var(--code-text);
+        }
+
+        pre {
+            margin: 20px 0;
+            padding: 20px 24px;
+            background: var(--bg-code);
+            border-radius: var(--radius);
+            overflow-x: auto;
+            border: 1px solid var(--border);
+        }
+        pre code {
+            background: none;
+            padding: 0;
+            font-size: 0.9em;
+            color: var(--text-primary);
+        }
+
+        /* ── 视频嵌入卡片 ── */
+        .video-card {
+            margin: 32px 0;
+            border-radius: var(--radius);
+            overflow: hidden;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .video-card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-hover);
+        }
+
+        .video-wrapper {
+            position: relative;
+            padding-bottom: 56.25%; /* 16:9 */
+            height: 0;
+            overflow: hidden;
+        }
+        .video-wrapper iframe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .video-card img {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .video-caption {
+            padding: 12px 16px;
+            font-size: 0.88em;
+            color: var(--text-secondary);
+            text-align: center;
+            line-height: 1.6;
+            margin: 0;
+        }
+        .video-caption a {
+            color: var(--accent);
+        }
+
+        .video-card.fallback {
+            padding: 20px;
+            text-align: center;
+        }
+
+        /* ── Lightbox：截图点击放大 ── */
+        .screenshot-card img { cursor: zoom-in; transition: opacity 0.15s; }
+        .screenshot-card img:hover { opacity: 0.9; }
+        .lightbox {
+            position: fixed; inset: 0; z-index: 999;
+            display: none; align-items: center; justify-content: center;
+            background: rgba(5, 5, 8, 0.92); backdrop-filter: blur(4px);
+            cursor: zoom-out; padding: 24px;
+        }
+        .lightbox.open { display: flex; }
+        .lightbox img {
+            max-width: 96vw; max-height: 90vh;
+            border-radius: 8px; box-shadow: 0 12px 60px rgba(0,0,0,0.7);
+        }
+        .lightbox-caption {
+            position: absolute; bottom: 14px; left: 0; right: 0;
+            text-align: center; color: var(--text-inverse); font-size: 0.85em;
+        }
+
+        /* ── 顶部信息栏 ── */
+        .book-content > blockquote:first-of-type {
+            background: var(--accent-glow);
+            border-left-color: var(--accent);
+            border-radius: var(--radius);
+            margin-bottom: 32px;
+        }
+
+        /* ── 图表居中 ── */
+        .mermaid {
+            display: flex;
+            justify-content: center;
+            margin: 32px 0;
+            overflow-x: auto;
+        }
+
+        /* ── 滚动条 ── */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+        /* ── 响应式 ── */
+        @media (max-width: 640px) {
+            .book-content { padding: 32px 16px 80px; }
+            h1 { font-size: 1.7em; }
+            h2 { font-size: 1.3em; }
+        }
+    </style>
+</head>
+<body>
+    <article class="book-content">
+        <h1 id="mmap-munmap-mprotect">进程的地址空间：mmap, munmap, mprotect</h1>
+<ul>
+<li><strong>课程</strong>：南京大学《操作系统原理》2026 春季学期</li>
+<li><strong>讲师</strong>：蒋炎岩 (jyy)</li>
+<li><strong>课程主页</strong>：<a href="https://jyywiki.cn/OS/2026/">https://jyywiki.cn/OS/2026/</a></li>
+<li><strong>官方讲义</strong>：<a href="https://jyywiki.cn/OS/2026/lect6.md">https://jyywiki.cn/OS/2026/lect6.md</a></li>
+<li><strong>原视频</strong>：<a href="https://www.bilibili.com/video/BV18nAjz9EcW/">https://www.bilibili.com/video/BV18nAjz9EcW/</a></li>
+<li><strong>版权声明</strong>：CC BY-NC 4.0，署名归南京大学蒋炎岩</li>
+</ul>
+<h2 id="_1">目录</h2>
+<ol>
+<li><a href="#1-api">回顾与铺垫：从进程管理 API 到进程的内存</a></li>
+<li><a href="#2">进程的地址空间</a></li>
+<li><a href="#3">地址空间：有趣的应用——入侵进程的地址空间</a></li>
+<li><a href="#4">总结与核心要点</a></li>
+<li><a href="#_7">附：官方参考与延伸阅读</a></li>
+</ol>
+<h2 id="1-api">1. 回顾与铺垫：从进程管理 API 到进程的内存</h2>
+<p><em>(参考时间: 00:00:00)</em></p>
+<p>上一讲我们正式进入了操作系统 API 的学习，重点认识了 UNIX 进程管理的三个核心系统调用：<code>fork</code>、<code>execve</code> 和 <code>_exit</code>。只要理解了它们分别对应程序运行时状态的<strong>复制、重置与删除</strong>，我们就能利用这些系统调用构建出很多有趣的程序。例如：</p>
+<ul>
+<li><strong>Windows 与 Linux 的差异</strong>：Windows 提供了 <code>Spawn</code> 系列 API 来创建新进程；实际上 Linux 内部也有类似 <code>Spawn</code> 的轻量级接口（<code>posix_spawn</code>），它比 <code>fork</code> 更轻量，这在后续课程中还会展开。</li>
+<li><strong>Zygote Process（受精卵进程）与并行 DFS</strong>：借助 <code>fork</code> 对进程运行状态的瞬间复制，当程序在深度优先搜索（DFS）中面临多个待探索的分支时，可以直接 <code>fork</code> 出若干份状态副本，每个子进程只负责走其中一个分支，从而直接在多核处理器上并行推进。</li>
+</ul>
+<p>下面这段经典 C 代码框架概括了 UNIX 中“创建子进程执行新程序、父进程继续运行或等待回收”的标准写法，在后续各种系统示例代码中会反复见到：</p>
+<div class="highlight"><pre><span></span><code><span class="kt">int</span><span class="w"> </span><span class="n">pid</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fork</span><span class="p">();</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">pid</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">-1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="c1">// 错误处理</span>
+<span class="w">    </span><span class="n">perror</span><span class="p">(</span><span class="s">"fork"</span><span class="p">);</span>
+<span class="w">    </span><span class="k">goto</span><span class="w"> </span><span class="n">fail</span><span class="p">;</span>
+<span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">pid</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="c1">// 子进程</span>
+<span class="w">    </span><span class="n">execve</span><span class="p">(...);</span>
+<span class="w">    </span><span class="n">perror</span><span class="p">(</span><span class="s">"execve"</span><span class="p">);</span>
+<span class="w">    </span><span class="n">exit</span><span class="p">(</span><span class="n">EXIT_FAILURE</span><span class="p">);</span>
+<span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="c1">// 父进程</span>
+<span class="w">    </span><span class="p">...</span>
+<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">status</span><span class="p">;</span>
+<span class="w">    </span><span class="n">waitpid</span><span class="p">(</span><span class="n">pid</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">status</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span><span class="w"> </span><span class="c1">// 回收子进程，避免僵尸进程</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p><em>(参考时间: 00:00:52)</em></p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_00_52.avif" alt="fork/execve/waitpid 典型进程管理代码" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 fork/execve/waitpid 典型进程管理代码<br><a href="https://www.bilibili.com/video/BV18nAjz9EcW/?t=52" target="_blank" rel="noopener">回到原视频 (00:00:52)</a></p>
+</div>
+
+<p>在今天这个时代，只要脑海中建立了“程序状态可以被复制、重置和删除”的概念，如果希望开发一个多进程并行程序，具体的代码细节完全可以交给 AI 来协助实现。</p>
+<h3 id="crazyos">观察 CrazyOS：进程是有“内存”的</h3>
+<p><em>(参考时间: 00:01:22)</em></p>
+<p>上一讲我们还构造了一个教学模拟操作系统——<strong>CrazyOS</strong>（<code>crazy-os.c</code> 基于 <code>mini-rv32ima.h</code> 加载 RISC-V 二进制程序 <code>p1</code>、<code>p2</code> 等，模拟单步指令执行并处理系统调用）。或许再过几年，整门《操作系统原理》都可以直接从这样一个极简的 CrazyOS 出发，一路扩展到完整的现代操作系统。</p>
+<p>在 CrazyOS 的代码结构中，有一个极其关键的观察——<strong>每一个进程都有一份属于自己的“内存”</strong>：</p>
+<div class="highlight"><pre><span></span><code><span class="cp">#define MEM_SIZE   (1 &lt;&lt; 20)</span>
+<span class="cp">#define MEM_OFFSET 0x80000000u</span>
+<span class="cp">#define STACK_TOP  (MEM_OFFSET + MEM_SIZE)</span>
+
+<span class="k">struct</span><span class="w"> </span><span class="nc">proc</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">struct</span><span class="w"> </span><span class="nc">CPUState</span><span class="w"> </span><span class="n">cpu</span><span class="p">;</span><span class="w">  </span><span class="c1">// points to mem[MEM_SIZE]</span>
+<span class="w">    </span><span class="kt">uint8_t</span><span class="w"> </span><span class="n">mem</span><span class="p">[</span><span class="n">MEM_SIZE</span><span class="p">];</span>
+
+<span class="w">    </span><span class="c1">// OS-internal state (pid, buf, buf_len, ...)</span>
+<span class="p">};</span>
+</code></pre></div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_01_44.avif" alt="CrazyOS 的 struct proc 与固定内存镜像布局" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 CrazyOS 的 struct proc 与固定内存镜像布局<br><a href="https://www.bilibili.com/video/BV18nAjz9EcW/?t=104" target="_blank" rel="noopener">回到原视频 (00:01:44)</a></p>
+</div>
+
+<p>在这段结构定义中，CrazyOS 为每个进程固定分配了一块大小为 <code>MEM_SIZE</code>（1 MiB）的数组 <code>uint8_t mem[MEM_SIZE]</code>，并约定内存起始偏移为 <code>0x80000000</code>。二进制文件中的指令序列就相当于被加载到 <code>0x80000000</code> 处；而栈顶指针 <code>STACK_TOP</code> 指向 <code>MEM_OFFSET + MEM_SIZE</code>（这片内存的最高端），向栈中压入数据时地址从高向低增长。</p>
+<p>更值得注意的是：无论是通过 <code>fork</code> 复制出一个子进程，还是通过 <code>ProcInit</code> 从零初始化一个新进程，操作系统都会分配一个新的 <code>struct proc</code> 结构体，其中就包含了一整份独立的 <code>mem</code> 字节数组副本。它是进程自身状态不可分割的一部分。</p>
+<p>然而，现实中运行在终端、浏览器里的复杂程序，并不像 CrazyOS 中那段“只有几条指令、只用栈内存”的小程序那样简单。正如大家在《计算机系统基础》中学过的，一个真实程序在内存里至少要容纳：</p>
+<ul>
+<li><strong>代码（指令序列）</strong>：CPU 取指执行的机器指令；</li>
+<li><strong>已初始化全局变量</strong>：例如 <code>int x = 1;</code>，其中的初值 <code>1</code> 会实打实地保存在编译后的二进制文件里，甚至可以直接用十六进制编辑器在磁盘文件上看到它；</li>
+<li><strong>未初始化全局变量（BSS 段）</strong>：例如 <code>int x = 0;</code> 或者定义一个长度为 100 万的全局数组，为了避免磁盘文件无谓膨胀，这些全零数据不会占据二进制文件的空间，而是记录在一个叫 <code>.bss</code> 的节（section）中，加载时由操作系统清零；</li>
+<li><strong>堆（Heap）与栈（Stack）</strong>：程序运行期动态变化的数据区域。</li>
+</ul>
+<p>所有这些截然不同的内容，全部共同栖居在同一份“内存”之中。搞清楚这片内存里究竟有什么、每个字节是如何被安排和操控的，正是本讲的主题——<strong>进程的地址空间</strong>。</p>
+<div class="highlight"><pre><span></span><code>graph TD
+    P["struct proc (进程控制块)"] --&gt; CPU["CPUState (PC, SP, 通用寄存器)"]
+    P --&gt; MEM["mem[MEM_SIZE] (进程地址空间模型)"]
+    P --&gt; OS["OS 内部状态 (pid, buf, buf_len...)"]
+    MEM --&gt; Text["代码 (指令序列)"]
+    MEM --&gt; Data["已初始化数据 (.data)"]
+    MEM --&gt; BSS["未初始化数据 (.bss)"]
+    MEM --&gt; Heap["堆 (Heap) ↑ 向上增长"]
+    MEM --&gt; Stack["栈 (Stack) ↓ 从 STACK_TOP 向下增长"]
+</code></pre></div>
+
+<hr />
+<h2 id="2">2. 进程的地址空间</h2>
+<h3 id="21">2.1. 地址空间与指针</h3>
+<p><em>(参考时间: 00:03:56)</em></p>
+<p>如果我们直接去问 AI（例如 GPT-5.4）：“什么是进程的地址空间（Address Space）？”它会给出一个极其标准、教科书式的回答：</p>
+<blockquote>
+<p><strong>地址空间（Address Space）</strong>：操作系统为每个进程提供的一套独立的、连续的虚拟内存地址范围，因此也叫“虚拟地址空间”。</p>
+<p><strong>核心作用</strong>：
+1. <strong>隔离与保护</strong>：不同进程的地址空间相互独立、互不干扰，两个进程完全可以往“同一个”虚拟内存地址写入数据，而实际上写入的是彼此隔离的物理内存；
+2. <strong>便于管理与扩展</strong>：程序可以以为自己独占了一整片巨大的连续内存（实际按需分配，仿佛操作系统先画一张“大饼”，等你真正咬下去吃的时候再把饼变出来）；
+3. <strong>支持共享</strong>：在隔离的大前提下，允许有限度、受控的内存共享。</p>
+</blockquote>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_04_02.avif" alt="AI 给出的进程地址空间教科书定义" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 AI 给出的进程地址空间教科书定义<br><a href="https://www.bilibili.com/video/BV18nAjz9EcW/?t=242" target="_blank" rel="noopener">回到原视频 (00:04:02)</a></p>
+</div>
+
+<p>这个定义完全正确，但这也是我们在写教科书时习惯的<strong>逆向“总结”</strong>——作者已经对整个知识体系了然于胸，提炼出高度浓缩的结论直接抛给读者。而真正有效的学习方式，往往应当是<strong>正向“构建”</strong>：回到历史早期或者最朴素的模型，从无到有把现代系统的机制一步步推演出来。因此，如果未来 AI 要成为一个真正优秀的老师，我们或许需要用合适的 Prompt 引导它放弃上来就丢出总结，而是带着学习者一步步正向搭建认知。</p>
+<h4 id="_2">从“指针”重新理解地址空间</h4>
+<p><em>(参考时间: 00:05:56)</em></p>
+<p>换一个更直观、等价的视角来看待前面那句教科书定义：<strong>地址空间 = CrazyOS 中 <code>struct proc</code> 里的那块 <code>mem</code> 数组</strong>。</p>
+<p>进程本质上就是运行中的指令序列。而在汇编层面，指令能对内存做的操作无非只有两类：<strong>Load</strong>（从某个地址读取若干字节）和 <strong>Store</strong>（向某个地址写入若干字节）。内存就是一个按字节寻址的巨大一维数组。</p>
+<p>在 C 语言里，我们通过什么来访问这片按字节寻址的数组呢？答案再明显不过——<strong>指针（Pointer）</strong>。</p>
+<div class="highlight"><pre><span></span><code><span class="k">volatile</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">ptr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">input</span><span class="p">();</span>
+<span class="o">*</span><span class="n">ptr</span><span class="p">;</span><span class="w">      </span><span class="c1">// load</span>
+<span class="o">*</span><span class="n">ptr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w">  </span><span class="c1">// store</span>
+</code></pre></div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_06_53.avif" alt="使用 volatile char * 指针访问地址空间的代码" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 使用 volatile char * 指针访问地址空间的代码<br><a href="https://www.bilibili.com/video/BV18nAjz9EcW/?t=413" target="_blank" rel="noopener">回到原视频 (00:06:53)</a></p>
+</div>
+
+<p>假设从标准输入读入任意一个 64 位整数并赋给 <code>ptr</code>，在 C 语言语法层面，任何一个 64 位整数都是一个合法的指针值。对它执行 <code>*ptr</code>（load）和 <code>*ptr = 1</code>（store）在编程语言意义上都是合法的操作；但在操作系统意义上，绝大多数地址却是不被允许访问的——比如当 <code>ptr</code> 是空指针 <code>NULL</code>（地址 <code>0</code>）时，尝试解引用就会立刻触发 <code>Segmentation fault</code>（段错误），程序当场崩溃。在如今哪怕使用 AI 写代码的日常里，大家也依然经常会遇到它写出让你 <code>Segmentation fault</code> 的程序。</p>
+<p>由此我们可以提出一个极具穿透力的检验标准：在 64 位机器上，进程面对着从 $0$ 到 $2^{64}-1$ 的整个按字节寻址的巨型数组（注：实际硬件通常使用其中规范的 48 位或 57 位虚拟地址空间），如果把指针 <code>ptr</code> 依次指向这其中的任意地址并尝试 Load 或 Store，究竟哪些地址能读出东西、读出的又是什么、哪些地址可写、哪些会崩溃？<strong>如果你能把这个问题彻底解释清楚，你就真正理解了什么是“进程的地址空间”。</strong></p>
+<blockquote>
+<p><strong>课堂小测（Quick Quiz）：为什么上面的代码片段需要 <code>volatile</code>？</strong></p>
+<p><code>volatile</code> 与 C/C++ 中另一个关键字 <code>const</code> 是一对修饰内存语义的孪生兄弟：<code>const</code> 表示“只读不写”，而 <code>volatile</code> 告诉编译器“对这块内存的所有访问都<strong>不允许被优化掉</strong>”。</p>
+<p>看这行单独的 <code>*ptr;</code>：读取出来的值并没有赋给任何变量，也没有传递给任何系统调用产生外部副作用。如果不加 <code>volatile</code>，现代编译器会认为这是一句毫无意义的死代码（dead code），直接在编译期把它删得一干二净，根本不会生成 Load 指令去触发预期的内存访问或段错误。加上 <code>volatile char *</code> 后，编译器必须忠实保留这一次内存读取。此外，正如 <code>const</code> 可以出现两次一样，如果想同时修饰指针变量本身不被优化，也可以写成 <code>volatile char * volatile ptr</code>。过去学编程经常要死抠这类语言细节，现在虽然不必过于纠结语法边角，但理解其背后的编译器行为依然很有启发。</p>
+</blockquote>
+<h4 id="_3">实验：用指针探测代码、数据与栈</h4>
+<p><em>(参考时间: 00:09:58)</em></p>
+<p>顺着这个思路，我们不必只停留在概念上，直接让 AI 写一个 C 程序来实验（参见讲义 demo <a href="https://jyywiki.cn/OS/demos/virtualization/pointers">重新理解指针</a>）：用指针分别指向程序中的<strong>代码</strong>、<strong>全局数据</strong>和<strong>局部变量（栈）</strong>，打印它们的地址并从中读取数据。</p>
+<p>特别有意思的是：C 语言中的函数名（比如 <code>main</code>）本质上也是一个符号，完全可以把它赋给一个函数指针甚至强转为字节指针。既然代码、数据、堆、栈全都在同一份地址空间里，那么用 <code>%p</code> 打印 <code>main</code> 的地址并顺着它读取前 20 个字节，我们应该能直接读出 <code>main</code> 函数在内存里的机器码，再与二进制文件反汇编的结果交叉比对！</p>
+<p>运行这个程序后，终端会输出类似下面的信息（演示机器为 ARM64 架构，与 x86-64 同属小端序）：
+- <code>main</code> 函数的地址位于 <code>0x5555...</code> 附近，读出的前几个字节十六进制为 <code>fd 7b bb a9 ...</code>，与反汇编得到的 ARM64 汇编指令字节完全一致；
+- 全局变量的地址位于比代码稍高一点的地址（如 <code>0x...ca0048</code>、<code>0x...c80a08</code>）；
+- 栈上局部变量的地址则在地址空间非常高的位置。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_11_18.avif" alt="pointers 示例程序输出代码、数据、栈地址及 main 函数机器码" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 pointers 示例程序输出代码、数据、栈地址及 main 函数机器码<br><a href="https://www.bilibili.com/video/BV18nAjz9EcW/?t=678" target="_blank" rel="noopener">回到原视频 (00:11:18)</a></p>
+</div>
+
+<p>有兴趣的同学甚至还可以让 AI 写个循环，在地址空间里随机挑指针执行试探性读取，看看除了代码、数据、栈之外，地址空间里还藏着哪些“不为人知”的可访问区域。</p>
+<h4 id="_4">关键问题：计算机世界里没有魔法</h4>
+<p><em>(参考时间: 00:13:04)</em></p>
+<p>亲眼验证了进程地址空间确实符合教科书的描述之后，我们就能问出今天这节课<strong>最重要的问题</strong>。</p>
+<p>在过去讲授《计算机系统基础》时，课程中有两条核心公理：
+1. <strong>机器永远是对的</strong>：处理器的实现严格遵循指令集手册（Specification）。就算你自己在实验里实现的模拟器（EMU）有 bug，硬件电路在特定条件下也会忠实地执行某种确定性的“错误规范”，绝不会无缘无故随机抽风——出问题一定能找到确定性的原因；
+2. <strong>没有测过的代码都是错的</strong>。</p>
+<p>这两条公理合在一起，就得出一个必然推论：<strong>计算机世界里没有魔法。</strong> 既然没有魔法，那么当一个进程启动后，它地址空间里的<strong>每一个字节究竟从何而来、应该是什么值、放在什么位置</strong>，就一定是由某个明确、确定、可追溯的规则规定好的！</p>
+<p>过去这些知识极为碎片化，散落在 ELF 格式手册、链接器文档、Linux 内核源码与操作系统 ABI 规范里。但如今我们去问 GPT-5.4，它给出了一个极其通透、堪称“可以直接下课去自习”的解答：</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_14_44.avif" alt="GPT-5.4 解答“进程内存每个字节是如何决定的”" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 GPT-5.4 解答“进程内存每个字节是如何决定的”<br><a href="https://www.bilibili.com/video/BV18nAjz9EcW/?t=884" target="_blank" rel="noopener">回到原视频 (00:14:44)</a></p>
+</div>
+
+<ol>
+<li><strong>字节“是什么”</strong>：字节本身<strong>不带任何类型</strong>（它只是大数组里的一个 8 位数据），由 <strong>CPU 的指令集体系结构（ISA）</strong> 在执行瞬间决定如何解读。如果程序计数器 <code>PC</code> 指向它，它就被取指译码为指令执行；如果指令是 <code>load</code> 或 <code>store</code> 指向它，它就被当作 1 字节、4 字节或 8 字节的数据读写。</li>
+<li><strong>字节“放在哪”</strong>：由<strong>链接器与可执行文件格式（ELF）</strong>以及操作系统的加载策略共同决定。</li>
+<li>仔细观察刚才的 <code>pointers</code> 实验会发现一个现象：在终端直接连续运行多次程序，<code>main</code> 的地址虽然都在 <code>0x5555...</code> 附近，但每次具体数值都不一样；而一旦在 <code>GDB</code> 调试器里运行，每次地址又固定不变了！AI 立刻就能解释：这是 Linux 内核的 <strong>ASLR（Address Space Layout Randomization，地址空间布局随机化）</strong> 机制在起作用——每次启动随机微调加载基址，用来增加缓冲区溢出等攻击的难度，而调试器默认会关闭它以方便复现调试。</li>
+<li>用 <code>readelf -a</code> 查看可执行文件的 Program Headers，可以看到若干 <code>PT_LOAD</code> 段。如果是静态链接的二进制文件，加载地址是完全写死的；而如果是 <strong>PIE（Position-Independent Executable，位置无关可执行文件）</strong>，其中包含位置无关代码（PIC），操作系统就可以在加载时将其摆放到地址空间的任意合适位置，各个节（<code>.text</code>、<code>.rodata</code>、<code>.data</code>、<code>.bss</code>）的相对布局则由编译、汇编与链接脚本严格规定。</li>
+<li><strong>字节“初始是什么样”</strong>：由<strong>操作系统加载器（Loader）与 ABI 约定</strong>共同决定。以 <a href="http://jyywiki.cn/OS/manuals/sysv-abi.pdf">System V ABI</a> 第 3.4 节“Process Initialization”为例，它规定了进程刚经过 <code>execve</code> 启动时的初始状态：加载程序段、将 <code>.bss</code> 清零、设置初始 CPU 寄存器（如 <code>PC</code>、<code>SP</code>），并在运行时栈上精心布置好 <code>argc</code>、<code>argv</code>、<code>envp</code> 字符串以及辅助向量 <code>auxv</code>（Auxiliary Vector，包含如随机数种子等内核传递给用户态的关键信息）。</li>
+</ol>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_16_40.avif" alt="readelf -a 查看 ELF 文件的 PT_LOAD 程序头与 System V ABI 说明" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 readelf -a 查看 ELF 文件的 PT_LOAD 程序头与 System V ABI 说明<br><a href="https://www.bilibili.com/video/BV18nAjz9EcW/?t=1000" target="_blank" rel="noopener">回到原视频 (00:16:40)</a></p>
+</div>
+
+<div class="highlight"><pre><span></span><code>graph TD
+    A["进程地址空间的字节由谁规定？"] --&gt; B["字节是什么 (语义)"]
+    A --&gt; C["字节放哪里 (布局)"]
+    A --&gt; D["字节初始值 (状态)"]
+    B --&gt; B1["CPU ISA (PC 取指 vs Load/Store)"]
+    C --&gt; C1["编译/链接生成 ELF PT_LOAD 段 (.text/.rodata/.data/.bss)"]
+    C --&gt; C2["OS 加载策略 (PIE + ASLR 随机化)"]
+    D --&gt; D1["OS 加载器 + System V ABI (清零 BSS, 初始 PC/SP, 栈上 argc/argv/envp/auxv)"]
+</code></pre></div>
+
+<h4 id="addr-space">概念是概念，实现是实现：<code>addr-space</code> 探索工具</h4>
+<p><em>(参考时间: 00:18:40)</em></p>
+<p>GPT 虽然把概念讲得头头是道，但请记住：<strong>概念是概念，实现是实现。</strong> 除了“机器永远是对的”，计算机系统里还有另一条我希望每位同学都牢记的公理：</p>
+<blockquote>
+<p><strong>但凡你能想到一件对人类有意义的事情，在计算机系统里就一定能做到。</strong></p>
+</blockquote>
+<p>计算机科学与物理学等自然科学不同：我们不知道宇宙为何按现有的粒子规律运转，只能去观测和猜想；而计算机是从布尔代数和逻辑门开始、完全由人类亲手设计建造的人造科学。只要一个需求合理且有意义，就一定存在某种机制来实现它。</p>
+<p>比如：既然我们已经知道进程地址空间是明确规定好的，那我们<strong>一定有办法看到一个真实运行中的进程地址空间究竟长什么样</strong>。于是我通过 Vibe Coding 写了一个名为 <code>addr-space</code>（参见讲义 demo <a href="https://jyywiki.cn/OS/demos/virtualization/addr-space">探索进程地址空间</a>）的小工具。我给 AI 的 Prompt 非常直白，甚至完全没提具体该调什么系统接口：</p>
+<blockquote>
+<p>“我在课堂上学习了 Linux 进程的地址空间。请你帮我做一个命令行工具，从命令行接收一个 pid，解析它的地址空间，输出每个部分是什么，如果是可执行的区域，把第一个 KB 的内容反汇编（要兼容 x86-64 和 arm64）。”</p>
+</blockquote>
+<p>（这里特意加上兼容 x86-64 和 arm64，是因为演示环境是树莓派 ARM64，防止 AI 产生“我在 x86 上工作”的幻觉。）</p>
+<p>接下来在终端里做个现场实验：用 <code>ld</code> 直接链接一个极简的静态链接程序 <code>a.out</code>（只有一个 <code>while (1)</code> 死循环，连只读数据段都没有，只有一小段可读可执行的机器码），后台跑起来，用 <code>top</code> 和 <code>ps</code> 查出它的 <code>PID</code>（现场演示时 jyy 自己敲命令比等 AI 吐 token 快一些——虽然以后有了脑机接口或许 AI 会比熟练工更快）。</p>
+<p>用 <code>addr-space</code> 解析这个最小进程 <code>a.out</code> 的地址空间，结果令人大开眼界：</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_21_58.avif" alt="addr-space 工具解析静态链接最小程序 a.out 的地址空间与反汇编" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 addr-space 工具解析静态链接最小程序 a.out 的地址空间与反汇编<br><a href="https://www.bilibili.com/video/BV18nAjz9EcW/?t=1318" target="_blank" rel="noopener">回到原视频 (00:21:58)</a></p>
+</div>
+
+<ol>
+<li>低地址 <code>0x400000</code> 到 <code>0x400400</code>（或 <code>0x400000</code> 起的一页）：是一段可读可执行的 File Mapping，映射自磁盘上的 <code>a.out</code>，下面还用反汇编库把它的机器码直接反汇编了出来；</li>
+<li>而在高地址端，除了意料之中的<strong>栈（Stack）</strong>之外，它的下方竟然还多出了两个神秘的区域：<strong><code>vvar</code></strong> 和 <strong><code>vDSO</code></strong>！</li>
+</ol>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_23_18.avif" alt="地址空间高位中的 vvar、vDSO 与栈区域" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 地址空间高位中的 vvar、vDSO 与栈区域<br><a href="https://www.bilibili.com/video/BV18nAjz9EcW/?t=1398" target="_blank" rel="noopener">回到原视频 (00:23:18)</a></p>
+</div>
+
+<p>为什么连一个只有 <code>while (1)</code> 的极简程序里都有 <code>vvar</code> 和 <code>vDSO</code>？这是 Linux 内核为了加速高频系统调用设计的一个巧妙机制。像 <code>gettimeofday()</code> 这种系统调用，如果程序每秒询问上百万次当前时间，每次都陷入内核态会浪费大量时钟周期。于是内核干脆在每个进程的地址空间里，都直接映射一小段只读共享代码（<code>vDSO</code>）和一小块只读内核更新的数据页（<code>vvar</code>，里面存放着内核维护的秒级基准时间、精密计时参数甚至 <code>pid</code> 等信息）。当程序调用 <code>gettimeofday()</code> 或 <code>getpid()</code> 时，直接执行 <code>vDSO</code> 里的用户态代码读取 <code>vvar</code> 加上 CPU 硬件高精度计数器即可算得当前时间，<strong>完全无需陷入内核</strong>！</p>
+<p>那么 <code>addr-space</code> 究竟是怎么偷窥到另一个进程的地址空间的呢？我们现场直接让“豆包”读一下 <code>addr-space</code> 的实现。它很快总结出核心原理：程序去读取并解析了 Linux 的 <strong><code>/proc/&lt;pid&gt;/maps</code></strong> 文件，识别各个内存映射区域的权限与类型，再利用 <strong>Capstone</strong> 反汇编引擎把可执行区域的前 1 KB 反汇编出来。</p>
+<p>我们在 <code>fish</code> Shell 里直接打开 <code>/proc/&lt;pid&gt;/maps</code> 查看当前 Shell 进程自己的地址空间，果不其然：<code>libc</code>、<code>libm</code>、<code>libgcc</code> 等动态库代码与数据段、堆、栈、<code>vvar</code>、<code>vDSO</code>，从起始地址到结束地址、每一段的 <code>rwx</code> 权限与映射文件路径，全都一览无余地躺在这个文件里。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_28_04.avif" alt="查看 fish 进程的 /proc/<pid>/maps 文件内容" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 查看 fish 进程的 /proc/<pid>/maps 文件内容<br><a href="https://www.bilibili.com/video/BV18nAjz9EcW/?t=1684" target="_blank" rel="noopener">回到原视频 (00:28:04)</a></p>
+</div>
+
+<p>在过去，为了写这样一个工具，你得去啃冗长的 <code>proc(5)</code> 手册，搞清楚 <code>maps</code> 文件里每一列字段的含义；而在今天，你只需要拥有“<strong>这件事情一定能做到</strong>”的信念，把想法告诉 AI，它就能帮你把细节落实。</p>
+<hr />
+<h3 id="22-apibrksbrk-mmapmunmapmprotect">2.2. 地址空间管理 API：<code>brk</code>/<code>sbrk</code> 与 <code>mmap</code>/<code>munmap</code>/<code>mprotect</code></h3>
+<p><em>(参考时间: 00:29:04)</em></p>
+<p>理解了静态加载后的最小程序地址空间，下一个自然的问题随之而来：一个真正的复杂程序（比如要调用 <code>malloc</code> 分配 1 GB 甚至 10 GB 内存的大数组），它刚启动时地址空间里除了代码和栈几乎空空如也——大片的空白区域都是不可访问的 <strong>Dead Zone（死区）</strong>（例如第 0 页，故意留空不映射，让空指针解引用必崩以暴露 bug）。那么 <code>malloc</code> 的内存到底是从哪儿变出来的？</p>
+<p>进程自身在用户态能执行的指令极其有限，除了算术逻辑计算、Load/Store 自己地址空间内的数据之外，<strong>凡是自己做不到的事情（包括扩张或改变自己的地址空间），都必须请求操作系统</strong>。</p>
+<h4 id="mmuvr">MMU：操作系统给进程强行戴上的“VR 眼镜”</h4>
+<p><em>(参考时间: 00:31:38)</em></p>
+<p>操作系统之所以能够像搭积木一样随时修改进程能看到的地址空间，靠的正是硬件层面的 <strong>MMU（Memory Management Unit，内存管理单元）</strong>，也就是我们在《计算机系统基础》学过的虚拟内存硬件。</p>
+<p>你可以用这样一个比方来理解 MMU（这个比方在后面的并发编程章节还会反复用到）：把物理世界想象成真实的物理内存，而你自己是一台计算机中的 CPU 内部状态（或者一个线程）。理论上，你以为自己直接看到了外面的物理世界，但实际上<strong>没有任何人能证明自己不是“缸中之脑”</strong>——没有人能证明自己看到的不是被虚拟出来的环境。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_32_41.avif" alt="MMU：操作系统给用户态进程强行戴上的“VR 眼镜”" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 MMU：操作系统给用户态进程强行戴上的“VR 眼镜”<br><a href="https://www.bilibili.com/video/BV18nAjz9EcW/?t=1961" target="_blank" rel="noopener">回到原视频 (00:32:41)</a></p>
+</div>
+
+<p>操作系统正是借助 MMU，给每一个用户态进程<strong>强行套上了一副摘不下来的 VR 眼镜</strong>：
+- 进程没有权限执行特权指令去配置 MMU，它只能做计算、发起系统调用，以及在自己的地址空间范围内执行 Load、Store（包括取指，本质也是一种 Load）；
+- 进程的每一次访存都要经过这副 VR 眼镜（MMU）。操作系统完全掌控着镜片里的映射表：它想让你看到哪一页，那一页就能被读写；它不让你看到的区域，只要你试图触碰就立刻触发异常；它甚至可以把同一块虚地址路由到任何物理页面上。</p>
+<h4 id="brksbrk-mmap">从 <code>brk</code>/<code>sbrk</code> 到 <code>mmap</code> 家族</h4>
+<p><em>(参考时间: 00:34:05)</em></p>
+<p>如果让你来设计一个系统调用，允许进程向操作系统申请调整自己的地址空间，你会怎么设计？</p>
+<p>UNIX 早期给出的极简答案叫做 <strong><code>brk</code> / <code>sbrk</code></strong>（在手册里写作 <code>change data segment size</code>）。早期程序的 <code>a.out</code> 非常规整，地址空间低端依次排列着代码段（code）、已初始化数据段（data）和未初始化数据段（bss），<code>.bss</code> 结束的位置被称为 <strong>program break</strong>（就像一堵墙，“在这里就 break 了，再往后就非法了”）。<code>brk</code>/<code>sbrk</code> 的逻辑非常简单：需要更多内存，就把这堵“break 墙”往上推一推；释放内存，就把墙往下拉一拉。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_34_20.avif" alt="UNIX 手册中的 brk 与 sbrk 系统调用说明" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 UNIX 手册中的 brk 与 sbrk 系统调用说明<br><a href="https://www.bilibili.com/video/BV18nAjz9EcW/?t=2060" target="_blank" rel="noopener">回到原视频 (00:34:20)</a></p>
+</div>
+
+<p>不过，随着软件复杂度飙升，仅仅靠一根单向推拉的边界线显然不够用了。于是现代操作系统提供了一个更加通用、强大且优雅的系统调用家族——<strong><code>mmap</code></strong>（Memory Map）、<strong><code>munmap</code></strong> 与 <strong><code>mprotect</code></strong>：</p>
+<div class="highlight"><pre><span></span><code><span class="c1">// 映射：在进程地址空间中增加一段映射（匿名内存或文件映射）</span>
+<span class="kt">void</span><span class="w"> </span><span class="o">*</span><span class="nf">mmap</span><span class="p">(</span><span class="kt">void</span><span class="w"> </span><span class="o">*</span><span class="n">addr</span><span class="p">,</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">length</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">prot</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">flags</span><span class="p">,</span>
+<span class="w">           </span><span class="kt">int</span><span class="w"> </span><span class="n">fd</span><span class="p">,</span><span class="w"> </span><span class="kt">off_t</span><span class="w"> </span><span class="n">offset</span><span class="p">);</span>
+<span class="c1">// 解除映射：归还全部或其中一部分地址空间</span>
+<span class="kt">int</span><span class="w"> </span><span class="nf">munmap</span><span class="p">(</span><span class="kt">void</span><span class="w"> </span><span class="o">*</span><span class="n">addr</span><span class="p">,</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">length</span><span class="p">);</span>
+
+<span class="c1">// 修改映射权限（r / w / x）</span>
+<span class="kt">int</span><span class="w"> </span><span class="nf">mprotect</span><span class="p">(</span><span class="kt">void</span><span class="w"> </span><span class="o">*</span><span class="n">addr</span><span class="p">,</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">length</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">prot</span><span class="p">);</span>
+</code></pre></div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_36_25.avif" alt="mmap、munmap 与 mprotect 系统调用接口" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 mmap、munmap 与 mprotect 系统调用接口<br><a href="https://www.bilibili.com/video/BV18nAjz9EcW/?t=2185" target="_blank" rel="noopener">回到原视频 (00:36:25)</a></p>
+</div>
+
+<p>它们的语义极其直观——进程的地址空间就是由一块块拥有不同用途与权限的内存映射拼接而成的，宛如在 <em>Minecraft</em> 里搭方块，而起初进程戴着 VR 眼镜“两眼一黑”，四周全是虚空：
+- <strong><code>mmap</code></strong>：向操作系统申请在地址空间的某个位置（<code>addr</code> 通常只是个建议地址，除非加上强制固定的 flag 否则若冲突内核会自动腾挪）放上一块长度为 <code>length</code>、权限为 <code>prot</code>（读/写/执行）的映射。如果指定 <code>MAP_ANONYMOUS</code>（匿名映射），就是直接向操作系统要一段初始化为全 <code>0</code> 的空白内存；如果传入一个打开的文件描述符 <code>fd</code> 和偏移量 <code>offset</code>，则是把文件的一部分直接“搬”进进程的地址空间。
+- <strong><code>munmap</code></strong>：有分配就有回收，可以把之前映射的一整块甚至其中的前一半（例如分配了 1 GB 后把前 512 MB 解除映射）归还给操作系统。
+- <strong><code>mprotect</code></strong>：用来修改已有映射区域的访问权限，比如把一块原本只读的内存改为可读可写，或者把原本用 <code>malloc</code> 申请来的可读写数据区标记为<strong>可执行</strong>，从而支持动态生成机器码运行。</p>
+<p>说到这里，课堂上还诞生了一个更疯狂的脑洞：还记得上节课的 CrazyOS 吗？它目前只有 <code>putchar</code> 和后来通过 Vibe Coding 加上的 <code>fork</code> 系统调用。如果把 Linux 的 <code>mmap</code>、<code>munmap</code>、<code>mprotect</code> 等全套系统调用也全部放进 CrazyOS，理论上 CrazyOS 就能直接在用户态模拟运行起真实的 RISC-V Linux 应用程序！以现在的 AI 编程模型能力，回去试着让它实现一下，说不定一把就能写对。</p>
+<h4 id="_5">应用一：大内存“画大饼”与按需分配</h4>
+<p><em>(参考时间: 00:38:20)</em></p>
+<p><code>mmap</code> 最令人拍案叫绝的特性之一，就是它能配合操作系统的懒分配机制实现“瞬间画大饼”。</p>
+<p>我手头这台用于演示的树莓派总共只有 <strong>8 GB</strong> 物理内存，而且操作系统本身、VS Code、终端等进程已经占掉了一部分，物理上绝无可能再腾出完整的 8 GB 空闲内存。但如果我在程序里直接调用 <code>mmap</code> 申请 <strong>8 GB</strong> 的匿名内存，并在其中相隔甚远的位置——比如 2 GB 处写一个 <code>1</code>、4 GB 处写一个 <code>2</code>、7 GB 处写一个 <code>3</code>——然后读出来统计耗时，结果令人吃惊：<strong>整个程序仅仅用了 1.62 毫秒就全部执行完毕！</strong></p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_39_53.avif" alt="mmap 一次性申请 8GB 内存并在 1.62 毫秒内完成访问的演示" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 mmap 一次性申请 8GB 内存并在 1.62 毫秒内完成访问的演示<br><a href="https://www.bilibili.com/video/BV18nAjz9EcW/?t=2393" target="_blank" rel="noopener">回到原视频 (00:39:53)</a></p>
+</div>
+
+<p>用 <code>strace</code> 跟踪这个程序（参见讲义 demo <a href="https://jyywiki.cn/OS/demos/virtualization/mmap"><code>mmap</code> 系统调用</a>），可以清楚地看到底层的系统调用轨迹：<code>mmap</code> 以 <code>PROT_READ | PROT_WRITE</code> 和 <code>MAP_PRIVATE | MAP_ANONYMOUS</code> 参数向内核申请了 <code>8589934592</code>（即 8 GB）字节，内核几乎瞬间返回了首地址 <code>0x...</code>，与程序 <code>printf</code> 打印出的地址严丝合缝。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_41_26.avif" alt="使用 strace 观察 mmap 申请 8GB 匿名内存的系统调用返回" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 使用 strace 观察 mmap 申请 8GB 匿名内存的系统调用返回<br><a href="https://www.bilibili.com/video/BV18nAjz9EcW/?t=2486" target="_blank" rel="noopener">回到原视频 (00:41:26)</a></p>
+</div>
+
+<p>为什么能快到 1.62 毫秒？秘密就在那副“VR 眼镜”里：
+- 进程通过 Load/Store 看向地址空间时，每次视野只有几个字节那么大；
+- 调用 <code>mmap</code> 返回的那一瞬间，操作系统<strong>根本没有分配哪怕一个字节的真实物理内存</strong>，它只是在内核的数据结构里做了个标记：“好，这 8 GB 的虚拟地址归你了”；
+- 直到你的指针真正看向 2 GB、4 GB、7 GB 那几个字节并执行写操作时，硬件 MMU 发现对应的物理页还没准备好，触发缺页异常（Page Fault），操作系统这才临时找来那寥寥几个真正用到的 4 KB 物理页框填进去。编译器内存检测工具 AddressSanitizer（ASan）正是利用这一机制，直接用 <code>mmap</code> 圈出巨量虚拟地址空间作为 Shadow Memory，我们可以用 <code>strace</code> 亲眼观察到这一点。</p>
+<div class="highlight"><pre><span></span><code>sequenceDiagram
+    participant App as 用户进程
+    participant OS as 操作系统内核
+    participant MMU as 硬件 MMU ("VR 眼镜")
+    App-&gt;&gt;OS: mmap(NULL, 8GB, RW, MAP_ANONYMOUS)
+    OS--&gt;&gt;App: 瞬间返回虚拟地址 ptr (仅记账，未分配物理页)
+    App-&gt;&gt;MMU: 向 ptr + 2GB 写入数据 1 (Store)
+    MMU--&gt;&gt;OS: 触发缺页异常 (Page Fault)
+    OS-&gt;&gt;MMU: 仅分配这 1 个 4KB 物理页并更新页表映射
+    OS--&gt;&gt;App: 返回用户态，Store 指令继续执行成功
+</code></pre></div>
+
+<h4 id="everything-is-a-file">应用二：Everything is a file 与底层基石</h4>
+<p><em>(参考时间: 00:41:57)</em></p>
+<p>UNIX 有一句著名的设计哲学：<strong>Everything is a file（一切皆文件）</strong>。不仅普通文件是文件，<code>/proc/&lt;pid&gt;/maps</code> 是文件，连磁盘驱动器 <code>/dev/sda</code>、树莓派的 GPIO 引脚设备 <code>/dev/gpiomem</code> 全都是文件。正因如此，<code>mmap</code> 带上文件描述符 <code>fd</code> 后，展现出了惊人的统一性与威力：</p>
+<ol>
+<li><strong>大文件与物理设备直接映射</strong>：
+   <code>python
+   with open("/dev/sda", "rb") as fp:
+       mm = mmap.mmap(fp.fileno(),
+                      prot=mmap.PROT_READ, length=128 &lt;&lt; 30)
+       hexdump.hexdump(mm[:512])</code>
+   在 32 位机器时代，4 GB 地址空间捉襟见肘，根本装不下一块大硬盘；而在 64 位地址空间下，哪怕是一块 128 GB（<code>128 &lt;&lt; 30</code>）甚至 1 TB 的磁盘，也能用一条 <code>mmap</code> 全部映射进内存，像操作字节数组一样只读取前 512 字节或者任意偏移量的数据。
+   <em>（讲师插曲：以前上课我曾用 U 盘启动讲台电脑，直接把讲台电脑的物理磁盘映射进内存演示；只要对这个映射指针调一次 <code>memset</code>，整块硬盘瞬间就抹空了。有一次我还真不小心把它抹掉过，结果导致下一节课的老师直接遭遇教学事故——按理说机房电脑都装有硬盘还原卡，不知为何直接操作物理设备绕过了还原卡把盘覆盖了。自那以后，改用树莓派演示就再也不敢乱干这么危险的事了。）</em></li>
+</ol>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_43_05.avif" alt="使用 mmap 将 128GB 磁盘设备文件直接映射到进程地址空间" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 使用 mmap 将 128GB 磁盘设备文件直接映射到进程地址空间<br><a href="https://www.bilibili.com/video/BV18nAjz9EcW/?t=2585" target="_blank" rel="noopener">回到原视频 (00:43:05)</a></p>
+</div>
+
+<ol>
+<li><strong>现代系统几乎所有内存能力的统一底层</strong>：</li>
+<li><strong>堆内存分配器（<code>malloc</code> / <code>free</code>）</strong>：进程内的分配器向操作系统大块批发内存（虽然 <code>sbrk</code>/<code>brk</code> 仍被保留，但在现代系统内部往往也是用 <code>mmap</code> 统一管理），再切成小块零售给 <code>malloc()</code>；</li>
+<li><strong>Memory-mapped I/O（内存映射 I/O）</strong>：打开 <code>/dev/gpiomem</code> 并 <code>mmap</code> 到地址空间，读写指针的 <code>0</code> 和 <code>1</code> 就能直接点亮或熄灭树莓派的 LED 灯，甚至用来写个“核弹发射器”；</li>
+<li><strong>进程间共享内存</strong>：通过 <code>shm_open()</code> 创建并返回一个内存对象文件描述符，多个进程各自调用 <code>mmap</code> 映射同一份对象，就能打破进程隔离实现高效共享内存；</li>
+<li><strong>JIT（Just-In-Time，即时编译）引擎</strong>：现代浏览器（V8 JavaScript 引擎）和后端 Java 虚拟机在运行时，会把慢速的脚本/字节码动态编译成原生机器码存入内存缓冲区。出于安全考虑（W^X 原则），普通数据区通常不可执行，防止 <code>PC</code> 意外跑偏执行恶意数据；此时只需调用 <code>mprotect</code> 将刚生成机器码的那片区域权限由可读可写切换为<strong>可执行</strong>，程序就能直接跳转过去高速执行。</li>
+</ol>
+<hr />
+<h2 id="3">3. 地址空间：有趣的应用——入侵进程的地址空间</h2>
+<h3 id="31-code-is-cheap">3.1. 从“不经意实现的调试器”到 Code is Cheap 的时代</h3>
+<p><em>(参考时间: 00:47:09)</em></p>
+<p>刚才在学习第 2.1 节的 <code>addr-space</code> 工具时，大家可能没有意识到，我们其实在“稀里糊涂”的状态下就已经干了一件非常了不起、甚至有些“可怕”的事情——<strong>在命令行里直接读取了另一个正在运行的进程的内存！</strong></p>
+<p>想一想，在操作系统里，平时是谁在干这种事？是<strong>调试器（Debugger，如 GDB）</strong>！在过去，为了写出这样一个能够探测并反汇编其他进程的工具，你需要先啃透大量系统手册；而如今你仅仅凭着“这件事应该能做到”的直觉，借助 AI 不经意间就实现了调试器的核心雏形。</p>
+<p>那么，像 <strong>GDB</strong> 这样真正的调试器，究竟是如何在任意指令处打断点（Breakpoint）的呢？其实同样离不开修改进程地址空间：</p>
+<ol>
+<li>假设目标程序 <code>a.out</code> 的代码段是只读可执行的（<code>r-x</code>）；</li>
+<li>用户想在某条指令处打断点，GDB 首先借助内核调试机制临时改变权限（相当于赋予写权限），将目标地址原本指令的第一个字节备份下来，并原地替换为一条<strong>单字节软中断指令</strong>（在 x86 上是 <code>int3</code>，机器码 <code>0xCC</code>）；</li>
+<li>恢复程序继续运行。一旦 CPU 执行到 <code>int3</code>，立刻触发断点异常陷入操作系统内核；</li>
+<li>内核通过 <strong><code>ptrace</code></strong> 系统调用拦截到这一事件，暂停目标进程并将控制权转交给 GDB；</li>
+<li>待用户检查完状态恢复运行时，GDB 再把原本的机器码字节 patch 回去并单步放行即可。</li>
+</ol>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_48_42.avif" alt="GDB 结合 mprotect、int3 指令与 ptrace 实现断点的原理" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 GDB 结合 mprotect、int3 指令与 ptrace 实现断点的原理<br><a href="https://www.bilibili.com/video/BV18nAjz9EcW/?t=2922" target="_blank" rel="noopener">回到原视频 (00:48:42)</a></p>
+</div>
+
+<div class="highlight"><pre><span></span><code>sequenceDiagram
+    participant GDB as 调试器 (GDB)
+    participant Kernel as OS 内核 (ptrace)
+    participant Target as 目标进程 (a.out)
+    GDB-&gt;&gt;Kernel: ptrace 写入目标代码段 (替换指令首字节为 int3 / 0xCC)
+    GDB-&gt;&gt;Kernel: ptrace(PTRACE_CONT) 放行目标进程
+    Target-&gt;&gt;Target: 执行到 int3 指令
+    Target-&gt;&gt;Kernel: 触发陷阱异常 (SIGTRAP)
+    Kernel--&gt;&gt;GDB: 暂停目标进程，将控制权交还 GDB
+    Note over GDB: 用户查看寄存器与内存状态
+    GDB-&gt;&gt;Kernel: 还原原指令字节并单步/继续执行
+</code></pre></div>
+
+<p>过去在《计算机系统基础》课上讲清楚 GDB 原理可能要花一整节课；而在今天“Code is Cheap”的 Agentic AI 时代，你回家花几分钟就能 Vibe Code 出一个最小可用的 GDB 原型。</p>
+<p>这让我感觉我们正处在一个激动人心的历史节点。就像 1970 年代个人电脑刚刚兴起，Bill Gates、Steve Jobs 等英雄在车库里用计算机创造奇迹；到了 2010 年代自媒体爆发，每个人都能制作视频分享知识（就像最近我陪家里小朋友看一个叫《从零开始的文明重启》的系列视频，开局一把刀，自己搭房子、堆窑、炼青铜、种棉花、纺线织布，把人类文明的知识点全融进一条视频里，特别有趣）；而到了 2020 年代的今天，进入了 <strong>Content-as-Code</strong> 和 <strong>Agentic AI</strong> 的时代，只要你懂核心原理并掌握良好的工程实践，分分钟就能做出原型，甚至几个人组队就能把产品做出来。</p>
+<p>既然如此，下面我们就借着“进程的地址空间”，来聊一聊操作系统史上最有趣、最硬核的一类产品——<strong>游戏外挂（即“入侵进程的地址空间”）</strong>。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_50_15.avif" alt="从 1970s 个人电脑到 2020s Content-as-Code 时代的类比" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 从 1970s 个人电脑到 2020s Content-as-Code 时代的类比<br><a href="https://www.bilibili.com/video/BV18nAjz9EcW/?t=3015" target="_blank" rel="noopener">回到原视频 (00:50:15)</a></p>
+</div>
+
+<hr />
+<h3 id="32-game-genie">3.2. 物理入侵进程地址空间：Game Genie（金手指）</h3>
+<p><em>(参考时间: 00:51:13)</em></p>
+<p>早在个人电脑和游戏机还没有引入 MMU 的年代，就已经诞生了一款堪称天才的硬件产品——<strong>Game Genie（金手指）</strong>。它玩得比软件更狠：直接<strong>物理劫持内存总线</strong>。</p>
+<p>回忆一下硬件课上的 DRAM 和存储器原理：CPU 与存储器之间通过一组导线（总线）相连，包括地址线、数据线和读写使能信号。既然它是一根实实在在的导线和电路，那就意味着——<strong>你可以从物理上把它剪断，并在中间串接一个你自己的硬件设备！</strong></p>
+<p>再回想一下今天插卡带的游戏机（比如大家熟悉的 Nintendo Switch，或者我小时候玩的 NES 红白机 / 小霸王）。把游戏卡带插进卡槽这个动作，从操作系统内存映射的视角来看，简直就是一次硬连线的 <code>mmap</code>：</p>
+<div class="highlight"><pre><span></span><code><span class="n">mmap</span><span class="p">(</span><span class="nb">NULL</span><span class="p">,</span><span class="w"> </span><span class="n">rom_size</span><span class="p">,</span><span class="w"> </span><span class="n">PROT_READ</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="n">PROT_EXEC</span><span class="p">,</span><span class="w"> </span><span class="n">MAP_PRIVATE</span><span class="p">,</span><span class="w"> </span><span class="n">rom_fd</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
+</code></pre></div>
+
+<p>卡带本身就是一块只读存储器（ROM，一个巨大的字节数组），插上后就固定映射到主机地址空间的特定位置；主机内置固件（Firmware）启动后显示加载画面，然后直接跳转到卡带 ROM 的固定入口地址开始执行游戏。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_53_56.avif" alt="早期红白机外挂硬件 Game Genie 外观与卡带劫持方式" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 早期红白机外挂硬件 Game Genie 外观与卡带劫持方式<br><a href="https://www.bilibili.com/video/BV18nAjz9EcW/?t=3236" target="_blank" rel="noopener">回到原视频 (00:53:56)</a></p>
+</div>
+
+<p>Game Genie 瞄准的正是<strong>主机卡槽与游戏卡带之间裸露的导线接口</strong>。它做成一个“转接座”，一头插进游戏机，另一头把原装卡带插在自己屁股后面，内部藏着一块可编程逻辑芯片：</p>
+<ol>
+<li><strong>作为固件接管启动</strong>：通电后，当主机固件试图跳转到卡带起始地址时，Game Genie 劫持总线把控制权引向自己的界面，让玩家输入几组简短的字符作弊码（例如 8 个字母），并将这些作弊码写入内部的 <strong>Look-up Table（LUT，查找表）</strong>。</li>
+<li><strong>极简而优雅的数据替换</strong>：查找表配置好之后，Game Genie 放行控制权跳转到卡带游戏执行，但在后台死死盯着地址总线与数据总线：<blockquote>
+<p><strong>当 CPU 读取地址 $a$ 时，若卡带返回的数据刚好是 $x$，Game Genie 就在半路上把它偷梁换柱成 $y$ 送给 CPU！</strong></p>
+</blockquote>
+</li>
+</ol>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_54_53.avif" alt="Game Genie 的 Look-up Table (LUT) 地址数据替换机制" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Game Genie 的 Look-up Table (LUT) 地址数据替换机制<br><a href="https://www.bilibili.com/video/BV18nAjz9EcW/?t=3293" target="_blank" rel="noopener">回到原视频 (00:54:53)</a></p>
+</div>
+
+<p>这有什么威力？假如游戏开发者在 <code>game_init()</code> 里写死了马里奥开局只有 3 条命，那么编译成机器码后，这个 <code>3</code> 不过是卡带 ROM 中某条指令地址上的一个立即数。厂商只要对卡带 ROM 做一次逆向工程，找出这条指令的地址 $a$ 和原字节 $x$，把替换规则编成一串作弊码印在手册上发售。玩家输入作弊码后，Game Genie 就在内存中精准给卡带打上了一个动态补丁，把 <code>3</code> 换成 <code>99</code>，马里奥开局就拥有了 99 条命！</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_56_05.avif" alt="Game Genie 作为固件引导并配置 LUT 后跳转到游戏执行" loading="lazy" width="732" height="412">
+  <p class="video-caption">📷 Game Genie 作为固件引导并配置 LUT 后跳转到游戏执行<br><a href="https://www.bilibili.com/video/BV18nAjz9EcW/?t=3365" target="_blank" rel="noopener">回到原视频 (00:56:05)</a></p>
+</div>
+
+<p>（而在今天，现代处理器甚至在硬件层为我们提供了 Debug Registers 和 <a href="https://perf.wiki.kernel.org/index.php/Perf_tools_support_for_Intel%C2%AE_Processor_Trace">Intel Processor Trace</a> 等机制，用来“合法地入侵”并追踪程序地址空间与控制流。）</p>
+<div class="highlight"><pre><span></span><code>graph LR
+    CPU["游戏机 CPU"] -- "1. 发送读请求 (地址 a)" --&gt; GG["Game Genie (可编程逻辑 + LUT)"]
+    GG -- "2. 转发读请求 (地址 a)" --&gt; ROM["游戏卡带 ROM"]
+    ROM -- "3. 返回原始字节 x" --&gt; GG
+    GG -- "4. 若 (a, x) 命中 LUT 则替换为 y，否则透传" --&gt; CPU
+</code></pre></div>
+
+<hr />
+<h3 id="33-procpidmem">3.3. 通用内存扫描修改器：金山游侠与 <code>/proc/&lt;pid&gt;/mem</code></h3>
+<p><em>(参考时间: 00:56:34)</em></p>
+<p>Game Genie 虽然天才，但每一款游戏都要人工逆向出固定地址并制作专用作弊码，还是太麻烦了。随着 Windows 时代到来，游戏越来越多，大家自然会问：<strong>能不能做一个对任何游戏都生效的通用“金手指”？</strong></p>
+<p>要想通用，修改器必须设法“知道”目标程序地址空间里的<strong>语义</strong>——究竟哪个地址存的是金钱，哪个地址存的是经验值（EXP）？其实你不需要看懂游戏源码，只需要<strong>观察数值的变化</strong>：</p>
+<ol>
+<li>打开游戏，此时界面显示当前经验值为 <code>4950</code>；</li>
+<li>扫描目标进程整个地址空间里的所有内存单元，找出当前值等于 <code>4950</code> 的位置（可能会搜出上百个偶然碰巧等于 <code>4950</code> 的候选地址——其中有些可能是代码、图片数据甚至指针的一部分，千万不能乱改，否则指针一飞程序立刻崩溃）；</li>
+<li>切回游戏出门打一个小怪，经验值变成了 <code>5100</code>；</li>
+<li>仅对刚才那批候选地址再扫描一轮，看看谁从 <code>4950</code> 变成了 <code>5100</code>——指针和其他无关数据通常不会恰好同步变成 <code>5100</code>，很快就能筛出唯一符合条件的那个 <code>int *p</code>；</li>
+<li>直接把 <code>*p</code> 改成 <code>1000000</code>，再打一个小怪，瞬间满级！</li>
+</ol>
+<p>这就是经典游戏修改器 <strong>Game Wizard 32</strong>、<strong>Cheat Engine</strong> 以及国内玩家童年回忆 <strong>金山游侠</strong> 的核心原理。</p>
+<h4 id="dosbox">现场演示：在 DOSBox 里修改《红色警戒》</h4>
+<p><em>(参考时间: 00:58:46)</em></p>
+<p>每年讲到这一节，我都会保留一个童年回忆演示环节：在 <strong>DOSBox</strong> 里运行 320×200 分辨率的老游戏——初代《命令与征服：红色警戒》（在 90 年代第一次打开这款能实时指挥部队的即时战略游戏时，震撼感无与伦比）。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_59_21.avif" alt="DOSBox 中运行《命令与征服：红色警戒》的画面与金山游侠演示" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 DOSBox 中运行《命令与征服：红色警戒》的画面与金山游侠演示<br><a href="https://www.bilibili.com/video/BV18nAjz9EcW/?t=3561" target="_blank" rel="noopener">回到原视频 (00:59:21)</a></p>
+</div>
+
+<p>刚才我们在第 2.1 节已经写了一个“探索进程地址空间”的工具，其实只要稍微改一改，就已经能做出山寨版“金山游侠”了（参见讲义 demo <a href="https://jyywiki.cn/OS/demos/virtualization/knight">金山游侠</a>）：</p>
+<ol>
+<li>游戏中初始资金为 <code>10000</code>；</li>
+<li>用我们自制的扫描工具锁定 <code>dosbox</code> 进程，搜索 16 位整数 <code>10000</code>（DOS 游戏常用 16 位整型），首次扫描找到 392 个匹配地址；</li>
+<li>在游戏里造一堵花费 <code>90</code> 块钱的围墙，资金变成 <code>9910</code>；</li>
+<li>再次筛选变成 <code>9910</code> 的地址，并尝试写入一个更大的数值——有趣的是，第一次写进去后资金虽然改了，但造东西时却发现钱没真正加上（只找到了负责 UI 显示的副本，没定位到真实逻辑变量，或者几轮下来需要再精细筛选，课堂现场 1 分钟内修不好也不慌，但紧接着调整后真的看到钱暴涨回来了！）。</li>
+</ol>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_00_59.avif" alt="使用内存扫描工具搜寻金钱数值并修改游戏状态的实验" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 使用内存扫描工具搜寻金钱数值并修改游戏状态的实验<br><a href="https://www.bilibili.com/video/BV18nAjz9EcW/?t=3659" target="_blank" rel="noopener">回到原视频 (01:00:59)</a></p>
+</div>
+
+<div class="highlight"><pre><span></span><code>graph TD
+    S1["1. 观察游戏内目标数值 V1 (如金钱 10000)"] --&gt; S2["2. 读取 /proc/&lt;pid&gt;/maps 定位可读写内存段"]
+    S2 --&gt; S3["3. 通过 /proc/&lt;pid&gt;/mem 扫描所有值为 V1 的地址 -&gt; 候选集 C"]
+    S3 --&gt; S4["4. 在游戏中触发数值变化至 V2 (如造围墙后剩 9910)"]
+    S4 --&gt; S5["5. 仅在候选集 C 中复查当前值为 V2 的地址"]
+    S5 --&gt; S6{"候选地址数量是否足够少？"}
+    S6 -- 否 --&gt; S4
+    S6 -- 是 --&gt; S7["6. 写入目标数值完成修改"]
+</code></pre></div>
+
+<p>这个“山寨版金山游侠”在 Linux 下究竟是怎么读写其他进程内存的？我们在下课前让“豆包”直接读取了它的源码：原来除了解析 <code>/proc/&lt;pid&gt;/maps</code> 获取合法内存区域分布之外，它还打开了另一个极其特殊的接口文件——<strong><code>/proc/&lt;pid&gt;/mem</code></strong>（需要相应权限，如 <code>root</code> 权限）。</p>
+<p>这个 <code>mem</code> 文件在逻辑上就代表了目标进程完整庞大的虚拟地址空间！拿到它的文件描述符后，配合类似 <code>fseek</code> 的系统调用 <strong><code>lseek()</code></strong> 把文件游标精准移动到目标虚拟地址处，想读就 <code>read()</code>、想改就 <code>write()</code>，直接就能完成跨进程内存读写。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_17_42.avif" alt="AI 解析游戏修改器源码：通过 /proc/<pid>/mem 与 lseek 读写其他进程内存" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 AI 解析游戏修改器源码：通过 /proc/<pid>/mem 与 lseek 读写其他进程内存<br><a href="https://www.bilibili.com/video/BV18nAjz9EcW/?t=4662" target="_blank" rel="noopener">回到原视频 (01:17:42)</a></p>
+</div>
+
+<hr />
+<h3 id="34">3.4. 突破内存扫描的局限：深入程序语义</h3>
+<p><em>(参考时间: 01:02:14)</em></p>
+<p>单纯靠“数值变化扫描内存”的修改器虽然对早期逻辑直白的游戏百试百灵，但遇到某些现代架构的游戏却会彻底失效。比如游戏采用不可变状态（Immutable State）风格编写：</p>
+<div class="highlight"><pre><span></span><code><span class="n">state_new</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">new</span><span class="w"> </span><span class="n">State</span><span class="p">(</span><span class="n">state</span><span class="p">);</span>
+<span class="n">state_new</span><span class="p">.</span><span class="n">update</span><span class="p">(</span><span class="n">exp</span><span class="p">);</span>
+<span class="n">state</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">state_new</span><span class="p">;</span>
+</code></pre></div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_02_39.avif" alt="每次状态更新都分配新 State 对象导致内存扫描失效的代码" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 每次状态更新都分配新 State 对象导致内存扫描失效的代码<br><a href="https://www.bilibili.com/video/BV18nAjz9EcW/?t=3759" target="_blank" rel="noopener">回到原视频 (01:02:39)</a></p>
+</div>
+
+<p>每当游戏逻辑更新一次，就会新 <code>new</code> 出一个 <code>State</code> 对象，存放经验值的内存地址每次都在漂移，“守株待兔”式的双轮扫描自然无从下手。此时，我们就必须更深入地理解程序的语义与控制流。</p>
+<h4 id="gdb">“汉诺塔”也是外挂：GDB 脚本劫持一切</h4>
+<p><em>(参考时间: 01:03:16)</em></p>
+<p>其实我们在之前的课程中已经见识过这种更高级的外挂原型了！大家还记得《汉诺塔》非递归与调试演示（参见讲义 demo <a href="https://jyywiki.cn/OS/demos/intro/hanoi-nr">汉诺塔</a>）吗？我们在 GDB 里加载一段自动化脚本，每次程序执行到特定位置停下，脚本就自动提取出栈帧和状态并实时打印出当前所有圆盘的分布情况。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_03_40.avif" alt="在 GDB 中调试汉诺塔并实时打印状态作为“游戏外挂”示例" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 在 GDB 中调试汉诺塔并实时打印状态作为“游戏外挂”示例<br><a href="https://www.bilibili.com/video/BV18nAjz9EcW/?t=3820" target="_blank" rel="noopener">回到原视频 (01:03:40)</a></p>
+</div>
+
+<p>从技术本质上讲，那段 GDB 脚本就是一个<strong>标准的游戏外挂</strong>（甚至讲义里还展示了一段为<a href="https://jyywiki.cn/OS/img/game-hack.mp4">某个游戏</a>定制的 GDB 外挂效果视频，幽默地称之为“吃了恶魔果实的结果”）：只要掌握了目标程序的数据结构布局和关键函数入口，用调试器拦截它的控制流与数据流，想改什么都能改！</p>
+<blockquote>
+<p><strong>编者注（源自官方讲义对汉诺塔程序的延伸说明）</strong>：讲义在关联 <code>hanoi-nr</code> 示例时补充道，C/C++ 中的函数遵循顺序执行且可能带有全局副作用（如 <code>printf</code>），因此不像数学上的纯函数（例如 Fibonacci 数列的 <code>int x = f(n - 1); int y = f(n - 2); return x + y;</code> 调换求值次序不影响结果），汉诺塔的递归调用次序绝对不能随意调换（C 标准中甚至不保证 <code>f(n - 1) + f(n - 2)</code> 从左到右求值，只是现代编译器通常按自然顺序生成代码）。</p>
+</blockquote>
+<h4 id="_6">穿墙透视挂与“变速齿轮”</h4>
+<p><em>(参考时间: 01:04:44)</em></p>
+<p>一旦你站在这个高度理解了程序语义与系统调用边界，许多看似神奇的外挂机制瞬间就变得透明无比：</p>
+<ul>
+<li><strong>FPS 透视（穿墙）外挂</strong>：游戏里的三维人物模型并非真人，而是成千上万个三角形。图形渲染管线根据虚拟摄像机视角下各三角形的深度（Z 轴坐标）做遮挡剔除——近处的墙壁三角形会挡住远处的人物三角形。透视外挂只需勾住渲染管线，把代表敌人人物的三角形单独提取出来，在距离摄像机最近的位置（或关闭深度测试）再重绘一遍，就能实现隔墙透视。</li>
+<li><strong>变速齿轮（改变程序对时间的感知）</strong>：当年很多网络或单机游戏为了拖慢玩家进度，角色每走一步都要强制 <code>sleep(0.1)</code>，让人急得想把动画快进过去，于是诞生了经典软件“变速齿轮”。如果让你来实现它，该怎么做？
+  回想第 2.2 节讲过的本质：<strong>用户态程序自己只能做计算和 Load/Store，它对外界时间是一无所知的！</strong> 程序要想感知时间或等待时间，<strong>必须通过操作系统调用</strong>——例如 <code>sleep()</code>、<code>usleep()</code>、<code>alarm()</code> 和 <code>gettimeofday()</code>。
+  因此，变速齿轮只需要用类似 GDB 断点的机制（或 API Hook / LD_PRELOAD 等）劫持这几个时间相关接口的入口：</li>
+<li>当程序调用 <code>sleep(d)</code>、<code>usleep(d)</code> 或设置闹钟 <code>alarm(d)</code> 时，把传入的等待时长直接缩减（如除以加速倍数 $10$）；</li>
+<li>当程序调用 <code>gettimeofday()</code> 获取当前时间时，在启动时刻记录基准真实时间 $t_0$，此后返回篡改后的虚拟时间 $t_0 + (t - t_0) \times 10$（确保休眠缩短的同时，程序读到的时间轴也同步加快 10 倍）。
+  由于 CPU 计算耗时相比于睡眠耗时微乎其微，整个游戏就会像被按了 10 倍快进键一样飞速运转，直到触及纯计算性能极限为止。</li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_06_37.avif" alt="“变速齿轮”通过劫持睡眠与时间系统调用改变程序时间感知" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 “变速齿轮”通过劫持睡眠与时间系统调用改变程序时间感知<br><a href="https://www.bilibili.com/video/BV18nAjz9EcW/?t=3997" target="_blank" rel="noopener">回到原视频 (01:06:37)</a></p>
+</div>
+
+<hr />
+<h3 id="35-intelligence-is-cheap">3.5. Intelligence is Cheap 时代的畅想与终极硬件外挂</h3>
+<p><em>(参考时间: 01:08:40)</em></p>
+<p>过去讲游戏外挂，是为了向大家展示“学完操作系统能获得多强大的能力”；而今天在 <strong>Intelligence is Cheap</strong> 的时代，哪怕还没学完底层细节，只要知道电脑能提供这些机制，能畅想的空间就已经变得无比宏大。</p>
+<p>比如前不久 NVIDIA 发布了 DLSS 5（用深度学习增强游戏画面），网上就立刻出现了“干脆用神经网络把游戏里的角色直接实时替换成另一个角色”的梗图。顺着这个思路，结合我们今天讲的进程地址空间入侵技术，能做出的产品级应用令人热血沸腾：</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_09_04.avif" alt="NVIDIA DLSS 5 梗图与 AI 重制老游戏/游戏辅助的畅想" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 NVIDIA DLSS 5 梗图与 AI 重制老游戏/游戏辅助的畅想<br><a href="https://www.bilibili.com/video/BV18nAjz9EcW/?t=4144" target="_blank" rel="noopener">回到原视频 (01:09:04)</a></p>
+</div>
+
+<ol>
+<li><strong>AI 逆向与老游戏民间重制</strong>：现在很多游戏厂商喜欢“炒冷饭”，把老游戏画质重制一下卖高价。既然 AI 已经能协助逆向二进制程序逻辑，我们完全可以在 DOSBox 运行初代《红色警戒》这样的经典老游戏时，一边从地址空间里实时读取原汁原味的游戏内部状态，一边外挂一套现代化的深度学习渲染引擎，在不改动原游戏逻辑的情况下现场渲染出次世代画面——甚至不需要原厂商动手，几个人组个团队就能做出真正了不起的项目（当然实际商业化时需注意版权边界，在虚拟化环境研究则非常有趣）。</li>
+<li><strong>AI 游戏教练与“十倍效率学习机”</strong>：如果用图像分割采集游戏画面（哪怕敌人只露出一像素小头，视觉模型也能瞬间识别），并不是为了做破坏公平的透视外挂，而是在副屏实时提示操作与注意力训练建议。推而广之，把这套思路用到学习任何技能上：当你回看操作系统课程录像或者写代码时，旁边有一个 AI Copilot 实时“盯梢”并即时点拨“这里思路不对，应该如何如何”，学习效率完全可能提高十倍！这甚至会成为未来软硬件物理融合课程 Project 的方向（毕竟如今的普通 OS Lab，豆包一句话就能写完，确实值得反思实验形式该如何演进）。</li>
+</ol>
+<h4 id="dma-cxl">终极外挂：DMA 外挂与 CXL 虚假内存控制器</h4>
+<p><em>(参考时间: 01:12:19)</em></p>
+<p>最后，如果说基于 <code>ptrace</code>、<code>/proc/&lt;pid&gt;/mem</code> 的软件调试外挂总还会被反作弊系统（内核驱动级检测）盯上，那么游戏外挂界也已经演化出了几乎无法从软件层面防御的<strong>终极形态——硬件外挂（DMA 外挂与虚假内存控制器）</strong>。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_12_25.avif" alt="终极硬件外挂：DMA 外挂与 CXL double-write 内存镜像示意图" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 终极硬件外挂：DMA 外挂与 CXL double-write 内存镜像示意图<br><a href="https://www.bilibili.com/video/BV18nAjz9EcW/?t=4345" target="_blank" rel="noopener">回到原视频 (01:12:25)</a></p>
+</div>
+
+<ul>
+<li><strong>DMA（Direct Memory Access）外挂</strong>：既然内存通过总线与 CPU 相连，直接在总线上挂一块插在 PCIe 槽上的 FPGA 开发板，绕过操作系统内核和 CPU 调度，利用硬件 DMA 权限以每秒几十次的频率直接从物理内存条里拷贝出整块游戏内存数据，顺着网线或数据线送到旁边另一台专门跑外挂分析的电脑上。由于主机的 CPU 和操作系统对此几乎毫无察觉，传统反作弊软件极难预防。</li>
+<li><strong>CXL Double-Write（内存镜像）</strong>：在最新的高速互联总线技术 <strong>CXL（Compute Express Link）</strong> 时代，甚至可以造出一个“虚假的内存控制器”或特殊的双端口内存条——插在主板上的同时，背后还拖出一根高速旁路接口，把 CPU 发往内存的每一次写入实时双写镜像（Memory Mirror）出去！</li>
+</ul>
+<div class="highlight"><pre><span></span><code>graph TD
+    CPU["主机 CPU"] -- "正常读写" --&gt; Bus["PCIe / CXL 高速总线"]
+    Bus --&gt; RAM["物理内存 (DRAM)"]
+    Bus -- "DMA 旁路直读 / CXL Double-Write 镜像" --&gt; FPGA["外挂硬件 (FPGA / 镜像接口)"]
+    FPGA -- "无感知导出完整内存状态" --&gt; AuxPC["辅助分析机 / AI Copilot / 数据中心容错副本"]
+</code></pre></div>
+
+<p>这种硬件双写镜像技术绝不仅仅能用于游戏外挂——在数据中心里，它原本就是用来实现多机内存实时热备份与高可用容错的前沿利器；而在个人桌面端，如果未来你的电脑所有内存写入都能拖出一根这样的旁路交给专属 AI Copilot，你的助手就能实时洞悉整台电脑里发生的一切！</p>
+<hr />
+<h2 id="4">4. 总结与核心要点</h2>
+<p><em>(参考时间: 01:14:20)</em></p>
+<p>今天我们从极简的模型一路走到了硬件级内存镜像，所有这些精彩纷呈的系统能力与“黑客应用”，在操作系统层面其实都可以归结为寥寥几个核心机制：</p>
+<ol>
+<li><strong>进程地址空间的本质</strong>：操作系统借助硬件 MMU（就像给进程强行戴上摘不下来的 VR 眼镜），为每个进程提供了一套独立、隔离、连续的虚拟地址范围；其中每个字节的语义由 CPU ISA 决定，布局由链接器（ELF <code>PT_LOAD</code>）与 ASLR 决定，初始状态由 OS 加载器与 System V ABI 共同规定。</li>
+<li><strong>地址空间管理 API</strong>：在早期 <code>brk</code>/<code>sbrk</code> 的基础上，现代系统通过 <strong><code>mmap</code>、<code>munmap</code>、<code>mprotect</code></strong> 这组系统调用，完成了动态内存按需分配（懒分配与缺页异常）、“一切皆文件”的大文件/设备直接映射、进程间共享内存（<code>shm_open</code>）以及 JIT 即时编译代码执行权限切换等几乎所有内存管理任务。</li>
+<li><strong>跨进程访问与观察接口</strong>：操作系统还通过 <code>procfs</code>（如 <code>/proc/&lt;pid&gt;/maps</code> 查看映射布局、<code>/proc/&lt;pid&gt;/mem</code> 配合 <code>lseek</code> 读写内存）、<code>ptrace</code>、<code>process_vm_writev</code> 以及共享内存等特定机制，为调试器、性能分析工具乃至各种创意无限的软硬件交互应用敞开了大门。</li>
+</ol>
+<p>在这个只要能提出正确问题、知道“合理的事就一定能做到”的时代，先建立起扎实准确的操作系统核心概念，再放手去创造吧！</p>
+<hr />
+<h2 id="_7">附：官方参考与延伸阅读</h2>
+<h3 id="_8">课程示例与讲义资源</h3>
+<ul>
+<li><strong>CrazyOS（模拟进程与系统调用）</strong>（对应第 1 节）：<a href="https://jyywiki.cn/OS/demos/virtualization/crazy-os">https://jyywiki.cn/OS/demos/virtualization/crazy-os</a></li>
+<li><strong>重新理解指针（<code>pointers</code> 示例）</strong>（对应第 2.1 节）：<a href="https://jyywiki.cn/OS/demos/virtualization/pointers">https://jyywiki.cn/OS/demos/virtualization/pointers</a></li>
+<li><strong>探索进程地址空间（<code>addr-space</code> 工具）</strong>（对应第 2.1 节）：<a href="https://jyywiki.cn/OS/demos/virtualization/addr-space">https://jyywiki.cn/OS/demos/virtualization/addr-space</a></li>
+<li><strong><code>mmap</code> 系统调用与 ASan 观测示例</strong>（对应第 2.2 节）：<a href="https://jyywiki.cn/OS/demos/virtualization/mmap">https://jyywiki.cn/OS/demos/virtualization/mmap</a></li>
+<li><strong>金山游侠（<code>knight</code> 内存修改器示例）</strong>（对应第 3.3 节）：<a href="https://jyywiki.cn/OS/demos/virtualization/knight">https://jyywiki.cn/OS/demos/virtualization/knight</a></li>
+<li><strong>某游戏 GDB 外挂效果演示视频</strong>（对应第 3.4 节）：<a href="https://jyywiki.cn/OS/img/game-hack.mp4">https://jyywiki.cn/OS/img/game-hack.mp4</a></li>
+<li><strong>汉诺塔非递归与调试示例（<code>hanoi-nr</code>）</strong>（对应第 3.4 节）：<a href="https://jyywiki.cn/OS/demos/intro/hanoi-nr">https://jyywiki.cn/OS/demos/intro/hanoi-nr</a></li>
+</ul>
+<h3 id="_9">规范手册、硬件资料与教科书</h3>
+<ul>
+<li><strong>System V ABI</strong>（Section 3.4: "Process Initialization"，对应第 2.1 节）：<a href="http://jyywiki.cn/OS/manuals/sysv-abi.pdf">http://jyywiki.cn/OS/manuals/sysv-abi.pdf</a></li>
+<li><strong>Intel Processor Trace 内核性能工具支持</strong>（对应第 3.2 节）：<a href="https://perf.wiki.kernel.org/index.php/Perf_tools_support_for_Intel%C2%AE_Processor_Trace">https://perf.wiki.kernel.org/index.php/Perf_tools_support_for_Intel%C2%AE_Processor_Trace</a></li>
+<li><strong>Game Genie 技术笔记（Technical Notes）</strong>（对应第 3.2 节）：<a href="https://tuxnes.sourceforge.net/gamegenie.html">https://tuxnes.sourceforge.net/gamegenie.html</a></li>
+<li><strong>Game Genie 专利文档（EP0402067A2）</strong>（对应第 3.2 节）：<a href="https://patents.google.com/patent/EP0402067A2/en">https://patents.google.com/patent/EP0402067A2/en</a></li>
+<li><strong>How-To Geek：What Was the Game Genie Cheat Device and How Did It Work?</strong>（对应第 3.2 节）：<a href="https://www.howtogeek.com/706248/what-was-the-game-genie-cheat-device-and-how-did-it-work/">https://www.howtogeek.com/706248/what-was-the-game-genie-cheat-device-and-how-did-it-work/</a></li>
+<li><strong>教科书 <em>Operating Systems: Three Easy Pieces</em> (OSTEP)</strong>：</li>
+<li>第 12 章：Dialogue</li>
+<li>第 13 章：Address Spaces</li>
+<li>第 14 章：Memory API</li>
+</ul>
+<hr />
+<p><em>本电子书由 <a href="https://github.com/Luke-Evan/videobook">videobook</a> 流水线生成。课程讲义与幻灯片版权归讲师所有，依 <a href="http://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a> 发布。</em></p>
+    </article>
+
+    <!-- Mermaid 图表引擎初始化 -->
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10.6.1/dist/mermaid.min.js"></script>
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            mermaid.initialize({ startOnLoad: false, theme: prefersDark ? 'dark' : 'default' });
+            
+            // 兼容普通代码块以及丢失 language-mermaid 类名的情况 (CodeHilite 干扰)
+            const codeNodes = document.querySelectorAll('pre code, .highlight code');
+            codeNodes.forEach(function(node) {
+                const text = node.textContent.trim();
+                // 匹配常见的 mermaid 图表前缀
+                if (text.startsWith('graph ') || text.startsWith('sequenceDiagram') || text.startsWith('gantt') || text.startsWith('pie') || text.startsWith('classDiagram') || text.startsWith('stateDiagram') || text.startsWith('mindmap')) {
+                    const tempDiv = document.createElement('div');
+                    tempDiv.className = 'mermaid';
+                    tempDiv.textContent = text;
+                    
+                    // 获取需要替换的最外层父节点 (比如 div.highlight 或者 pre)
+                    const wrapper = node.closest('.highlight') || node.parentNode;
+                    wrapper.replaceWith(tempDiv); 
+                }
+            });
+            
+            // 所有节点转换完成，统一进行图表动态绘制
+            mermaid.run();
+        });
+    </script>
+    <!-- Lightbox：截图点击放大 -->
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const lightbox = document.createElement('div');
+            lightbox.className = 'lightbox';
+            lightbox.innerHTML = '<img alt=""><div class="lightbox-caption"></div>';
+            document.body.appendChild(lightbox);
+            const lbImg = lightbox.querySelector('img');
+            const lbCap = lightbox.querySelector('.lightbox-caption');
+            function openLightbox(src, alt) {
+                lbImg.src = src; lbImg.alt = alt || '';
+                lbCap.textContent = alt || '';
+                lightbox.classList.add('open');
+                document.body.style.overflow = 'hidden';
+            }
+            function closeLightbox() {
+                lightbox.classList.remove('open');
+                lbImg.src = '';
+                document.body.style.overflow = '';
+            }
+            document.querySelectorAll('.screenshot-card img').forEach(function(img) {
+                img.addEventListener('click', function() { openLightbox(img.src, img.alt); });
+            });
+            lightbox.addEventListener('click', closeLightbox);
+            document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeLightbox(); });
+        });
+    </script>
+</body>
+</html>

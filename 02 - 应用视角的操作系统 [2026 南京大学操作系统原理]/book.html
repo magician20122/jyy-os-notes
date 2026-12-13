@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>02 - 应用视角的操作系统</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        /* ── 西文自托管字体：CaskaydiaCove Nerd Font Mono（中文无字形，自动回落到下面的 Noto Serif SC） ── */
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/caskaydia-nfm-regular.woff2') format('woff2'); }
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 600; font-display: swap; src: url('fonts/caskaydia-nfm-semibold.woff2') format('woff2'); }
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/caskaydia-nfm-bold.woff2') format('woff2'); }
+
+        /* ── 基础重置 ── */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            color-scheme: light dark;
+            --bg-primary: #f7f7f8;
+            --bg-secondary: #ffffff;
+            --bg-card: #eef0f3;
+            --bg-code: #f2f3f5;
+            --text-primary: #1f2328;
+            --text-strong: #0f172a;
+            --text-secondary: #57606a;
+            --text-muted: #6e7781;
+            --text-inverse: #f0f6fc;
+            --accent: #2563eb;
+            --accent-glow: rgba(37, 99, 235, 0.08);
+            --heading-gradient: linear-gradient(135deg, #2563eb 0%, #7c3aed 50%, #db2777 100%);
+            --code-text: #6d28d9;
+            --border: #d9dce1;
+            --border-subtle: #e7e9ec;
+            --radius: 12px;
+            --shadow: 0 4px 24px rgba(15, 23, 42, 0.08);
+            --shadow-hover: 0 8px 32px rgba(15, 23, 42, 0.12);
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg-primary: #0d1117;
+                --bg-secondary: #161b22;
+                --bg-card: #21262d;
+                --bg-code: #161b22;
+                --text-primary: #e6edf3;
+                --text-strong: #f0f6fc;
+                --text-secondary: #b1bac4;
+                --text-muted: #8b949e;
+                --accent: #58a6ff;
+                --accent-glow: rgba(88, 166, 255, 0.15);
+                --heading-gradient: linear-gradient(135deg, #60a5fa 0%, #a78bfa 50%, #f472b6 100%);
+                --code-text: #c4b5fd;
+                --border: #30363d;
+                --border-subtle: #21262d;
+                --shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+                --shadow-hover: 0 8px 32px rgba(0, 0, 0, 0.5);
+            }
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: 'CaskaydiaCove NFM', 'Inter', 'Noto Serif SC', -apple-system, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.8;
+            font-size: 16px;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ── 文章容器 ── */
+        .book-content {
+            max-width: 780px;
+            margin: 0 auto;
+            padding: 60px 32px 120px;
+        }
+
+        /* ── 标题 ── */
+        h1 {
+            font-size: 2.2em;
+            font-weight: 700;
+            margin: 0 0 12px;
+            background: var(--heading-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: -0.02em;
+        }
+
+        h2 {
+            font-size: 1.5em;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin: 56px 0 20px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        h3 {
+            font-size: 1.2em;
+            font-weight: 600;
+            color: var(--accent);
+            margin: 36px 0 12px;
+        }
+
+        /* ── 段落与文字 ── */
+        p {
+            margin: 0 0 16px;
+            color: var(--text-primary);
+        }
+
+        strong {
+            color: var(--text-strong);
+            font-weight: 600;
+        }
+
+        em {
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+
+        a {
+            color: var(--accent);
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: border-color 0.2s;
+        }
+        a:hover {
+            border-bottom-color: var(--accent);
+        }
+
+        /* ── 引用 ── */
+        blockquote {
+            margin: 24px 0;
+            padding: 16px 20px;
+            background: var(--bg-secondary);
+            border-left: 3px solid var(--accent);
+            border-radius: 0 var(--radius) var(--radius) 0;
+            color: var(--text-secondary);
+        }
+        blockquote p { margin: 0; }
+
+        /* ── 列表 ── */
+        ul, ol {
+            margin: 12px 0 20px 24px;
+            color: var(--text-primary);
+        }
+        li {
+            margin: 6px 0;
+        }
+
+        /* ── 分割线 ── */
+        hr {
+            border: none;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--border), transparent);
+            margin: 48px 0;
+        }
+
+        /* ── 表格 ── */
+        table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            margin: 24px 0;
+            border-radius: var(--radius);
+            overflow: hidden;
+            box-shadow: var(--shadow);
+        }
+        thead {
+            background: var(--bg-card);
+        }
+        th {
+            padding: 12px 16px;
+            font-weight: 600;
+            text-align: left;
+            color: var(--accent);
+            font-size: 0.9em;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        td {
+            padding: 12px 16px;
+            border-top: 1px solid var(--border-subtle);
+        }
+        tbody tr {
+            background: var(--bg-secondary);
+            transition: background 0.15s;
+        }
+        tbody tr:hover {
+            background: var(--bg-card);
+        }
+
+        /* ── 代码 ── */
+        code {
+            font-family: 'CaskaydiaCove NFM', 'JetBrains Mono', monospace;
+            background: var(--bg-code);
+            padding: 2px 7px;
+            border-radius: 5px;
+            font-size: 0.88em;
+            color: var(--code-text);
+        }
+
+        pre {
+            margin: 20px 0;
+            padding: 20px 24px;
+            background: var(--bg-code);
+            border-radius: var(--radius);
+            overflow-x: auto;
+            border: 1px solid var(--border);
+        }
+        pre code {
+            background: none;
+            padding: 0;
+            font-size: 0.9em;
+            color: var(--text-primary);
+        }
+
+        /* ── 视频嵌入卡片 ── */
+        .video-card {
+            margin: 32px 0;
+            border-radius: var(--radius);
+            overflow: hidden;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .video-card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-hover);
+        }
+
+        .video-wrapper {
+            position: relative;
+            padding-bottom: 56.25%; /* 16:9 */
+            height: 0;
+            overflow: hidden;
+        }
+        .video-wrapper iframe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .video-card img {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .video-caption {
+            padding: 12px 16px;
+            font-size: 0.88em;
+            color: var(--text-secondary);
+            text-align: center;
+            line-height: 1.6;
+            margin: 0;
+        }
+        .video-caption a {
+            color: var(--accent);
+        }
+
+        .video-card.fallback {
+            padding: 20px;
+            text-align: center;
+        }
+
+        /* ── Lightbox：截图点击放大 ── */
+        .screenshot-card img { cursor: zoom-in; transition: opacity 0.15s; }
+        .screenshot-card img:hover { opacity: 0.9; }
+        .lightbox {
+            position: fixed; inset: 0; z-index: 999;
+            display: none; align-items: center; justify-content: center;
+            background: rgba(5, 5, 8, 0.92); backdrop-filter: blur(4px);
+            cursor: zoom-out; padding: 24px;
+        }
+        .lightbox.open { display: flex; }
+        .lightbox img {
+            max-width: 96vw; max-height: 90vh;
+            border-radius: 8px; box-shadow: 0 12px 60px rgba(0,0,0,0.7);
+        }
+        .lightbox-caption {
+            position: absolute; bottom: 14px; left: 0; right: 0;
+            text-align: center; color: var(--text-inverse); font-size: 0.85em;
+        }
+
+        /* ── 顶部信息栏 ── */
+        .book-content > blockquote:first-of-type {
+            background: var(--accent-glow);
+            border-left-color: var(--accent);
+            border-radius: var(--radius);
+            margin-bottom: 32px;
+        }
+
+        /* ── 图表居中 ── */
+        .mermaid {
+            display: flex;
+            justify-content: center;
+            margin: 32px 0;
+            overflow-x: auto;
+        }
+
+        /* ── 滚动条 ── */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+        /* ── 响应式 ── */
+        @media (max-width: 640px) {
+            .book-content { padding: 32px 16px 80px; }
+            h1 { font-size: 1.7em; }
+            h2 { font-size: 1.3em; }
+        }
+    </style>
+</head>
+<body>
+    <article class="book-content">
+        <h1 id="02-">02 - 应用视角的操作系统</h1>
+<ul>
+<li><strong>课程</strong>：南京大学《操作系统原理》2026 春季学期</li>
+<li><strong>讲师</strong>：蒋炎岩 (jyy)</li>
+<li><strong>课程主页</strong>：<a href="https://jyywiki.cn/OS/2026/">https://jyywiki.cn/OS/2026/</a></li>
+<li><strong>官方讲义</strong>：<a href="https://jyywiki.cn/OS/2026/lect2.md">https://jyywiki.cn/OS/2026/lect2.md</a></li>
+<li><strong>原视频</strong>：<a href="https://www.bilibili.com/video/BV1KNPHzPEra/">https://www.bilibili.com/video/BV1KNPHzPEra/</a></li>
+<li><strong>版权声明</strong>：本课程内容采用 <a href="http://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a> 许可协议，署名归南京大学蒋炎岩</li>
+</ul>
+<hr />
+<h2 id="_1">目录</h2>
+<ol>
+<li><a href="#1">程序：解释与编译</a></li>
+<li><a href="#2">操作系统上的最小程序</a></li>
+<li><a href="#3">操作系统上的应用世界</a></li>
+<li><a href="#4">本讲小结与延伸阅读建议</a></li>
+<li><a href="#_4">附：官方参考与延伸阅读</a></li>
+</ol>
+<h2 id="1">1. 程序：解释与编译</h2>
+<p><em>(参考时间: 00:00:00)</em></p>
+<p>上一讲我们快速回顾了操作系统的发展历史，也试图劝说大家：即便是在人工智能飞速发展的今天，我们依然值得坐下来认真学习操作系统。从这一讲开始，我们将进入整个学期理解操作系统最重要的一条主线——<strong>应用视角的操作系统</strong>，也就是站在应用程序的角度，把操作系统看作<strong>一组 API</strong>。</p>
+<p>先再次回顾《Operating Systems: Three Easy Pieces》(OSTEP) 中对操作系统的经典定义：</p>
+<blockquote>
+<p>Operating System: A body of software, in fact, that is responsible for making it easy to run programs (even allowing you to seemingly run many at the same time), allowing programs to share memory, enabling programs to interact with devices, and other fun stuff like that. (OSTEP)</p>
+</blockquote>
+<p>换言之，操作系统提供的这组 API 赋予了程序强大的能力，让你能够完成过去在 C 语言控制台里只靠 <code>printf</code> 绝对做不到的事情。在人工智能时代，虽然大模型很强，但如果你没有给出合适的 prompt，它也只能待在原地什么都不动；只有当你真正理解操作系统能提供什么能力之后，才能准确地指挥 AI 去调用这些 API，把想法变成真实可用的系统。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_01_05.avif" alt="应用视角下的操作系统定义" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 应用视角下的操作系统定义<br><a href="https://www.bilibili.com/video/BV1KNPHzPEra/?t=65" target="_blank" rel="noopener">回到原视频 (00:01:05)</a></p>
+</div>
+
+<p>今天这节课不仅是对“应用视角”的整体概览，还会完成一件更底层的事：<strong>彻底讲清楚什么是程序</strong>——精确到程序运行时的每一个 bit 都是良定义的（well-defined）。顺便，这也将作为大家接触<strong>形式语义（Formal Semantics）</strong>的第一课。</p>
+<h3 id="11-c-c">1.1 为什么是 C 语言？单步解释执行 C 程序</h3>
+<p><em>(参考时间: 00:02:01)</em></p>
+<p>在正式展开之前，先补充一个上一讲漏掉的问题：为什么整学期的操作系统课仍然选择 <strong>C 语言</strong> 这样一门经典语言？</p>
+<p>如果选用一门更高级的语言，它绝大部分的设计其实都与操作系统关系不大，往往只是在操作系统提供的能力之上包了一层库函数。例如大家写前端时用的 JavaScript，语言设计主要围绕 DOM 树处理；TypeScript 的核心亮点在于强大的类型系统。这些特性虽然好用，但都离操作系统本身很远。而操作系统恰恰处在硬件与软件的中间层，因此我们需要一门尽可能贴近操作系统的语言。最理想的选择当然是汇编语言——你可以在汇编里直接与操作系统交互，但我们显然很难用纯汇编去开发现代应用程序。于是，C 语言成为了最佳平衡点：它介于直接编写机器码的汇编和高级语言（甚至今天直接用自然语言驱动 AI 编程）之间，既离机器最近，又足以支撑起整个早期应用软件生态。</p>
+<p>同学们在大学第一学期都学过 C++，不过入门阶段学的大致相当于“带 <code>struct</code> 和面向对象封装的 C 语言”。在写 C/C++ 时，我们常常可以写出很长的复合表达式，或者在条件判断与函数参数里嵌套复杂计算，例如：</p>
+<div class="highlight"><pre><span></span><code><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">z</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">w</span><span class="p">;</span>
+</code></pre></div>
+
+<p>但你有没有意识到，<strong>任何复杂的 C 程序，原则上都可以机械地改写成“每行只做一小件事”的形式</strong>？比如上面的式子可以拆成：</p>
+<div class="highlight"><pre><span></span><code><span class="n">t1</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">z</span><span class="p">;</span>
+<span class="n">t2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">t1</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">w</span><span class="p">;</span>
+<span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">t2</span><span class="p">;</span>
+</code></pre></div>
+
+<p>同理，任何条件判断里的复杂表达式都可以提前提取成独立的布尔变量。当程序被改写成这种每行只做一次简单赋值或判断的形式（我们称之为 <strong>SimpleC</strong>）之后，如果每次单步执行一条语句，它就能直接对应上硬件里的几条指令。</p>
+<p>回想大家在《计算机系统基础》课上写过的全系统模拟器（如 NEMU）：硬件的状态是一个 <code>CPUState</code>，包含每个寄存器的值以及内存里每个单元的值；模拟器根据程序计数器 <code>PC</code>（Program Counter）取出指令、译码、执行——比如把两个寄存器相加放回另一个寄存器。改写为 SimpleC 后的 C 程序完全同理：</p>
+<ul>
+<li>当 <strong>GDB</strong> 的高亮条停在当前这一行（也就是当前语句级别的 <code>PC</code>）时，你一眼就能看出这条语句要做什么；</li>
+<li>遇到 <code>if (cond)</code> 分支时，因为 <code>cond</code> 已经被提前计算成一个布尔变量，直接取出它的值：为 <code>true</code> 则把 <code>PC</code> 跳转到分支体，为 <code>false</code> 则跳到另一侧——这与机器指令中的条件跳转行为完全一致；</li>
+<li><code>while</code> 循环也同样只是一个带条件的跳转。</li>
+</ul>
+<p><strong>这就是为什么常说“C 语言是一种高级的汇编语言”</strong>。一旦把 C 改写成 SimpleC，C 语言的所有语法成分都可以几乎原样翻译成几条显而易见的汇编指令，编译器构建起来非常直接。相比之下，在 C++ 中写一行 <code>ptr-&gt;foo()</code>，它背后干的事情可能远超你的直觉——如果 <code>foo</code> 是虚函数，对象内部还有虚函数表（<code>vtable</code>），调用时需要去查表跳转，很难一眼映射成固定的指令序列；而 C 语言则保持了近乎透明的机械对应。</p>
+<div class="highlight"><pre><span></span><code>graph TD
+    A["标准 C 程序 (复杂表达式/嵌套调用)"] --&gt;|"CIL 转换器 / LLM 改写"| B["SimpleC (每行只做一件事)"]
+    B --&gt;|"解释执行模型 (如 PicoC / GDB 单步)"| C["采集每步变量状态与轨迹 (trace.log)"]
+    B --&gt;|"几乎原样翻译"| D["汇编 / 机器指令 (CPUState)"]
+</code></pre></div>
+
+<p>把任意 C 程序转换为 SimpleC 并非空想，学术界和工程界早有成熟实现。例如拥有十多年历史的开源项目 <strong><a href="https://cil-project.github.io/cil/">CIL (C Intermediate Language)</a></strong>（使用 OCaml 编写，在程序分析与编译研究中非常常用），就能把符合 C99 标准的程序改写为更规整的简单 C 形式。而在解释执行方面，像 <strong><a href="https://github.com/jpoirier/picoc">PicoC</a></strong> 这样极简的 C 脚本解释器，其核心执行循环就像处理器模拟器一样简洁：</p>
+<div class="highlight"><pre><span></span><code><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">stmt</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fetch_statement</span><span class="p">();</span>
+<span class="w">    </span><span class="n">decode_and_execute</span><span class="p">(</span><span class="n">stmt</span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_07_45.avif" alt="C 到 SimpleC 的转换与单步执行模型" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 C 到 SimpleC 的转换与单步执行模型<br><a href="https://www.bilibili.com/video/BV1KNPHzPEra/?t=465" target="_blank" rel="noopener">回到原视频 (00:07:45)</a></p>
+</div>
+
+<p>课堂上我们不需要大费周章自己从头写一个 SimpleC 编译器，而是直接让大语言模型帮我们把最熟悉的 <code>hello.c</code>（包含 <code>printf</code> 和 <code>printNum</code> 等逻辑）改写成 SimpleC。随后在 GDB 中现场单步调试这个 SimpleC 版本的程序（跳过 <code>putchar</code> 的内部细节，断点停在 <code>printNum</code> 里）：虽然正常人平时不会把代码写得这么冗余，但每一行确实都只做一次单纯的赋值或判断。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_09_30.avif" alt="在 GDB 中单步调试 SimpleC 程序" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 在 GDB 中单步调试 SimpleC 程序<br><a href="https://www.bilibili.com/video/BV1KNPHzPEra/?t=570" target="_blank" rel="noopener">回到原视频 (00:09:30)</a></p>
+</div>
+
+<p>更进一步，既然硬件是一个由 <code>register</code> 和 <code>memory</code> 构成的状态迁移系统（State Transition System），而 SimpleC 同样也是执行一条语句就迁移到下一个状态，我们能不能在程序运行时把每一步的状态和迁移全都打印出来呢？</p>
+<p>在过去，为了演示这个过程往往需要写不少繁琐代码；但今天只需要给 AI 一句 prompt，它就能帮你生成一段 GDB 自动化脚本（<code>gdb -q -x ...</code>）。尽管课堂上演示的脚本在运行末尾因为错误处理没做好而崩溃了，但它依然忠实地输出了完整的 <code>trace.log</code>——例如进入 <code>printNum</code> 后，当 <code>n = 42</code> 时执行 <code>q = n / 10</code>，紧接着状态就精确迁移为 <code>n = 42, q = 4</code>。这个自动提取的轨迹直观地证明：<strong>C 语言程序本身就是一个货真价实、可观测的状态迁移系统</strong>。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_12_18.avif" alt="AI 生成 GDB 脚本提取程序状态迁移轨迹 trace.log" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 AI 生成 GDB 脚本提取程序状态迁移轨迹 trace.log<br><a href="https://www.bilibili.com/video/BV1KNPHzPEra/?t=738" target="_blank" rel="noopener">回到原视频 (00:12:18)</a></p>
+</div>
+
+<h3 id="12-ai">1.2 理解函数调用：汉诺塔、AI 考题与程序状态机</h3>
+<p><em>(参考时间: 00:13:05)</em></p>
+<p>执行 <code>x = y + z</code> 这类单步赋值语句对大家来说毫不陌生，但真正容易卡壳的地方在于：<strong>如果当前语句是一次函数调用，程序的状态究竟发生了怎样的迁移？</strong></p>
+<p>很多同学在 C++ 入门课上第一次面对递归版<strong>汉诺塔（Tower of Hanoi）</strong>时，都有一种“好像搞懂了，又好像没完全搞懂”的噩梦感：为了把 $n$ 个盘子从柱子 <code>A</code> 移到 <code>B</code>，先借助 <code>B</code> 把 $n-1$ 个盘子移到 <code>C</code>，再把第 $n$ 个盘子移到 <code>B</code>，最后把 $n-1$ 个盘子从 <code>C</code> 移到 <code>B</code>。为什么它不像斐波那契数列那样直觉？看一段斐波那契递归代码：</p>
+<div class="highlight"><pre><span></span><code><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">f</span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
+<span class="kt">int</span><span class="w"> </span><span class="n">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">f</span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">2</span><span class="p">);</span>
+<span class="c1">// 也可以写成 return y + x;</span>
+<span class="k">return</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">y</span><span class="p">;</span>
+</code></pre></div>
+
+<p>高中数学里学过的函数是纯粹的映射，同样的输入永远给出同样的输出，调用顺序先算 <code>f(n - 1)</code> 还是先算 <code>f(n - 2)</code> 并不影响加法结果。但汉诺塔绝不能交换前后两次递归调用的顺序！根本原因在于：<strong>C/C++ 里的“函数”并不是数学意义上的函数</strong>，汉诺塔里的 <code>printf</code> 会产生全局副作用（Side Effect），而 C/C++ 遵循顺序执行原则，函数执行的先后次序直接决定了最终的输出序列。（编者注：在 C 语言标准中，<code>return f(n - 1) + f(n - 2);</code> 这种同一表达式内的求值顺序其实并未规定必须从左到右，不过现代编译器为了避免生成难以理解的行为，通常会按自然顺序调用。）</p>
+<p>课堂上做了一个非正式小调查：如果期末考试 B 卷闭卷、不准用 AI、也不能依赖“盘子移动规律的数学性质”直接推算下一步该把哪个盘子挪到哪儿，有多少同学有信心在一个半小时内写出完全正确的非递归版汉诺塔？结果全场几乎没有人举手。这非常正常——早在几年前的保研面试中，绝大多数同学也写不出来，有时甚至会让人后悔当初没去选修讲函数式编程的 SICP。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_14_55.avif" alt="汉诺塔递归与非递归的难题" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 汉诺塔递归与非递归的难题<br><a href="https://www.bilibili.com/video/BV1KNPHzPEra/?t=895" target="_blank" rel="noopener">回到原视频 (00:14:55)</a></p>
+</div>
+
+<p>于是我们还有一道更硬核的“终极考题”，把难度再往上推一层——两个函数 <code>f</code> 和 <code>g</code> 互相递归调用：</p>
+<div class="highlight"><pre><span></span><code><span class="kt">int</span><span class="w"> </span><span class="nf">f</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">f</span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">g</span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">2</span><span class="p">);</span><span class="w"> </span><span class="p">}</span>
+<span class="kt">int</span><span class="w"> </span><span class="nf">g</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">f</span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">g</span><span class="p">(</span><span class="n">n</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span><span class="w"> </span><span class="p">}</span>
+</code></pre></div>
+
+<p>如果只是求最终返回值，会动态规划（或记忆化搜索）的同学也许还能把递归改写成二重循环递推出来；但如果在 <code>f</code> 和 <code>g</code> 的开头各自加一句 <code>printf</code>，要求你写一个非递归程序，<strong>一模一样地打印出 <code>f</code> 和 <code>g</code> 的完整函数调用序列</strong>，这就难倒了绝大多数人（包括许多优秀的保研生）。</p>
+<p>这道题也一直被用来测试历代大语言模型的代码推理能力（注意不同版本的测试递进：非递归汉诺塔 → 非递归 <code>f</code> 和 <code>g</code> → 输出调用序列）：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">模型</th>
+<th style="text-align: center;">非递归汉诺塔</th>
+<th style="text-align: center;">非递归 <code>f</code> 和 <code>g</code></th>
+<th style="text-align: center;">输出调用序列</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">GPT-3.5 (22.12)</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">N/A</td>
+<td style="text-align: center;">N/A</td>
+</tr>
+<tr>
+<td style="text-align: left;">GPT-4 (23.3)</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">❌</td>
+<td style="text-align: center;">N/A</td>
+</tr>
+<tr>
+<td style="text-align: left;">deepseek-v3 (24.12)</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">❌</td>
+<td style="text-align: center;">❌</td>
+</tr>
+<tr>
+<td style="text-align: left;">deepseek-r1 (25.1)</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">❌（吐出大量 token 后写出错误的 Python 伪代码）</td>
+</tr>
+<tr>
+<td style="text-align: left;">o3-mini (25.1)</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅（“逃课”写法）</td>
+<td style="text-align: center;">✅</td>
+</tr>
+<tr>
+<td style="text-align: left;">deepseek-?? (26.2)</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+<td style="text-align: center;">✅</td>
+</tr>
+</tbody>
+</table>
+<p>回头看，从 GPT-3.5 疑似靠训练数据记住汉诺塔却搞不定互递归，到具备推理能力的 DeepSeek-R1 首次摸对思路，再到 <code>o3-mini</code> 与今年 2 月的 DeepSeek 模型彻底解出调用序列（即便最近大家常吐槽 DeepSeek App 上的模型似乎因为传闻跑在较小的 200B 版本而有所降质、偶尔出现幻觉，但它依然稳稳做对了这道题），AI 在状态机推理上的进步肉眼可见。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_17_35.avif" alt="历代大模型在函数调用终极考题上的表现对比" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 历代大模型在函数调用终极考题上的表现对比<br><a href="https://www.bilibili.com/video/BV1KNPHzPEra/?t=1055" target="_blank" rel="noopener">回到原视频 (00:17:35)</a></p>
+</div>
+
+<h4 id="_2">用严格的数学状态机刻画程序</h4>
+<p><em>(参考时间: 00:18:50)</em></p>
+<p>为什么人手改写非递归程序总是容易出错？因为在看简单循环示例时，大家很容易产生一种误解，以为程序的状态就是“<strong>全局与局部变量 + 栈 + 一个全局 PC</strong>”。</p>
+<p>当我们说 <strong>“Everything is a state machine”</strong> 时，这绝不是一句模糊的口号，而是指它是一个<strong>拥有严格数学定义的对象</strong>——用《离散数学》里的集合、关系和函数完全可以把它精确定义出来（这就是形式化方法的基础）。虽然工程学习中不必真用集合论重写一遍，但脑海里必须清楚它背后严丝合缝的数学模型：</p>
+<ol>
+<li><strong>状态（State）</strong>：由<strong>函数调用栈</strong> <code>[StackFrame, StackFrame, ...]</code> 以及<strong>全局变量</strong>（例如 <code>stdin</code>、用户定义的全局变量等）共同组成。</li>
+<li><strong>初始状态（Initial State）</strong>：C 程序从 <code>main</code> 开始执行，因此初始栈上只有一个栈帧 <code>StackFrame(main, argc, argv, PC=0)</code>，所有全局变量处于初始值。</li>
+<li><strong>关键纠偏——<code>PC</code> 在哪里？</strong>：<code>PC</code> 并不是全局只有一份，而是<strong>存在于每一个栈帧（<code>StackFrame</code>）的内部</strong>！</li>
+<li><strong>状态迁移（State Transition）</strong>：每一步总是机械地取出<strong>栈顶栈帧（topmost frame）的 <code>PC</code></strong> 处所指向的那条 SimpleC 语句来执行：</li>
+<li><strong>普通语句</strong>（如 <code>x = x + 1</code>）：更新对应变量的值，并将栈顶栈帧的 <code>PC</code> 推进到下一条语句。</li>
+<li><strong>函数调用 <code>f(x)</code></strong>：<code>stack[-1].next_pc(); stack.push(Frame(f, x=x, PC=0))</code>——先把当前栈顶帧的 <code>PC</code> 推进到调用后的下一条语句（保存好“回来后从哪继续”），再往栈顶压入一个新的 <code>StackFrame</code>，它的局部参数为 <code>x=x</code>、<code>PC=0</code>（指向 <code>f</code> 的入口），而下面所有旧栈帧原封不动地保留。这一步完全机械，许多硬件体系结构甚至直接提供了一条 <code>call</code> 指令来完成它。</li>
+<li><strong>函数返回 <code>return</code></strong>：弹出（<code>pop</code>）当前栈顶栈帧，于是下一层的旧栈帧重新成为栈顶，程序自然就从它此前保存的 <code>next_pc</code> 处继续往下执行。</li>
+</ol>
+<div class="highlight"><pre><span></span><code>stateDiagram
+    [*] --&gt; 初始状态: "栈=[Frame(main, argc, argv, PC=0)] + 全局变量"
+    初始状态 --&gt; 取栈顶PC语句: "读取 frames[-1].PC"
+    取栈顶PC语句 --&gt; 执行普通语句: "赋值/分支 -&gt; 更新变量并推进 frames[-1].PC"
+    执行普通语句 --&gt; 取栈顶PC语句
+    取栈顶PC语句 --&gt; 函数调用_call: "frames[-1].next_pc(); push(Frame(f, args, PC=0))"
+    函数调用_call --&gt; 取栈顶PC语句
+    取栈顶PC语句 --&gt; 函数返回_ret: "pop() 并回传返回值"
+    函数返回_ret --&gt; 取栈顶PC语句: "栈非空"
+    函数返回_ret --&gt; [*]: "main 返回且栈空 (终止)"
+</code></pre></div>
+
+<p>顺着这套状态机定义，所谓的“非递归汉诺塔（<a href="https://jyywiki.cn/OS/demos/intro/hanoi-nr">hanoi-nr</a>）”就彻底没有魔法了。我们只需要在 C 代码里显式定义一个包含 <code>pc</code>、函数参数（如盘子数与柱子编号）以及局部暂存变量（如两次递归返回的步数 <code>c1</code>、<code>c2</code>）的 <code>StackFrame</code> 结构体，再用两个简单的宏模拟 <code>call</code>（压栈且设 <code>pc = 0</code>）和 <code>ret</code>（出栈），最后用一个 <code>while</code> 循环不断取出栈顶帧的 <code>pc</code>：</p>
+<ul>
+<li>若 <code>pc == 0</code>：执行函数入口逻辑（如果 <code>n == 1</code> 就直接移动并 <code>return</code>）；</li>
+<li>若 <code>pc == 1</code>：发起第一次子调用，把 <code>n - 1</code> 个盘子移到辅助柱，保存返回值到 <code>c1</code>；</li>
+<li>若 <code>pc == 2</code>：发起第二次子调用，保存返回值到 <code>c2</code>，最终返回 <code>c1 + c2 + 1</code>。</li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_26_45.avif" alt="用状态机栈帧模拟非递归汉诺塔" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 用状态机栈帧模拟非递归汉诺塔<br><a href="https://www.bilibili.com/video/BV1KNPHzPEra/?t=1605" target="_blank" rel="noopener">回到原视频 (00:26:45)</a></p>
+</div>
+
+<p>你会发现，一旦写出了这套忠实于 C 语言形式语义的模拟器，别说汉诺塔，就连刚才让无数同学望而却步的 <code>f</code> 与 <code>g</code> 互相调用也迎刃而解——因为模拟器根本不在乎栈顶栈帧的 <code>PC</code> 究竟是指向 <code>f</code> 还是指向 <code>g</code>，它只管机械地从 <code>topmost frame</code> 的 <code>PC</code> 处取出下一条指令执行。这再次印证了：为什么只有 C 语言能给人如此强烈的掌控感，让你看透计算机行为的每一个细节。</p>
+<h3 id="13">1.3 什么是“编译后”的程序与编译器优化的边界</h3>
+<p><em>(参考时间: 00:29:17)</em></p>
+<p>讲清楚了源程序作为状态机的含义，接下来就可以回答：<strong>什么是编译器？</strong></p>
+<p>广义的编译器（包含汇编器和链接器）把 <code>.c</code> 源码翻译成 <code>a.out</code> 这样的可执行文件；而在硬件层面上，<code>a.out</code> 的执行模型就是我们在《计算机系统基础》中见过的机器状态机，比如讲义里展示的处理器状态结构：</p>
+<div class="highlight"><pre><span></span><code><span class="k">struct</span><span class="w"> </span><span class="nc">CPUState</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">regs</span><span class="p">[</span><span class="mi">32</span><span class="p">],</span><span class="w"> </span><span class="n">csrs</span><span class="p">[</span><span class="n">CSR_COUNT</span><span class="p">];</span>
+<span class="w">    </span><span class="kt">uint8_t</span><span class="w"> </span><span class="o">*</span><span class="n">mem</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">mem_offset</span><span class="p">,</span><span class="w"> </span><span class="n">mem_size</span><span class="p">;</span>
+<span class="p">};</span>
+</code></pre></div>
+
+<p>硬件就是一台无情执行指令的状态机：取指令、译码、执行……SimpleC 中的每条语句几乎可以原样翻译成机器指令。讲义中还专门提供了一个单文件头文件实现的 RISC-V 处理器模拟器 <strong><a href="https://jyywiki.cn/OS/demos/intro/mini-rv32ima">mini-rv32ima</a></strong>（改编自开源项目 <a href="https://github.com/cnlohr/mini-rv32ima">mini-rv32ima</a>），因为完整支持 M-Mode，这台小小的模拟器甚至可以跑起不带 MMU 的 Linux 系统。</p>
+<p>最早在六七十年代，C 编译器很像今天前端开发里满地都是的 <strong>transpiler</strong>（比如把新版 JavaScript 转换成旧版 JavaScript），只做语法层面的机械翻译，一条一条语句原封不动地翻成指令——只要你的指令翻译和模拟器（比如 NEMU）本身没有 bug，结果就一定是对的。</p>
+<p>但后来人们意识到，<strong>编译器其实有权大幅改变程序内部的结构，只要对外等效即可</strong>。比如你写了 <code>x = 1 + 2 + 3;</code> 却从未使用 <code>x</code>，这就是一段<strong>死代码（Dead Code）</strong>，编译器完全可以把它直接删掉。这就引出了一个非常深刻的问题：给定一个 <code>a.c</code>，在全宇宙所有可能的二进制文件 <code>a.out</code> 组成的集合里，<code>gcc -O0</code> 生成一个，<code>gcc -O2</code> 生成另一个——究竟哪些 <code>a.out</code> 属于“编译正确”的合法子集？编译器允许做什么优化，又绝对不能做什么？</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_35_30.avif" alt="树莓派 ARM64 平台下 -O0 与 -O2 的汇编对比及 AI 解析" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 树莓派 ARM64 平台下 -O0 与 -O2 的汇编对比及 AI 解析<br><a href="https://www.bilibili.com/video/BV1KNPHzPEra/?t=2130" target="_blank" rel="noopener">回到原视频 (00:35:30)</a></p>
+</div>
+
+<p>课堂上通过 <a href="https://jyywiki.cn/OS/demos/intro/ccompile">ccompile</a> 示例演示了 5 个函数的编译结果。值得一提的是，本学期演示用的机器是一台<strong>树莓派（Raspberry Pi）</strong>——讲师笑称自己童年回忆里长得和它很像但大一圈的叫“小霸王学习机”（为了规避游戏机限制而做成插卡带的学习机，还能学打字和 BASIC 编程），而今天同学们或家里小朋友玩的则是任天堂 Switch 插卡带。这台树莓派采用 <strong>ARM64（aarch64）</strong> 架构，与当下直播推流的 MacBook 以及在座每位同学的手机完全同源。虽然 ARM64 的 <code>ldp</code>（load pair）、<code>str</code>（store）指令大家可能不如 x86 或 RISC-V 熟悉（课堂上顺便吐槽计算机系统基础应该全改成 RISC-V），但在 AI 时代，只需直接让 Claude Code 用大家熟悉的 x86 语义去对比解释 <code>-O0</code> 与 <code>-O2</code> 的差异即可：</p>
+<ul>
+<li>在 <code>f1</code> 中，<code>-O0</code> 虽然折叠了部分常量，但仍然保留了最后的 <code>+ 1</code>（先算 24 再加 1）；而 <code>-O2</code> 直接在编译期算出了常量 <code>25</code>，将 8 条指令缩减为 2 条；</li>
+<li>在 <code>f4</code> 中，代码连续两次给同一个变量 <code>x</code> 赋值 <code>1</code>（<code>x = 1; x = 1;</code>），<code>-O0</code> 老老实实把 <code>w1</code> 寄存器向内存 <code>str</code> 了两次，而 <code>-O2</code> 直接消去了一次冗余存储，只留下一条 <code>str</code> 指令。</li>
+</ul>
+<p>那么，编译器做这些激进改写的根本依据是什么？答案在于<strong>编译正确性（Compiler Correctness）的定义</strong>：</p>
+<blockquote>
+<p>对于<strong>任何输入</strong>，编译后程序的执行结果必须与源程序形式语义的执行结果<strong>等价</strong>——包括相同的终止性，以及<strong>完全相同的输出与外部 API 调用序列</strong>。</p>
+</blockquote>
+<div class="highlight"><pre><span></span><code>graph LR
+    I["任意合法输入"] --&gt; S["源程序 SimpleC 状态机"]
+    I --&gt; B["编译产物 a.out 机器状态机"]
+    S --&gt;|"可任意删除/重写内部纯计算"| O1["外部可观测序列 (API 调用 / I/O / 终止性)"]
+    B --&gt;|"必须与源程序严格一致"| O1
+</code></pre></div>
+
+<p>这个定义给编译器留出了极其惊人的优化空间，甚至推导出一个反直觉的结论（假设程序一定会终止）：<strong>如果一个程序从头到尾从未调用过任何外部 API、也从未向外输出过任何数据，那么无论它内部算得多复杂，理论上整个程序全都是死代码，编译器可以把它直接优化成一个空程序！</strong></p>
+<p>唯一绝对不能被优化掉、也绝不能改变顺序和参数的，是编译器看不见行为的<strong>外部调用</strong>——比如后续才链接进来的外部函数 <code>printf</code>，或者通过硬件端口向计算机外部发送出的高低<strong>电平</strong>。只要一个电信号传出机器之外，你就不知道物理世界会发生什么（说不定直接把核武器发射出去了）。如果原程序按顺序输出“低电平”或者向 <code>printf</code> 传入 <code>x = 1</code>，优化后的程序就必须产生分毫不差的结果。传统编译器受限于必须用严格的数学证明确保等价性，因此有一句著名论断：“编译器无法把冒泡排序优化成快速排序”——但在大语言模型与 AI 辅助编程兴起的今天，这个边界或许也正在被改写。</p>
+<hr />
+<h2 id="2">2. 操作系统上的最小程序</h2>
+<p><em>(参考时间: 00:41:12)</em></p>
+<p>理解了程序的状态机本质，现在我们来动手编写操作系统上的程序。</p>
+<p>几乎所有人学编程都是从写下 <code>main</code> 函数和 <code>printf("Hello, World!\n")</code> 开始的。但如果用 GDB 调试过这段最朴素的代码就会发现：在控制流真正踏入你的 <code>main</code> 函数之前，机器其实早已执行了海量你看不见的指令。直接运行 <code>gcc hello.c</code>，生成的 <code>a.out</code> 动辄有 70 KB 左右，用 <code>objdump</code> 反汇编一看，里面充斥着大量不知从何而来的初始化代码与符号。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_42_20.avif" alt="普通 gcc 编译出的 hello world 体积与反汇编复杂度" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 普通 gcc 编译出的 hello world 体积与反汇编复杂度<br><a href="https://www.bilibili.com/video/BV1KNPHzPEra/?t=2540" target="_blank" rel="noopener">回到原视频 (00:42:20)</a></p>
+</div>
+
+<p>你可能会想：如果我用 <code>gcc -c hello.c</code> 先只编译成目标文件，再用链接器 <code>ld</code> 手动链接，不就干净了吗？实际一试就会遭到无情拒绝：<code>ld</code> 会报错 <code>undefined reference to 'puts'</code>（顺带一提，聪明的 <code>gcc</code> 甚至在背后把不带格式符的 <code>printf</code> 悄悄优化成了 <code>puts</code>）。</p>
+<h3 id="21-_start">2.1 从 <code>_start</code> 开始掌控一切：为什么直接返回会崩溃？</h3>
+<p><em>(参考时间: 00:43:40)</em></p>
+<p>如果我们彻底抛弃标准库，自己定义一个入口符号，能不能写出一个从第一条指令开始就完全受自己控制的最小程序？</p>
+<p>根据《计算机系统基础》的知识，Linux ELF 可执行文件约定俗成的真正入口符号是 <strong><code>_start</code></strong>。只要自己写出 <code>_start</code>，用 <code>ld</code> 就能顺利链接出一个极其精简的 <code>a.out</code>。在 GDB 中使用 <code>starti</code>（从第一条机器指令开始单步）运行它，你会惊喜地发现：程序的第一条指令真的就稳稳停在我们自己编写的代码上！</p>
+<p>但如果把 <code>_start</code> 写成一个空函数——什么都不做，或者只放一条 <code>nop</code> 指令然后直接执行 <code>ret</code>（返回）——会发生什么呢？程序并不会像 <code>main</code> 函数那样优雅退出，而是当场 <strong>Crash（Segmentation Fault，段错误）</strong>！</p>
+<p>为什么会这样？对照第 1 节的状态机模型，答案一目了然：
+- 在抽象的 C 状态机里，如果 <code>main</code> 返回了，调用栈变空，不存在下一个 <code>StackFrame</code> 可供取 <code>PC</code>，在形式语义上我们需要专门规定“栈空即终止”。
+- 但在真实硬件与操作系统加载的二进制状态机中，进程一启动是由 <strong>System V ABI</strong> 规定好全部寄存器（包括栈指针 <code>rsp</code> / <code>sp</code>）与内存初始状态的。对于硬件而言，<code>ret</code> 指令没有任何“退出程序”的意识，它只是冷酷而机械地执行它的语义：<strong>从当前栈顶弹出一个值，加载到 <code>PC</code> 中</strong>。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_47_38.avif" alt="空 _start 直接返回在 GDB 中引发 PC=0 段错误" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 空 _start 直接返回在 GDB 中引发 PC=0 段错误<br><a href="https://www.bilibili.com/video/BV1KNPHzPEra/?t=2858" target="_blank" rel="noopener">回到原视频 (00:47:38)</a></p>
+</div>
+
+<p>课堂上用 GDB <code>starti</code> 现场验证了这一瞬间：执行完 <code>nop</code> 来到 <code>ret</code> 时，当前栈指针指向的内存里存放的值恰好是 <code>0</code>；单步越过 <code>ret</code> 之后，<code>PC</code> 瞬间变成了 <code>0x0</code>——这是一个非法内存地址，处理器立刻触发段错误把进程崩掉。</p>
+<p>这也解释了为什么日常编译出来的普通程序不会这样崩溃：在真正的多层工具链中，操作系统首先把控制权交给 C 运行时库提供的 <code>_start</code> 初始化代码，由它搭好一切环境后再去 <code>call main</code>；当 <code>main</code> 返回时，这段初始化代码绝不会自己执行 <code>ret</code>，而是转而向操作系统发起退出请求。</p>
+<h3 id="22-hello-world-minimals">2.2 构造最小 Hello World (<code>minimal.S</code>) 与系统调用指令</h3>
+<p><em>(参考时间: 00:49:10)</em></p>
+<p>我们的目标是构造一个不依赖任何外部库、直接被操作系统加载、打印出 <code>Hello, OS World!</code> 并干净退出的最小指令序列（<a href="https://jyywiki.cn/OS/demos/intro/minimal">minimal</a>）。</p>
+<p>首先需要认清一个基本事实：<strong>程序自己是不可能“停下来”的</strong>。指令集里并没有一条“关闭当前程序”的普通指令（就如同操作系统在关闭所有软件之后，最终也必须依赖硬件电源管理接口来切断计算机电源一样）。要想把字符打印到屏幕上，或者体面地退出，应用程序<strong>只能借助操作系统</strong>。</p>
+<p>操作系统与应用程序之间约定了一条特殊的系统调用指令，在不同体系结构下名字略有不同，但本质完全相同：
+- <strong>x86-64</strong>：<code>syscall</code>（早期 32 位系统或部分实验课程常用 <code>int $0x80</code> 软中断）
+- <strong>ARM64 (aarch64)</strong>：<code>svc #0</code>（Supervisor Call，产生软件中断进入操作系统）
+- <strong>RISC-V</strong>：<code>ecall</code>（Environment Call）</p>
+<p>发起系统调用的方式非常统一：翻开 ABI 手册，按照规定<strong>把系统调用编号和各项参数放进约定的寄存器</strong>，然后执行那条特殊指令。以 x86-64 调用 <code>exit(1)</code> 为例：</p>
+<div class="highlight"><pre><span></span><code><span class="nf">movq</span><span class="w"> </span><span class="no">$SYS_exit</span><span class="p">,</span><span class="w">  </span><span class="nv">%rax</span><span class="w">   </span><span class="c1"># 系统调用号放在 %rax，准备调用 exit(</span>
+<span class="nf">movq</span><span class="w"> </span><span class="no">$1</span><span class="p">,</span><span class="w">         </span><span class="nv">%rdi</span><span class="w">   </span><span class="c1">#   status = 1 放在第一个参数寄存器 %rdi</span>
+<span class="nf">syscall</span><span class="w">                 </span><span class="c1"># ); 陷入操作系统</span>
+</code></pre></div>
+
+<p>如果是更完整的 x86-64 版 <code>write</code> 系统调用，则是把文件描述符、缓冲区地址和长度依次放入 <code>%rdi</code>、<code>%rsi</code>、<code>%rdx</code>，调用号放入 <code>%rax</code>，再执行 <code>syscall</code>。而在课堂演示所用的树莓派（ARM64）上，规则完全对称：系统调用编号放在 <code>x8</code>，参数依次放在 <code>x0</code>、<code>x1</code>、<code>x2</code>，然后执行 <code>svc #0</code>：
+1. 第一步调用 <code>write(1, msg, len)</code>：<code>x0 = 1</code>（标准输出文件描述符），<code>x1 = 字符串首地址</code>，<code>x2 = 字节长度</code>，<code>x8 = SYS_write</code>，执行 <code>svc #0</code>；
+2. 第二步调用 <code>exit(1)</code>：<code>x0 = 1</code>（若改为 <code>10</code>，随后在 Shell 里检查 <code>$?</code> 返回值就会变成 <code>10</code>），<code>x8 = SYS_exit</code>，执行 <code>svc #0</code>。</p>
+<p>汇编并链接这份 <code>minimal.S</code> 后运行，终端稳稳打印出 <code>Hello, OS World!</code>，退出码也正是 <code>1</code>。为了彻底打消疑虑，课堂上再次用 GDB 从加载入口地址（如 <code>0x400078</code>）单步跟踪：在执行完第一条 <code>svc #0</code> 的瞬间，操作系统内核可能在后台悄悄执行了几万条指令，随后返回，而屏幕上的 <code>Hello, OS World!</code> 已经印了出来；紧接着继续单步来到第二条 <code>svc #0</code>，指令执行完毕，整个进程彻底退出消失。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_58_15.avif" alt="minimal.S 在 GDB 中单步执行 svc 系统调用" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 minimal.S 在 GDB 中单步执行 svc 系统调用<br><a href="https://www.bilibili.com/video/BV1KNPHzPEra/?t=3495" target="_blank" rel="noopener">回到原视频 (00:58:15)</a></p>
+</div>
+
+<h3 id="23">2.3 整门《操作系统》课最重要的一页：系统调用的本质</h3>
+<p><em>(参考时间: 00:52:30)</em></p>
+<p>毫不夸张地说，讲解 <code>syscall</code> / <code>ecall</code> / <code>svc</code> 的这一页幻灯片，是整门《操作系统》课程<strong>最重要的一页</strong>。</p>
+<p>为什么说它是区别于程序里其他所有指令的“最特别指令”？因为无论你写的是算术运算、数据移动、访存加载还是条件分支，这些普通指令<strong>本质上都只能读写和改变当前进程自己的内存（memory）与寄存器（register）</strong>，没有任何一条普通指令能直接改变另一个进程或外部设备的状态。<strong>唯有 <code>syscall</code>，能够打破当前程序状态机的边界，把整个状态机完全移交给操作系统</strong>。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_56_25.avif" alt="整个操作系统课最重要的一页：syscall 与全身麻醉类比" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 整个操作系统课最重要的一页：syscall 与全身麻醉类比<br><a href="https://www.bilibili.com/video/BV1KNPHzPEra/?t=3385" target="_blank" rel="noopener">回到原视频 (00:56:25)</a></p>
+</div>
+
+<p>为了让大家刻骨铭心地记住这一机制，可以用两个直观的类比来理解系统调用：</p>
+<ol>
+<li><strong>类比一：全身麻醉做手术</strong></li>
+<li><strong>签好契约（Contract）</strong>：躺上手术台之前，你必须先与医生签好同意书，明确写清楚要做什么手术——这对应着应用程序在执行 <code>syscall</code> 前，按 ABI 约定把系统调用号与参数填入寄存器。</li>
+<li><strong>交出全部控制权</strong>：签字完毕，麻醉生效，眼睛一闭，你失去了对自身的一切控制权——这对应着执行 <code>syscall</code> 指令，控制流跳转到操作系统内核<strong>写死</strong>的入口地址（应用程序无权篡改跳转目的地）。</li>
+<li><strong>手术室里的黑盒操作</strong>：进入内核后，程序对操作系统正在做什么毫不知情、也无权插手。操作系统会严格审查你的“契约”是否合理、有没有越权——如果越权就直接拒绝并返回错误码；如果合法就替你把事办妥。例如你执行的是 <code>read</code> 系统调用，内核从键盘读入 5 个字符 <code>"hello"</code>，就会把数据直接搬运进你进程地址空间指定的 <code>buf</code> 缓冲区里，并把返回值 <code>5</code> 填回约定寄存器。</li>
+<li><strong>醒来之后的三种结局</strong>：手术结束回到用户态，操作系统理论上可以对你的进程做“任何事”——可能醒来一切正常（仅仅多了一段数据或成功打印了一行字）；可能“肾没了”甚至开玩笑说“醒来发现自己变成了女生”（进程的内存或状态已被操作系统改写）；还有一种可能就是<strong>再也醒不过来了</strong>——如果你调用的是 <code>exit</code>，操作系统直接回收该进程占用的全部资源，这个状态机在系统中灰飞烟灭，永远不会再返回下一条指令。</li>
+<li><strong>类比二：在科幻世界里向全能上帝祈祷</strong></li>
+<li>当你的程序需要超越自身算力的外部能力时，只要对着天空念出祈祷词（填好寄存器、发起 <code>syscall</code>），下一秒钟，愿望就已经在物理世界中实现了——而你对中间跨越了多少驱动、调度与硬件细节完全无需感知。</li>
+</ol>
+<div class="highlight"><pre><span></span><code>sequenceDiagram
+    participant App as "应用程序 (用户态状态机)"
+    participant Reg as "约定寄存器 (Contract)"
+    participant OS as "操作系统内核 (全能特权态)"
+    App-&gt;&gt;Reg: "写入系统调用号及参数 (如 write / read / exit)"
+    App-&gt;&gt;OS: "执行 syscall / svc / ecall (交出控制权)"
+    Note over OS: "检查权限与参数合法性 (外部黑盒执行)"
+    alt "越权或非法请求"
+        OS--&gt;&gt;App: "拒绝执行，返回错误码"
+    else "合法 read / write 请求"
+        OS-&gt;&gt;App: "读写设备，向进程 buf 填充数据"
+        OS--&gt;&gt;App: "恢复控制权，返回结果字节数"
+    else "exit 请求"
+        OS-&gt;&gt;OS: "销毁进程与全部资源 (不再返回)"
+    end
+</code></pre></div>
+
+<p>回过头把这一节与第 1.3 节串联起来，整个逻辑便严丝合缝了：只要假设 <code>syscall</code> 是程序与外部世界唯一的交互接口（注：随着课程深入，后面还会学到共享内存等更复杂的交互机制，但作为核心抽象依然成立），那么<strong>除了系统调用之外，程序内部的所有状态迁移理论上都可以被编译器重写和优化</strong>——只要对于一切输入，生成的 <code>syscall</code> 调用序列完全一致，编译就是正确的。</p>
+<hr />
+<h2 id="3">3. 操作系统上的应用世界</h2>
+<p><em>(参考时间: 00:58:51)</em></p>
+<p>平时我们嘴上天天挂着“操作系统”，但日常使用电脑时其实几乎感知不到它的存在，真正陪伴我们的是运行在它之上的一个个应用程序（进程）。而这一节最想传达的核心观点或许会令你感到惊讶：<strong>在操作系统面前“众生平等”——无论多么庞大的现代应用程序，本质上都和前面亲手写出来的 <code>minimal.S</code> 没有任何区别！</strong></p>
+<p>无论是老师备课时用来调网页前端的 VS Code、Cursor、Claude Code，还是正在直播推流的 OBS、看电影的 VLC、浏览网页的 Firefox，在操作系统眼里全都是一个个普通的状态机进程，共享着完全相同的一套 <code>syscall</code> 接口。（当然，调度策略上可以通过诸如 <code>nice</code> 值这样的机制有所倾斜——在 Linux 里，<code>nice</code> 值越“好心/谦让”的进程，分到的 CPU 时间反而越少，这些机制我们后面都会细讲。）</p>
+<p>顺便分享一个真实的日常开发体验：课堂演示时用的课程讲义网页前端（基于 Next.js）一开始没有任何 CSS 样式，只是光秃秃的文字板，后来几乎全靠 Claude Code 改出来的——在终端里让它把幻灯片间隔拉大一点，回车后几秒钟文件改完、页面立刻热更新呈现效果，三分钟就调妥当了，体验舒服得令人感叹“没有 Claude Code 已经不会编程了”。不过像开发 GCC、Clang 这类后端系统软件目前还做不到这种“所见即所得”，只能让 Agent 每次改完跑一遍测试用例再根据结果修补。</p>
+<h3 id="31">3.1 各式各样的应用程序生态</h3>
+<p><em>(参考时间: 01:02:19)</em></p>
+<p>虽然底层都只能看见 <code>syscall</code>，但经过几十年软件生态的层层堆叠，今天操作系统之上生长出了极其丰富的应用世界：</p>
+<div class="highlight"><pre><span></span><code>graph TD
+    HW["计算机硬件"] --&gt; OS["操作系统内核 (提供对象抽象与 syscall API)"]
+    OS --&gt; Utils["基础设施与命令行工具 (Coreutils, Binutils, Shell, BusyBox/Toybox)"]
+    OS --&gt; Daemons["后台守护进程 Daemons (systemd, udisksd, cron, bluetoothd, sshd, Wayland/sway)"]
+    Utils --&gt; Apps["前台可见应用程序 Applications (VS Code, Claude Code, Firefox, OBS, VLC, LibreOffice)"]
+    Daemons --&gt; Apps
+</code></pre></div>
+
+<ol>
+<li><strong>能直接看到的应用程序（Applications）</strong>：</li>
+<li><strong>开发类</strong>：集成开发环境（VS Code、Cursor）、编程与构建工具（<code>gcc</code>、<code>clang</code>、Node.js、<code>gdb</code>）、终端效率工具（<code>tmux</code>、<code>vim</code>、<code>htop</code>）。</li>
+<li><strong>日常类</strong>：办公与图像处理（LibreOffice、GIMP）、网页浏览器（Chrome、Firefox）、音视频媒体（OBS、VLC）。</li>
+<li><strong>能直接看到的“幕后”工具程序（Utilities）</strong>：</li>
+<li><strong>Core Utilities（<a href="https://www.gnu.org/software/coreutils/">GNU Coreutils</a>）</strong>：操作系统上最基础的文本与文件操作程序，例如 <code>ls</code>、<code>cp</code>、<code>mv</code>、<code>cat</code> 等（以及常搭配使用的文本搜索独立项目 <code>grep</code>），甚至 Claude Code 在执行任务时也每天都在后台高频调用它们。在嵌入式或精简环境中，则有著名的简化合集 <strong><a href="https://www.busybox.net/">BusyBox</a></strong> 与 <strong><a href="https://landley.net/toybox/">Toybox</a></strong>（如今 Android 系统自带的命令行工具集就是 Toybox）。</li>
+<li><strong>系统与开发工具集</strong>：传统的 Shell、被称为“下一代 Shell”的 Claude Code、以及前面我们已经用过的 <strong><a href="https://www.gnu.org/software/binutils/">GNU Binutils</a></strong>（链接器 <code>ld</code> 就是它的一员，此外还有分析二进制利器 <code>strings</code> 用于提取可打印字符串、<code>size</code> 用于查看各个段的大小等）；再加上包管理（<code>apt</code>、<code>dpkg</code>）、网络管理（<code>ip</code>、<code>ssh</code>、<code>curl</code>）与多媒体处理（<code>ffmpeg</code>、<code>gstreamer</code>）。</li>
+<li><strong>学习建议</strong>：过去老师总是鼓励大家啃官方文档和英文手册，但人性使然，看到一大堆英文文档的第一反应往往是“明天再读吧”，明天推后天，这辈子也就没再翻开过。今天我们有了完美的起点：哪怕给 Claude Code 加一个能读网页的 Skill，大模型因为几乎读遍了全网的开源项目与文档，对这些开发者常用工具的掌握甚至比讲师还细。你随时可以让 AI 带着你把玩 Coreutils 和 Binutils 里的每一个命令。</li>
+<li><strong>平时看不见的后台程序（Daemons，“守护进程”）</strong>：</li>
+<li>如果给你一台<strong>真正什么后台程序都没有</strong>的裸操作系统，你把 U 盘插到电脑上，系统是绝对不会在桌面上自动弹出图标并挂载文件的——系统世界里发生的一切自动化响应，背后一定有某个程序与操作系统交互后替你做了这件事。</li>
+<li><strong>万物归宗 <code>systemd</code></strong>：现代 Linux 系统中，诸如网络管理 <code>systemd-networkd</code>、登录管理 <code>systemd-logind</code>、设备事件管理 <code>systemd-udevd</code> 等都归于其下。</li>
+<li><strong>系统管理与服务</strong>：<code>cron</code>（<code>crond</code> 负责定时任务，如定期全盘备份）、<code>udisksd</code>（负责刚才提到的 U 盘自动挂载）、<code>unattended-upgrade</code>（讲义里直呼“讨厌”的后台自动更新）、<code>bluetoothd</code>（蓝牙服务），以及 <code>httpd</code>、<code>sshd</code>、<code>dbus</code>、<code>auditd</code>、<code>firewalld</code> 等各类网络与安全服务。</li>
+<li><strong>图形与媒体基础设施</strong>：例如声音系统 <code>pulseaudio</code> / <code>pipewire</code>、视频接口 <code>video4linux</code>，以及当前演示桌面所使用的图形堆栈——底层的 <strong>Wayland</strong> compositor 之上运行着平铺式窗口管理器 <strong>Sway</strong>。为什么需要这层架构？因为假如每个图形应用都直接向操作系统申请在屏幕 <code>(x, y)</code> 坐标画像素，整个屏幕就会彻底乱套；因此应用只能通过 GTK 等图形库把请求发给 Sway，Sway 转交给 Wayland compositor，最终由 compositor 统一与操作系统和显示硬件交互。</li>
+</ol>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_08_15.avif" alt="操作系统上的应用程序生态分层图" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 操作系统上的应用程序生态分层图<br><a href="https://www.bilibili.com/video/BV1KNPHzPEra/?t=4095" target="_blank" rel="noopener">回到原视频 (01:08:15)</a></p>
+</div>
+
+<h3 id="32-elf">3.2 应用程序是什么：ELF 可执行文件与二进制逆向</h3>
+<p><em>(参考时间: 01:10:03)</em></p>
+<p>用 <code>file</code> 命令分别查看我们手写的 <code>minimal</code> 和系统目录 <code>/usr/bin/as</code>（GNU 汇编器），会发现系统打印出的类型完全一致：两者都是 <strong>ELF 64-bit executable</strong>（在演示的树莓派上是 ARM aarch64 架构，在普通 PC 上则是 x86-64 架构）。</p>
+<p>在操作系统中，<strong>可执行文件就是“状态机初始状态的描述”</strong>——文件头里写明了文件类型、程序入口地址等信息，紧接着是指令序列（普通计算指令与系统调用）以及各种常量数据。因为存的是给机器看的二进制编码，用普通文本编辑器打开时毫无疑问是一堆“乱码”。</p>
+<p>既然所有程序都是字节序列，而且每一个字节都对应着状态机里的某一段合理语义，我们完全可以去 <strong>hack</strong> 它。课堂上直接给 Claude Code 下了一个挑战：在不看源码的情况下，自己分析 <code>minimal</code> 这个二进制文件，把它的退出返回值从 <code>1</code> 改成 <code>42</code>。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_13_55.avif" alt="Claude Code 使用 hexdump 逆向并修改 minimal 二进制返回值" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Claude Code 使用 hexdump 逆向并修改 minimal 二进制返回值<br><a href="https://www.bilibili.com/video/BV1KNPHzPEra/?t=4435" target="_blank" rel="noopener">回到原视频 (01:13:55)</a></p>
+</div>
+
+<p>接下来发生的一幕令人震撼：
+- 它先运行 <code>minimal</code> 确认当前返回值为 <code>1</code>；
+- 接着熟练地调用 Coreutils 里的 <strong><code>hexdump</code></strong> 将二进制字节序列打印出来，结合其它工具定位 <code>"Hello, OS World!"</code> 字符串的位置；
+- 然后竟然直接读懂了连讲师自己都要查手册的 ARM64 机器码，精准定位到将 <code>1</code> 写入返回寄存器 <code>w0</code> 的那条 <code>mov</code> 指令，计算出对应的机器码字节，动手把 <code>1</code> 改成了 <code>42</code>（十六进制 <code>0x2a</code>）！虽然中途修错了一次，但它很快自行发现并修正过来，再次运行 <code>minimal</code>，退出码果然变成了 <code>42</code>。</p>
+<p>看着 AI 如此流畅地完成二进制逆向修改，讲师半开玩笑地说自己“很有危机感，很快就可以不用来上课了”。这也勾起了一段遥远的童年往事：</p>
+<blockquote>
+<p><strong>我的第一次二进制逆向（约 2000 年）</strong> <em>(参考时间: 01:14:15)</em></p>
+<p>在 5 块钱就能买一张盗版游戏光盘的年代，一张看似人畜无害的《大富翁 4》光盘里其实藏着一个神秘的文件夹——有人知道里面的 “<a href="https://zhuanlan.zhihu.com/p/21347746">Elf</a>” 是什么吗（不是 <code>a.out</code> 的那个 ELF）？可惜那款小游戏难度实在太高了 😭。研究一番后，居然在存档文件 <code>GAME.SAV</code> 里发现了一串神秘的字节 <code>0x00 0x00 0x01 0x00 0x00</code>，正好代表了解锁 CG 的“进度”。于是我试着手动把对应的 <code>0x00</code> 改成了 <code>0x01</code>——就像刚才把 <code>0x01</code> 改成 <code>0x2a</code> 一样——游戏行为果然立刻变了！</p>
+</blockquote>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_15_10.avif" alt="《大富翁 4》与第一次二进制逆向回忆" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 《大富翁 4》与第一次二进制逆向回忆<br><a href="https://www.bilibili.com/video/BV1KNPHzPEra/?t=4510" target="_blank" rel="noopener">回到原视频 (01:15:10)</a></p>
+</div>
+
+<p>做完那次萌芽般的二进制修改后，直到快读 PhD 时讲师才再次正式接触二进制逆向。而二十多年后的今天，世界彻底变了：<strong>Curiosity is all you need</strong>。只要你保持好奇心，如果能穿越回去告诉当年那个年少的自己——“同样的方法不仅可以改游戏存档，也可以去 hack 任何 Windows 二进制程序，二进制太复杂时总能用工具一层层剥离掉不关心的部分”——那将打开多大的想象空间！在今天 Coding Agent 的辅助下，哪怕你是刚踏入操作系统课堂的初学者，只要你知道这个世界是由 <code>syscall</code> 之上的工具层层搭建的、懂得组合工具并给出正确的 prompt，你在技术执行力上与“顶尖人类”的差距几乎已经降为零了。</p>
+<h3 id="33-strace">3.3 用正确的工具“打开”真实应用程序：<code>strace</code></h3>
+<p><em>(参考时间: 01:17:35)</em></p>
+<p>当然，虽然作为老师有一定专业储备、绝不会违背师德师风去故意忽悠大家，但科学精神要求我们不能只听老师嘴上说“所有应用程序都和 <code>minimal</code> 一样”，总得再追问一句：<strong>“真的吗？你能当场打开一个真实程序给我证明吗？”</strong></p>
+<p>操作系统课程不仅教概念（其实什么是 <code>syscall</code>、什么是文件描述符并没有那么重要），更重要的是帮助大家建立一套正确的<strong>“工具体系”思维</strong>。这里我们要请出追踪程序运行的利器——<strong>Trace（追踪）</strong>：</p>
+<blockquote>
+<p>In general, trace refers to the process of following anything from the beginning to the end. For example, the traceroute command follows each of the network hops as your computer connects to another computer.</p>
+</blockquote>
+<p>具体到观察程序如何与操作系统交互，最核心的工具叫做 <strong><code>strace</code>（System Call Trace）</strong>（此外还有库函数追踪 <code>ltrace</code> 等）。无论你面对的是浏览器、游戏、杀毒软件还是编译器，通过 <code>strace</code> 打开它的执行过程，你都会看到完全相同的一生：
+1. <strong>诞生</strong>：由另一个进程执行 <code>execve</code> 系统调用，将其加载并初始化为状态机的初始状态；
+2. <strong>运转（计算 + syscalls）</strong>：不断进行内部计算，并在需要时通过少数几类系统调用请求内核服务：
+   - <strong>进程管理</strong>：<code>fork</code>、<code>execve</code>、<code>exit</code>……
+   - <strong>文件 / 设备管理</strong>：<code>open</code>、<code>close</code>、<code>read</code>、<code>write</code>……
+   - <strong>存储管理</strong>：<code>mmap</code>、<code>brk</code>……
+3. <strong>消亡</strong>：最终调用 <code>_exit</code>（<code>exit_group</code>）退出，归于寂静。</p>
+<h4 id="strace-f-gcc">实验一：用 <code>strace -f</code> 打开编译器 <code>gcc</code></h4>
+<p><em>(参考时间: 01:18:45)</em></p>
+<p>教材常说 <code>gcc</code> 编译 <code>a.c</code> 会经过预处理、编译、汇编、链接，但 <code>gcc</code> 到底是自己在内存里一口气做完所有事，还是去调用了外部进程呢？从实现角度看两条路都行，不如用 <code>strace</code> 亲眼看看：</p>
+<ul>
+<li>如果只运行 <code>strace gcc a.c</code>，输出很短，因为真正干活的都是子进程；</li>
+<li>加上 <strong><code>-f</code> 参数</strong>（<code>strace -f gcc a.c</code>，追踪全部派生的子进程）后，瞬间涌出 <strong>2249 行</strong>系统调用日志！里面清晰记录了 <code>gcc</code> 如何读写临时文件、生成临时 <code>.o</code> 目标文件并在完成后用 <code>unlink</code> 系统调用删掉它，又是如何通过 <code>execve</code> 在多个系统路径里逐个尝试寻找汇编器并启动执行。</li>
+</ul>
+<p>面对长达 2249 行的日志，<strong>AI 史前时代</strong>与 <strong>AI 时代</strong>的打开方式截然不同：
+- <strong>史前时代的做法（UNIX Philosophy 再度登场）</strong>：没人愿意肉眼硬啃两千多行输出，于是把文本通过管道直接喂给编辑器（<code>strace -f gcc a.c | vim -</code>，VS Code 也可以），接着在 Vim 里利用管道过滤命令 <code>:%!grep -v ...</code> 剔除所有不关心的 <code>AT_FDCWD</code> 文件路径操作（日志瞬间瘦身到 1700 行），再用 <code>:%!grep execve</code> 直接揪出编译器一路启动外部子进程的完整脉络。
+- <strong>AI 时代的做法</strong>：今天只需给 Claude Code 一句指令——<code>"full trace all system calls generated by gcc a.c with all subprocesses"</code>。模型对 UNIX Philosophy 的理解极其透彻，它懂得先用 <code>strace -f -o strace.log</code> 安全地把日志落盘，再自动编写分析脚本提取进程树：清晰梳理出 <code>gcc</code> 父进程依次调用了编译器前端、汇编器和链接器，以及每个阶段分别用了哪些核心系统调用——画出来的结构图甚至比老师在黑板上花五分钟板书还要直观漂亮。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_27_25.avif" alt="strace -f 追踪 gcc 编译全过程与父子进程关系" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 strace -f 追踪 gcc 编译全过程与父子进程关系<br><a href="https://www.bilibili.com/video/BV1KNPHzPEra/?t=5245" target="_blank" rel="noopener">回到原视频 (01:27:25)</a></p>
+</div>
+
+<h4 id="strace-xedit">实验二：用 <code>strace</code> 打开图形界面程序 <code>xedit</code></h4>
+<p><em>(参考时间: 01:25:10)</em></p>
+<p>编译器是命令行工具，那有窗口、能响应鼠标点击的图形界面（GUI）程序呢？课堂上打开了一个古老而简洁的 X11 文本编辑器 <strong><code>xedit</code></strong>，用鼠标点几下、输入几个字再关闭，然后查看 <code>strace xedit</code> 的日志。</p>
+<p>结果发现，哪怕是一个图形界面程序，它的绝大多数系统调用也只是 <code>sendmsg</code>、<code>recvmsg</code> 和 <code>poll</code> 等消息收发与轮询接口！正如 3.1 节解释的那样，桌面应用不能各自直接往物理屏幕画点，否则屏幕会彻底乱掉；相反，它们是按照 <strong>X11 协议</strong>与后台的 X-Window 服务器通信（在本次远程虚拟机演示中，这些 X11 命令还顺着 <code>ssh</code> 的 X11 forwarding 通道转发回了宿主机显示）：<code>xedit</code> 只需要发消息请求“在我窗口内的某个相对坐标画一段文字”，或者接收“你窗口内的某相对位置被点击了一次”的通知——正因为坐标是相对的，无论你把窗口怎么拖来拖去，底层的渲染服务器都能准确无误地渲染出来。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_26_05.avif" alt="strace 追踪图形编辑器 xedit 展示 X11 消息通信" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 strace 追踪图形编辑器 xedit 展示 X11 消息通信<br><a href="https://www.bilibili.com/video/BV1KNPHzPEra/?t=5165" target="_blank" rel="noopener">回到原视频 (01:26:05)</a></p>
+</div>
+
+<h4 id="_3">推想“一切应用程序”的实现</h4>
+<p><em>(参考时间: 01:27:00)</em></p>
+<p>沿着 <strong><code>应用程序 = 计算 + 操作系统 API</code></strong> 这条公式往下推演，再神秘的软件也变得透明起来：</p>
+<ul>
+<li><strong>窗口管理器</strong>：无非是获得了直接管理屏幕显示设备的权限（通过 <code>read</code> / <code>write</code> / <code>mmap</code>——只要能往屏幕上画出一个像素点，理论上就能画出世间万物），再配合与其他应用进程收发消息（<code>send</code> / <code>recv</code>）进行协调；</li>
+<li><strong>任务管理器</strong>：无非是读取操作系统以文件/目录形式暴露出来的进程对象信息（<code>readdir</code>、<code>read</code>）；</li>
+<li><strong>杀毒软件</strong>：静态查杀无非是扫描磁盘文件（<code>read</code>），而主动防御则往往借助进程调试追踪接口（<code>ptrace</code>）监控其他程序的一举一动。</li>
+</ul>
+<p>归根结底，<strong>操作系统的职责就是提供一套令应用程序感到舒适的抽象——对象（Objects）与 API</strong>。而这，正是我们接下来要用一整个学期为你彻底拆解清楚的内容。</p>
+<hr />
+<h2 id="4">4. 本讲小结与延伸阅读建议</h2>
+<p><em>(参考时间: 01:27:45)</em></p>
+<ul>
+<li><strong>核心要点（Takeaways）</strong>：</li>
+<li><strong>程序 = 状态机</strong>：由全局变量与函数调用栈（每个 <code>StackFrame</code> 携带自己的局部变量与 <code>PC</code>）构成，通过执行指令或 SimpleC 语句不断迁移状态。</li>
+<li><strong>系统调用是唯一边界</strong>：操作系统向上提供了一组统一抽象与 API，涵盖进程管理（<code>fork</code>、<code>execve</code>、<code>exit</code>）、文件/设备管理（<code>open</code>、<code>close</code>、<code>read</code>、<code>write</code>）、存储管理（<code>mmap</code>、<code>brk</code>）等。</li>
+<li><strong>眼见为实</strong>：通过 <code>strace</code> 打开编译器与图形界面程序的真实执行轨迹，我们亲手验证了一切“真实”的应用程序确实都只是<strong>计算 + 系统调用</strong>的产物。</li>
+<li><strong>课后阅读与实践建议</strong>：</li>
+<li>本次课没有指定教材阅读材料；但强烈建议花些时间和 AI 对话，全面了解 <strong>GNU Coreutils</strong> 与 <strong>Binutils</strong>，建立起“手边究竟有哪些可用命令行工具”的直觉地图，并让 AI 带着你实际把玩这些工具。</li>
+<li>浏览 <strong>GDB 官方文档目录</strong>，挑选自己感兴趣的章节深入一探（例如 <em>“Reverse Execution”</em> 反向执行调试、<em>“TUI: GDB Text User Interface”</em> 文本图形界面等）。</li>
+<li>如果对某个命令行工具的内部原理感兴趣，推荐直接去阅读 <strong>BusyBox</strong> 和 <strong>Toybox</strong> 项目中对应的简化版实现（其中 Toybox 已经成为 Android 系统默认自带的命令行工具集）。</li>
+</ul>
+<hr />
+<h2 id="_4">附：官方参考与延伸阅读</h2>
+<ol>
+<li><strong>第 1 节：程序（解释与编译）</strong></li>
+<li>C 语言规范化转换工具：<a href="https://cil-project.github.io/cil/">C Intermediate Language (CIL)</a></li>
+<li>极简 C 语言脚本解释器：<a href="https://github.com/jpoirier/picoc">PicoC (GitHub)</a></li>
+<li>课程 Demo — C 解释执行器：<a href="https://jyywiki.cn/OS/demos/intro/cinterp">cinterp (<code>jyywiki.cn</code>)</a></li>
+<li>课程 Demo — 非递归汉诺塔：<a href="https://jyywiki.cn/OS/demos/intro/hanoi-nr">hanoi-nr (<code>jyywiki.cn</code>)</a></li>
+<li>课程 Demo — RISC-V 处理器模拟器：<a href="https://jyywiki.cn/OS/demos/intro/mini-rv32ima">mini-rv32ima (<code>jyywiki.cn</code>)</a>（源自开源项目 <a href="https://github.com/cnlohr/mini-rv32ima">cnlohr/mini-rv32ima</a>）</li>
+<li>课程 Demo — 什么是编译器：<a href="https://jyywiki.cn/OS/demos/intro/ccompile">ccompile (<code>jyywiki.cn</code>)</a></li>
+<li><strong>第 2 节：操作系统上的最小程序</strong></li>
+<li>课程 Demo — 最小可执行文件：<a href="https://jyywiki.cn/OS/demos/intro/minimal">minimal (<code>jyywiki.cn</code>)</a></li>
+<li><strong>第 3 节：操作系统上的应用世界</strong></li>
+<li>标准基础命令行工具集：<a href="https://www.gnu.org/software/coreutils/">GNU Coreutils</a></li>
+<li>嵌入式精简 UNIX 工具集：<a href="https://www.busybox.net/">BusyBox</a> 与 <a href="https://landley.net/toybox/">Toybox</a></li>
+<li>二进制与链接工具集：<a href="https://www.gnu.org/software/binutils/">GNU Binutils</a></li>
+<li>课间故事参考 — 《大富翁 4》中的神秘“Elf”：<a href="https://zhuanlan.zhihu.com/p/21347746">知乎专栏文章</a></li>
+</ol>
+<hr />
+<p><em>本电子书由 <a href="https://github.com/Luke-Evan/videobook">videobook</a> 流水线生成。课程讲义与幻灯片版权归讲师所有，依 <a href="http://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a> 发布。</em></p>
+    </article>
+
+    <!-- Mermaid 图表引擎初始化 -->
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10.6.1/dist/mermaid.min.js"></script>
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            mermaid.initialize({ startOnLoad: false, theme: prefersDark ? 'dark' : 'default' });
+            
+            // 兼容普通代码块以及丢失 language-mermaid 类名的情况 (CodeHilite 干扰)
+            const codeNodes = document.querySelectorAll('pre code, .highlight code');
+            codeNodes.forEach(function(node) {
+                const text = node.textContent.trim();
+                // 匹配常见的 mermaid 图表前缀
+                if (text.startsWith('graph ') || text.startsWith('sequenceDiagram') || text.startsWith('gantt') || text.startsWith('pie') || text.startsWith('classDiagram') || text.startsWith('stateDiagram') || text.startsWith('mindmap')) {
+                    const tempDiv = document.createElement('div');
+                    tempDiv.className = 'mermaid';
+                    tempDiv.textContent = text;
+                    
+                    // 获取需要替换的最外层父节点 (比如 div.highlight 或者 pre)
+                    const wrapper = node.closest('.highlight') || node.parentNode;
+                    wrapper.replaceWith(tempDiv); 
+                }
+            });
+            
+            // 所有节点转换完成，统一进行图表动态绘制
+            mermaid.run();
+        });
+    </script>
+    <!-- Lightbox：截图点击放大 -->
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const lightbox = document.createElement('div');
+            lightbox.className = 'lightbox';
+            lightbox.innerHTML = '<img alt=""><div class="lightbox-caption"></div>';
+            document.body.appendChild(lightbox);
+            const lbImg = lightbox.querySelector('img');
+            const lbCap = lightbox.querySelector('.lightbox-caption');
+            function openLightbox(src, alt) {
+                lbImg.src = src; lbImg.alt = alt || '';
+                lbCap.textContent = alt || '';
+                lightbox.classList.add('open');
+                document.body.style.overflow = 'hidden';
+            }
+            function closeLightbox() {
+                lightbox.classList.remove('open');
+                lbImg.src = '';
+                document.body.style.overflow = '';
+            }
+            document.querySelectorAll('.screenshot-card img').forEach(function(img) {
+                img.addEventListener('click', function() { openLightbox(img.src, img.alt); });
+            });
+            lightbox.addEventListener('click', closeLightbox);
+            document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeLightbox(); });
+        });
+    </script>
+</body>
+</html>

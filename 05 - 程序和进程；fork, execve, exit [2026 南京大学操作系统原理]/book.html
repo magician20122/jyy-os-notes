@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>05 - 程序和进程；fork, execve, exit</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        /* ── 西文自托管字体：CaskaydiaCove Nerd Font Mono（中文无字形，自动回落到下面的 Noto Serif SC） ── */
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/caskaydia-nfm-regular.woff2') format('woff2'); }
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 600; font-display: swap; src: url('fonts/caskaydia-nfm-semibold.woff2') format('woff2'); }
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/caskaydia-nfm-bold.woff2') format('woff2'); }
+
+        /* ── 基础重置 ── */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            color-scheme: light dark;
+            --bg-primary: #f7f7f8;
+            --bg-secondary: #ffffff;
+            --bg-card: #eef0f3;
+            --bg-code: #f2f3f5;
+            --text-primary: #1f2328;
+            --text-strong: #0f172a;
+            --text-secondary: #57606a;
+            --text-muted: #6e7781;
+            --text-inverse: #f0f6fc;
+            --accent: #2563eb;
+            --accent-glow: rgba(37, 99, 235, 0.08);
+            --heading-gradient: linear-gradient(135deg, #2563eb 0%, #7c3aed 50%, #db2777 100%);
+            --code-text: #6d28d9;
+            --border: #d9dce1;
+            --border-subtle: #e7e9ec;
+            --radius: 12px;
+            --shadow: 0 4px 24px rgba(15, 23, 42, 0.08);
+            --shadow-hover: 0 8px 32px rgba(15, 23, 42, 0.12);
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg-primary: #0d1117;
+                --bg-secondary: #161b22;
+                --bg-card: #21262d;
+                --bg-code: #161b22;
+                --text-primary: #e6edf3;
+                --text-strong: #f0f6fc;
+                --text-secondary: #b1bac4;
+                --text-muted: #8b949e;
+                --accent: #58a6ff;
+                --accent-glow: rgba(88, 166, 255, 0.15);
+                --heading-gradient: linear-gradient(135deg, #60a5fa 0%, #a78bfa 50%, #f472b6 100%);
+                --code-text: #c4b5fd;
+                --border: #30363d;
+                --border-subtle: #21262d;
+                --shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+                --shadow-hover: 0 8px 32px rgba(0, 0, 0, 0.5);
+            }
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: 'CaskaydiaCove NFM', 'Inter', 'Noto Serif SC', -apple-system, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.8;
+            font-size: 16px;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ── 文章容器 ── */
+        .book-content {
+            max-width: 780px;
+            margin: 0 auto;
+            padding: 60px 32px 120px;
+        }
+
+        /* ── 标题 ── */
+        h1 {
+            font-size: 2.2em;
+            font-weight: 700;
+            margin: 0 0 12px;
+            background: var(--heading-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: -0.02em;
+        }
+
+        h2 {
+            font-size: 1.5em;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin: 56px 0 20px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        h3 {
+            font-size: 1.2em;
+            font-weight: 600;
+            color: var(--accent);
+            margin: 36px 0 12px;
+        }
+
+        /* ── 段落与文字 ── */
+        p {
+            margin: 0 0 16px;
+            color: var(--text-primary);
+        }
+
+        strong {
+            color: var(--text-strong);
+            font-weight: 600;
+        }
+
+        em {
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+
+        a {
+            color: var(--accent);
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: border-color 0.2s;
+        }
+        a:hover {
+            border-bottom-color: var(--accent);
+        }
+
+        /* ── 引用 ── */
+        blockquote {
+            margin: 24px 0;
+            padding: 16px 20px;
+            background: var(--bg-secondary);
+            border-left: 3px solid var(--accent);
+            border-radius: 0 var(--radius) var(--radius) 0;
+            color: var(--text-secondary);
+        }
+        blockquote p { margin: 0; }
+
+        /* ── 列表 ── */
+        ul, ol {
+            margin: 12px 0 20px 24px;
+            color: var(--text-primary);
+        }
+        li {
+            margin: 6px 0;
+        }
+
+        /* ── 分割线 ── */
+        hr {
+            border: none;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--border), transparent);
+            margin: 48px 0;
+        }
+
+        /* ── 表格 ── */
+        table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            margin: 24px 0;
+            border-radius: var(--radius);
+            overflow: hidden;
+            box-shadow: var(--shadow);
+        }
+        thead {
+            background: var(--bg-card);
+        }
+        th {
+            padding: 12px 16px;
+            font-weight: 600;
+            text-align: left;
+            color: var(--accent);
+            font-size: 0.9em;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        td {
+            padding: 12px 16px;
+            border-top: 1px solid var(--border-subtle);
+        }
+        tbody tr {
+            background: var(--bg-secondary);
+            transition: background 0.15s;
+        }
+        tbody tr:hover {
+            background: var(--bg-card);
+        }
+
+        /* ── 代码 ── */
+        code {
+            font-family: 'CaskaydiaCove NFM', 'JetBrains Mono', monospace;
+            background: var(--bg-code);
+            padding: 2px 7px;
+            border-radius: 5px;
+            font-size: 0.88em;
+            color: var(--code-text);
+        }
+
+        pre {
+            margin: 20px 0;
+            padding: 20px 24px;
+            background: var(--bg-code);
+            border-radius: var(--radius);
+            overflow-x: auto;
+            border: 1px solid var(--border);
+        }
+        pre code {
+            background: none;
+            padding: 0;
+            font-size: 0.9em;
+            color: var(--text-primary);
+        }
+
+        /* ── 视频嵌入卡片 ── */
+        .video-card {
+            margin: 32px 0;
+            border-radius: var(--radius);
+            overflow: hidden;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .video-card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-hover);
+        }
+
+        .video-wrapper {
+            position: relative;
+            padding-bottom: 56.25%; /* 16:9 */
+            height: 0;
+            overflow: hidden;
+        }
+        .video-wrapper iframe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .video-card img {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .video-caption {
+            padding: 12px 16px;
+            font-size: 0.88em;
+            color: var(--text-secondary);
+            text-align: center;
+            line-height: 1.6;
+            margin: 0;
+        }
+        .video-caption a {
+            color: var(--accent);
+        }
+
+        .video-card.fallback {
+            padding: 20px;
+            text-align: center;
+        }
+
+        /* ── Lightbox：截图点击放大 ── */
+        .screenshot-card img { cursor: zoom-in; transition: opacity 0.15s; }
+        .screenshot-card img:hover { opacity: 0.9; }
+        .lightbox {
+            position: fixed; inset: 0; z-index: 999;
+            display: none; align-items: center; justify-content: center;
+            background: rgba(5, 5, 8, 0.92); backdrop-filter: blur(4px);
+            cursor: zoom-out; padding: 24px;
+        }
+        .lightbox.open { display: flex; }
+        .lightbox img {
+            max-width: 96vw; max-height: 90vh;
+            border-radius: 8px; box-shadow: 0 12px 60px rgba(0,0,0,0.7);
+        }
+        .lightbox-caption {
+            position: absolute; bottom: 14px; left: 0; right: 0;
+            text-align: center; color: var(--text-inverse); font-size: 0.85em;
+        }
+
+        /* ── 顶部信息栏 ── */
+        .book-content > blockquote:first-of-type {
+            background: var(--accent-glow);
+            border-left-color: var(--accent);
+            border-radius: var(--radius);
+            margin-bottom: 32px;
+        }
+
+        /* ── 图表居中 ── */
+        .mermaid {
+            display: flex;
+            justify-content: center;
+            margin: 32px 0;
+            overflow-x: auto;
+        }
+
+        /* ── 滚动条 ── */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+        /* ── 响应式 ── */
+        @media (max-width: 640px) {
+            .book-content { padding: 32px 16px 80px; }
+            h1 { font-size: 1.7em; }
+            h2 { font-size: 1.3em; }
+        }
+    </style>
+</head>
+<body>
+    <article class="book-content">
+        <h1 id="05-fork-execve-exit">05 - 程序和进程；fork, execve, exit</h1>
+<ul>
+<li><strong>课程</strong>：南京大学《操作系统原理》2026 春季学期</li>
+<li><strong>讲师</strong>：蒋炎岩 (jyy)</li>
+<li><strong>课程主页</strong>：<a href="https://jyywiki.cn/OS/2026/">https://jyywiki.cn/OS/2026/</a></li>
+<li><strong>官方讲义</strong>：<a href="https://jyywiki.cn/OS/2026/lect5.md">https://jyywiki.cn/OS/2026/lect5.md</a></li>
+<li><strong>原视频</strong>：<a href="https://www.bilibili.com/video/BV1N8w9zJENu/">https://www.bilibili.com/video/BV1N8w9zJENu/</a></li>
+<li><strong>版权声明</strong>：CC BY-NC 4.0（署名归南京大学蒋炎岩）</li>
+</ul>
+<h2 id="_1">目录</h2>
+<ol>
+<li><a href="#1">课前闲谈与课程回顾</a></li>
+<li><a href="#2-crazyos">虚拟化与 CrazyOS：手搓一个极简操作系统</a></li>
+<li><a href="#3">程序、进程与操作系统内部状态</a></li>
+<li><a href="#4-api-fork">进程管理 API：创建进程与 fork()</a></li>
+<li><a href="#5-execve-_exit">重置与销毁进程：execve() 与 _exit()</a></li>
+<li><a href="#6-takeaways">核心总结 (Takeaways)</a></li>
+<li><a href="#_2">附：官方参考与延伸阅读</a></li>
+</ol>
+<h2 id="1">1. 课前闲谈与课程回顾</h2>
+<p><em>(参考时间: 00:00:02)</em></p>
+<p>从今天起，我们正式进入《操作系统》课程的核心内容。不过在进入正片之前，先通过一台真实的古董级小玩具把前面几讲建立的概念串联起来，也顺便回应一下上节课后同学们最关心的问题。</p>
+<h3 id="11-book8088-16">1.1 Book8088 演示：16 位无保护模式计算机</h3>
+<p><em>(参考时间: 00:00:09)</em></p>
+<p>课堂上展示的这台便携设备叫做 <strong>Book8088</strong>。正如我们在讲固件（Firmware）时提到的，它是一台搭载了真正 8088 处理器的 16 位计算机——只是外设全都用更现代的硬件方式实现。它开机时打印 Firmware 日志的过程甚至有些漫长，但它是一台完全真实、可编程的计算机系统。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_00_18.avif" alt="Book8088 实机启动与 Firmware 日志界面" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Book8088 实机启动与 Firmware 日志界面<br><a href="https://www.bilibili.com/video/BV1N8w9zJENu/?t=18" target="_blank" rel="noopener">回到原视频 (00:00:18)</a></p>
+</div>
+
+<p>千万不要小看这样一台“古老”的机器。在这台机器上，我们可以直接打开一个类似集成开发环境（IDE）的编辑器，试着敲入几条简单的指令：</p>
+<ul>
+<li>输入一条画线命令（例如 <code>line ...</code>），按下 <code>F5</code> 运行，屏幕就会切换到图形显示模式，真的在屏幕上画出一条线段；</li>
+<li>再输入两条发声指令（比如 <code>sound 100, ...</code> 和 <code>sound 1000, ...</code>），就能听到两段不同频率的声音。</li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_01_15.avif" alt="在 Book8088 编辑器中编写并运行图形绘制指令" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 在 Book8088 编辑器中编写并运行图形绘制指令<br><a href="https://www.bilibili.com/video/BV1N8w9zJENu/?t=75" target="_blank" rel="noopener">回到原视频 (00:01:15)</a></p>
+</div>
+
+<p>IBM PC 在当年就已经是一个非常完整的系统，而如果把它和我们今天面前的现代计算机对比，你会发现它们在<strong>本质上没有任何区别</strong>——如果那个年代就已经有 Claude Code，人们同样可以在上面做出任何东西。今天我们几乎所有的开发工作都在终端里完成，而且在终端里打开 Claude Code 就能完成绝大部分编程任务。</p>
+<h3 id="12-clarifications">1.2 Clarifications：上节课到底用了什么模型？</h3>
+<p><em>(参考时间: 00:02:05)</em></p>
+<p>有同学在课后好奇地问：上节课在终端里演示时，背后究竟调用了哪家的大模型？</p>
+<p>如果你直接去问那个 Agent，它会信誓旦旦地回答自己是 Anthropic 的 4.6（Claude Opus 4.6）。但只要你翻开底层的详细调用日志就会发现，它实际路由到的模型是 <strong>doubao-seed-2.0-code</strong>。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_02_18.avif" alt="Clarifications：日志显示上节课使用的模型是 doubao-seed-2.0-code" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Clarifications：日志显示上节课使用的模型是 doubao-seed-2.0-code<br><a href="https://www.bilibili.com/video/BV1N8w9zJENu/?t=138" target="_blank" rel="noopener">回到原视频 (00:02:18)</a></p>
+</div>
+
+<p>上节课其实是我第一次在实际演示中使用豆包模型。之前测试过几家不同的模型，各家的代码能力都不错，但之所以当时选了它，单纯是因为它<strong>响应速度最快</strong>，能让课堂现场演示的节奏更加流畅。然而在课后给它布置了更多复杂任务后，我发现它与 Anthropic 或 Codex 这类一线模型相比，在复杂指令遵循上还有很大差距——各种不听指令，令人“细思恐极”。但令人感慨的是，即便是这样一个不太听指令的模型，依然可以轻松帮我们把操作系统实验给“逃课”掉。这个世界进化得实在太快，我们每个人都需要花一点时间去跟上变化。</p>
+<h3 id="13">1.3 内容回顾与《操作系统》正片开启</h3>
+<p><em>(参考时间: 00:03:05)</em></p>
+<p>把视线拉回操作系统的硬件基础。像 Book8088 这样古老的 16 位 CPU，甚至还没有<strong>保护模式（Protected Mode）</strong>，也没有基于分页机制的 <strong>MMU（内存管理单元）</strong>，只有诸如 RS-232 串口、并行口之类的经典物理接口。但即便如此，它的底层模型依然极其清晰：</p>
+<ol>
+<li><strong>硬件视角的操作系统</strong>：物理计算机本身就是一个<strong>状态机（State Machine）</strong>，其状态就是寄存器（Register）和内存（Memory）。从 CPU Reset 开始，手册上严格规定好了每个寄存器的初始值，CPU 从 Firmware 开始一条接一条地执行指令。而操作系统最初只是存储在磁盘上的一段代码，被 Firmware 加载进内存后，同样作为一个普通程序在硬件上运行。</li>
+<li><strong>应用视角的操作系统</strong>：在操作系统之上长出了整个应用生态，比如各种 <code>a.out</code> 这样的应用程序，本质上也是从 <code>main(argc, argv)</code> 开始执行语句的状态机模型；对于应用程序而言，<strong>操作系统 = 对象 + API</strong>。</li>
+</ol>
+<p>前几讲花时间从最底层的 <code>ld</code> 工具链手搓一个最小的 <code>_start</code>（甚至从执行第一条指令就会崩溃的程序开始），就是为了给大家建立一个坚定不移的信念：<strong>无论是硬件还是软件，都有非常明确的数学模型；计算机世界里没有任何魔法。</strong> 今天虽然很多底层的繁琐细节 AI 已经全都知道，但你必须清楚背后一切问题都是有确定答案的，你随时可以层层揭开系统里的所有谜题。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_04_15.avif" alt="课程回顾与《操作系统》虚拟化正片开启" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 课程回顾与《操作系统》虚拟化正片开启<br><a href="https://www.bilibili.com/video/BV1N8w9zJENu/?t=255" target="_blank" rel="noopener">回到原视频 (00:04:15)</a></p>
+</div>
+
+<p>现在，我们正式进入教科书 <em>Operating Systems: Three Easy Pieces</em>（OSTEP）的三大部分：</p>
+<ul>
+<li><strong>虚拟化（Virtualization）</strong>：探讨操作系统如何把一台物理计算机“抽象”成许多台“虚拟计算机”，让每个应用程序都仿佛自己独占了整台机器。今天要讲的<strong>进程（Process）</strong>正是其中最基础、最重要的抽象。</li>
+<li><strong>并发（Concurrency）</strong>：当虚拟化制造出多个程序同时独占计算机的假象后，自然而然会引发多任务并发执行的一系列问题。</li>
+<li><strong>持久化（Persistence）</strong>：操作系统如何与外部世界和存储设备交互。</li>
+</ul>
+<p>从这一讲开始，课程将进入<strong>“每一讲都实现一点什么”</strong>的模式：每节课我们都会剖析若干操作系统的核心 API，追问它为什么这样设计、设计完又能用它干什么，希望大家每次课后都能感受到自己编程“能力边界”的扩展——许多单纯学编程语言机制时无法做到的“有意思的 hack”，在学了操作系统之后就迎刃而解了。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_05_30.avif" alt="虚拟化：把物理计算机抽象成虚拟计算机" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 虚拟化：把物理计算机抽象成虚拟计算机<br><a href="https://www.bilibili.com/video/BV1N8w9zJENu/?t=330" target="_blank" rel="noopener">回到原视频 (00:05:30)</a></p>
+</div>
+
+<hr />
+<h2 id="2-crazyos">2. 虚拟化与 CrazyOS：手搓一个极简操作系统</h2>
+<p><em>(参考时间: 00:06:39)</em></p>
+<h3 id="21">2.1 一个疯狂的想法：用解释器实现多任务</h3>
+<p><em>(参考时间: 00:06:43)</em></p>
+<p>让我们把时间倒回上世纪 80 年代。假设我们手里只有一台像 Book8088 那样既没有 MMU、没有分页、甚至连中断都没有的简陋机器，或者说我们只是在写一个直接运行在裸机上的普通 C 程序（就像 Firmware 一样）。</p>
+<p>假设这个 C 程序里有两个函数 <code>p1_main</code> 和 <code>p2_main</code>，而且它们各自都是死循环。在 C 语言的顺序执行语义下，如果你直接调用 <code>p1_main()</code>，程序就会永远卡在里面，根本轮不到 <code>p2_main()</code> 执行。那么问题来了：<strong>在没有任何操作系统支持的前提下，我们能否让这两个死循环看起来像是“同时”在执行？</strong></p>
+<p>答案是肯定的。还记得之前写过的<strong>汉诺塔（Tower of Hanoi）非递归版本</strong>吗？我们可以把任意一个程序改写成<strong>解释器（Interpreter）</strong>的形式：每次从程序中取出一条指令或语句来执行，遇到函数调用或返回，就在自己维护的函数调用栈上做一次压栈或弹栈操作。</p>
+<p>顺着这个思路再往前推一步：既然我们能用解释器模拟一个程序的执行，那我们完全可以同时维护多个程序（<code>P1</code>、<code>P2</code>、<code>P3</code>……）各自的函数调用栈和变量状态，然后写一个主循环：<strong>每次随便挑一个程序，向前推进执行一条语句；再挑另一个程序，向前推进执行一条语句。</strong></p>
+<div class="highlight"><pre><span></span><code><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">pickup_one</span><span class="p">();</span>
+<span class="w">    </span><span class="n">p</span><span class="o">-&gt;</span><span class="n">single_step</span><span class="p">();</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_09_15.avif" alt="CrazyOS 主循环模型：单步推进多个状态机" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 CrazyOS 主循环模型：单步推进多个状态机<br><a href="https://www.bilibili.com/video/BV1N8w9zJENu/?t=555" target="_blank" rel="noopener">回到原视频 (00:09:15)</a></p>
+</div>
+
+<p>如果在这个循环里再顺便拦截一些特殊语句——也就是<strong>系统调用（System Call）</strong>——比如遇到 <code>putchar</code> 时由外层调度器把字符打印出来，遇到 <code>exit</code> 时把该程序标记为结束并释放它的内存，那么<strong>我们不就亲手实现了一个“操作系统”吗？</strong> 这就是今天要介绍的 <strong>CrazyOS</strong>。</p>
+<p>当然，真实的操作系统并不是逐条“解释执行”字节码或 C 语句的：它直接把编译好的二进制指令序列加载到 CPU 上，让硬件原生全速跑一会儿，等时钟中断发生时，再把当前程序的寄存器现场保存下来，换另一个程序的现场恢复到 CPU 上运行（这个过程叫做<strong>上下文切换，Context Switch</strong>）。但无论底层是硬件时间片轮转还是软件单步模拟，它们在数学模型上完全等价——CrazyOS 已经足以帮我们从本质上理解操作系统是如何把多个程序同时装入内存，并制造出“并发执行”假象的。</p>
+<div class="highlight"><pre><span></span><code>graph TD
+    A["启动 CrazyOS：读取命令行参数 p1.bin, p2.bin ..."] --&gt; B["proc_init(): 为每个程序分配独立的内存与 CPU_State"]
+    B --&gt; C{"主调度循环 while(1)"}
+    C --&gt; D["Round-Robin 轮询选择一个进程 p"]
+    D --&gt; E["模拟器单步执行一条 RISC-V 指令: rv32ima_step()"]
+    E --&gt; F{"是否触发 ecall (系统调用)?"}
+    F -- "否" --&gt; C
+    F -- "是" --&gt; G["handle_ecall(): 读取寄存器 a7 中的系统调用号"]
+    G --&gt; H{"a7 == 42 (SYS_putchar)?"}
+    H -- "是" --&gt; I["将寄存器 a0 中的字符写入进程专属输出 buffer"]
+    I --&gt; J{"buffer 满或遇到换行符?"}
+    J -- "是" --&gt; K["刷新打印 buffer 内容到终端"]
+    J -- "否" --&gt; C
+    K --&gt; C
+</code></pre></div>
+
+<h3 id="22-crazyos-mini-rv32ima">2.2 CrazyOS 的实现：基于 mini-rv32ima 模拟系统调用</h3>
+<p><em>(参考时间: 00:11:01)</em></p>
+<p>“Code is cheap; show me the talk!” 有了想法，我们直接让 AI 借助前面课程用过的 RISC-V 模拟器 <code>mini-rv32ima.h</code>，把 <code>crazy-os.c</code> 写了出来。</p>
+<p>来看看为 CrazyOS 准备的两个测试应用程序 <code>p1.c</code> 和 <code>p2.c</code>。为了保持演示代码极度精简，这个极简内核暂不支持全局变量（支持全局变量会让链接脚本和加载逻辑膨胀），只使用局部变量 <code>x</code>：
+- <code>p1.c</code> 在死循环里每次执行 <code>x += 10</code>，并调用 <code>printf</code> 打印出 <code>x</code>；
+- <code>p2.c</code> 在死循环里每次执行 <code>x += 1</code>，同样打印出 <code>x</code>。</p>
+<p>程序里有两个最关键的底层函数：
+1. 放在代码最开头的 <code>_start</code>：这是整个二进制程序的入口（相当于微型 <code>libc</code> 的启动代码），程序加载后的第一条指令就落在这里，由它负责跳转到 <code>main</code> 函数。
+2. 系统调用封装函数 <code>putchar</code>：遵循 RISC-V 的系统调用约定，把要打印的字符放进寄存器 <code>a0</code>，把系统调用编号 <code>42</code> 放进寄存器 <code>a7</code>，然后执行一条 <code>ecall</code> 指令陷入“操作系统”。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_12_10.avif" alt="CrazyOS 测试程序代码与系统调用约定" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 CrazyOS 测试程序代码与系统调用约定<br><a href="https://www.bilibili.com/video/BV1N8w9zJENu/?t=730" target="_blank" rel="noopener">回到原视频 (00:12:10)</a></p>
+</div>
+
+<p>在编译这些裸机应用时，我们直接用 RISC-V 的交叉编译器 <code>riscv64-linux-gnu-gcc</code>（配上一系列裸机编译选项）将其编译成 ELF 目标文件，再用 <code>objcopy</code> 把其中的纯二进制指令序列提取成 <code>.bin</code> 文件。有趣的是，演示编译时不小心踩了个 Makefile 的小坑：编译结束后中间生成的 <code>.elf</code> 文件莫名其妙被自动删掉了，而 Makefile 里明明只在 <code>clean</code> 目标下写了 <code>rm</code>。在课堂上大脑一片空白没关系，直接求助 AI，它立刻指出原因：在 GNU Make 的规则里，由于 <code>.elf</code> 只作为 <code>.bin</code> 的前置依赖出现、且不在最终目标中，GNU Make 会将其视为<strong>中间文件（Intermediate File）</strong>，在构建完成后自动清理。让 AI 帮忙修好规则（即便敲错了拼写 <code>fix it</code> 也能被准确理解），再次编译后 <code>.elf</code> 就老老实实地留了下来；用 <code>objdump</code> 反汇编检查，可以看到入口确实位于 <code>0x8000</code> 处的 <code>_start</code>，<code>ecall</code> 前也清清楚楚地把字符和 <code>42</code> 装进了 <code>a0</code> 和 <code>a7</code>。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_14_40.avif" alt="借助 AI 排查 GNU Make 自动删除中间文件的原因" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 借助 AI 排查 GNU Make 自动删除中间文件的原因<br><a href="https://www.bilibili.com/video/BV1N8w9zJENu/?t=880" target="_blank" rel="noopener">回到原视频 (00:14:40)</a></p>
+</div>
+
+<p>再来看 <code>crazy-os.c</code> 的内核核心代码，它完全忠实于我们的状态机模型：</p>
+<ol>
+<li><strong>进程初始化（<code>proc_init</code>）</strong>：从命令行参数读取多个 <code>.bin</code> 文件，为每个程序创建一个进程结构体。这个结构体清晰地划分出<strong>两类状态</strong>：</li>
+<li><strong>程序自身的状态</strong>：独立的内存空间（Memory）和模拟的寄存器组（<code>CPU_State</code>）；</li>
+<li><strong>操作系统内部维护的状态</strong>：例如进程的编号，以及一个刻意设计的缓冲机制——每个进程在内核里各自持有一个独立的字符 <code>buffer</code>。<code>sys_putchar</code> 收到字符时并不立刻吐向屏幕，而是先攒进这个进程专属的 <code>buffer</code>，直到缓冲区满或遇到换行符 <code>\n</code> 才一次性刷出（请记住这个伏笔，后文分析 <code>fork</code> 习题时还会看到它！）。</li>
+<li><strong>主调度循环与 Round-Robin</strong>：内核维护一个进程数组 <code>procs</code>，在一个 <code>while (1)</code> 死循环里用指针模 <code>N</code> 递增（<code>0, 1, 2, 0, 1, 2...</code>），这就是经典的<strong>时间片轮转（Round-Robin）</strong>策略——公平地让每个进程每次向前推进一条 RISC-V 指令。一旦 <code>rv32ima_step</code> 捕获到 <code>ecall</code> 异常，就转入 <code>handle_ecall()</code>，检查 <code>a7</code> 寄存器是否为 <code>42</code>，若是则执行 <code>sys_putchar</code>。</li>
+</ol>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_16_05.avif" alt="crazy-os.c 内核主循环与系统调用处理源码" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 crazy-os.c 内核主循环与系统调用处理源码<br><a href="https://www.bilibili.com/video/BV1N8w9zJENu/?t=965" target="_blank" rel="noopener">回到原视频 (00:16:05)</a></p>
+</div>
+
+<h3 id="23">2.3 运行效果与时间片轮转直觉</h3>
+<p><em>(参考时间: 00:18:52)</em></p>
+<p>在终端中实际运行 <code>./crazy-os</code>：
+- 单独运行 <code>p1.bin</code>，输出 <code>x = 10</code>, <code>20</code>, <code>30</code>, <code>40</code>...
+- 单独运行 <code>p2.bin</code>，输出 <code>x = 1</code>, <code>2</code>, <code>3</code>, <code>4</code>...
+- 同时加载两份 <code>p2.bin</code>，可以看到屏幕交替打出 <code>1, 1, 2, 2, 3, 3...</code>
+- 当我们同时运行 <code>p1.bin</code> 和 <code>p2.bin</code> 时，会观察到一个非常有趣的细节：一开始两者交替输出，但越往后 <code>p2</code> 跑得越快——循环到第 69 次时，<code>p1</code> 才刚刚跑到第 61 次。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_19_25.avif" alt="CrazyOS 同时运行 p1.bin 和 p2.bin 的终端对比输出" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 CrazyOS 同时运行 p1.bin 和 p2.bin 的终端对比输出<br><a href="https://www.bilibili.com/video/BV1N8w9zJENu/?t=1165" target="_blank" rel="noopener">回到原视频 (00:19:25)</a></p>
+</div>
+
+<p>原因很简单：因为 CrazyOS 每次严格只让每个进程执行<strong>一条指令</strong>，而 <code>p1</code> 打印的数字位数更大，在 <code>printf</code> 内部执行格式化与循环耗费的指令数比 <code>p2</code> 多，于是进度就被逐渐拉开了。这一切完全符合预期——从理论上讲，只要在这个几十行的 CrazyOS 框架上不断补充新的系统调用和子系统，你甚至可以一步步构建出完整的 Linux。</p>
+<hr />
+<h2 id="3">3. 程序、进程与操作系统内部状态</h2>
+<p><em>(参考时间: 00:20:14)</em></p>
+<h3 id="31-vs">3.1 程序 v.s. 进程：静态描述与运行中的状态机</h3>
+<p><em>(参考时间: 00:20:20)</em></p>
+<p>通过 CrazyOS 的实战，我们已经可以给出操作系统中最基础的一组概念定义：</p>
+<div class="highlight"><pre><span></span><code><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;unistd.h&gt;</span>
+
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">write</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="s">"Hello, World!</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span><span class="w"> </span><span class="mi">13</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p><em>(编者说明：上述讲义示例代码演示了死循环输出逻辑，标准字符串 <code>"Hello, World!\n"</code> 长度为 14 字节。)</em></p>
+<ul>
+<li><strong>程序（Program）</strong>：磁盘上的 ELF 二进制文件或源代码文本，本质上只是一串静态的字节序列，就像一份菜谱或步骤清单。用形式化的语言来说，<strong>程序是语义（状态机）的静态描述</strong>，它规定了状态机的初始状态和每一步的迁移规则。</li>
+<li><strong>进程（Process）</strong>：当程序被加载到操作系统上真正运行起来时，它就变成了一个<strong>进程</strong>——即<strong>正在进行中的状态机实例</strong>（“进”就是行进、运行）。同一份静态程序（比如前面的 <code>p2.bin</code>）可以同时在系统里启动多个进程实例，操作系统会为每一个进程分配各自独立的内存拷贝、寄存器现场，以及诸如内核输出缓冲区之类的操作系统内部状态。</li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_20_50.avif" alt="程序与进程的本质区别：静态描述与运行中的状态机" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 程序与进程的本质区别：静态描述与运行中的状态机<br><a href="https://www.bilibili.com/video/BV1N8w9zJENu/?t=1250" target="_blank" rel="noopener">回到原视频 (00:20:50)</a></p>
+</div>
+
+<h3 id="32-proc-info">3.2 真实进程究竟有哪些状态？（proc-info 探索）</h3>
+<p><em>(参考时间: 00:22:21)</em></p>
+<p>如果我们用调试器（例如 <code>gdb</code>）去附着调试一个程序，调试器能看到的只是这个程序自己的寄存器（<code>info registers</code>）和内存变量。但刚才在 CrazyOS 里我们已经看到，除了程序自身可见的寄存器和内存外，操作系统还会为进程悄悄保存额外的状态数据（比如进程编号 <code>pid</code>、内核缓冲 <code>buffer</code>）。</p>
+<p>这就引出了一个直击本质的问题：<strong>在真实的 Linux 操作系统中，内核到底为每个进程维护了哪些“应用程序自身不直接可见”的状态和资源？</strong></p>
+<p>问出正确的问题，就已经得到了一半的答案。我们直接请出大模型（这次启用了大模型 Claude Opus 4.6），让它写一个不调用任何外部命令行工具、纯用 C 语言实现的 <code>proc-info</code> 工具，尽可能全面地读取并展示 Linux 进程的各种操作系统级状态。读完 Claude Opus 4.6 写出的代码，真是让人有一种“一阵窒息、该退休了”的感慨——它凭借极佳的系统编程直觉，工整而详尽地列出了几十项内核级状态，连进程 <code>personality</code>（执行域/兼容属性）这种冷门细节都囊括其中。作为对照，我也用完全相同的 Prompt 让豆包生成了一份：豆包写得其实也相当不错，虽然和一线大模型仍有差距，但别忘了模型能力是在指数级演进的——今天需要 600B 参数大号模型才能干好的活，未来 30B 甚至 9B 的模型（比如今天 Qwen 9B 就已经强于当年 175B 的 GPT-3.5）就能做到。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_25_10.avif" alt="借助大模型编写 proc-info 代码探索真实进程状态" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 借助大模型编写 proc-info 代码探索真实进程状态<br><a href="https://www.bilibili.com/video/BV1N8w9zJENu/?t=1510" target="_blank" rel="noopener">回到原视频 (00:25:10)</a></p>
+</div>
+
+<p>编译并运行这个 <code>proc-info</code> 工具，屏幕上立刻呈现出一幅极其丰富的进程状态全景图：
+- <strong>身份与标识信息</strong>：不仅有进程号 <code>PID</code>、父进程号 <code>PPID</code>，还有进程组 <code>PGID</code>、会话 <code>SID</code>，以及用户与组权限相关的 <code>UID</code>、<code>EUID</code>、<code>GID</code>、<code>EGID</code> 等（这些大多是 UNIX 漫长演进中留下的子系统，后续课程用到时会逐一展开）。
+- <strong>命令行参数</strong>：即便你在 shell 里用 <code>././././proc-info</code> 这样套娃式的相对路径启动它，你的 <code>main</code> 函数似乎只收到了一次启动指令，但操作系统其实原封不动地把完整的 <code>cmdline</code> 悄悄记录了下来。
+- <strong>运行统计与资源持有</strong>：进程运行了多少 CPU 时间、调度优先级（<code>nice</code> 值）等调度信息、OOM（Out-of-Memory）评分、内存地址空间映射、以及当前打开了哪些文件（本质上是进程持有的操作系统对象指针）。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_27_25.avif" alt="运行 proc-info 展示 Linux 进程隐藏的内核状态" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 运行 proc-info 展示 Linux 进程隐藏的内核状态<br><a href="https://www.bilibili.com/video/BV1N8w9zJENu/?t=1645" target="_blank" rel="noopener">回到原视频 (00:27:25)</a></p>
+</div>
+
+<h3 id="33-procfs">3.3 查询进程状态：系统调用与 procfs</h3>
+<p><em>(参考时间: 00:28:50)</em></p>
+<p>继续追问一个更深的问题：既然这些状态都不在进程自己的内存和寄存器里，那一个进程如果想自己查清这些信息，该怎么办？</p>
+<p>答案只能是<strong>向操作系统请求</strong>——因为程序本身只能看到自己的寄存器和内存，一切超越自身 C 状态机边界的交互都必须通过系统调用接口完成。我们可以直接让 AI 用 <code>strace</code> 追踪一遍刚才的 <code>proc-info</code>，看看它究竟通过哪些途径拿到了这些数据。</p>
+<p><code>strace</code> 的日志给出了非常清晰的答案，Linux 提供了两条核心途径：</p>
+<ol>
+<li><strong>专用的系统调用</strong>：例如 <code>getpid()</code>、<code>getppid()</code>、<code>getpgrp()</code>、<code>getsid()</code>、<code>getuid()</code>、<code>geteuid()</code>、<code>getgid()</code>、<code>getegid()</code>，以及 <code>prctl()</code> 等，各自对应内核中不同的子系统。</li>
+<li><strong>伪文件系统 <code>procfs</code>（<code>/proc/[pid]/</code>）</strong>：这是 UNIX 哲学（“一切皆文件”、用文本接口连接工具）的一项天才发明。Linux 内核在 <code>/proc/</code> 目录下为每个运行中的进程都映射了一个以其 PID 命名的虚拟目录（当前进程还可以直接访问 <code>/proc/self/</code>）。程序只需要像读普通文件一样调用 <code>readdir</code>、<code>open</code>、<code>read</code>，就能从 <code>/proc/[pid]/cmdline</code>、<code>/proc/[pid]/maps</code>、<code>/proc/[pid]/status</code> 等文件中读出内核实时维护的进程状态。</li>
+</ol>
+<p><img alt="在终端中浏览 /proc/[pid]/ 目录结构与 cmdline 文件" src="SCREENSHOT:00:31:20" /></p>
+<p>在没有大模型的年代，想彻底摸清 <code>/proc</code> 底下几十上百个文件里那些奇怪整数和字段的含义是非常痛苦的——网上博客大多只言片语、以讹传讹，唯一权威的资料只有晦涩冗长的 Linux Kernel Documentation。但今天我们有了一个居于“博客”和“内核文档”之间的强大助手：在 Claude Code 里让它直接去读取源码和 <code>/proc</code> 下的所有文件并逐一解释，既权威又全面。事实上，整个《操作系统》课程的全部核心知识，都可以用 CrazyOS 配合 30 到 50 个这样层层追问的问题串联起来。</p>
+<hr />
+<h2 id="4-api-fork">4. 进程管理 API：创建进程与 fork()</h2>
+<p><em>(参考时间: 00:33:59)</em></p>
+<h3 id="41-init-systemd">4.1 进程树与初始进程（init / systemd）</h3>
+<p><em>(参考时间: 00:34:00)</em></p>
+<p>回过头看 CrazyOS 的局限：它启动哪些进程，全是在命令行参数 <code>./crazy-os p1.bin p2.bin</code> 里写死的，运行期间既不能交互地启动新程序，也不能销毁旧进程。而在真实的操作系统里，我们在命令行运行 <code>pstree</code> 就会发现，系统里所有运行着的进程——无论是终端模拟器 <code>foot</code>、shell 程序 <code>fish</code>，还是用来播放幻灯片的 <code>python3</code>、VS Code、浏览器——全都从一个共同的根节点一路“孵化”而来，构成了一棵庞大的<strong>进程树（Process Tree）</strong>。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_34_40.avif" alt="运行 pstree 展示以 systemd 为根的 Linux 进程树" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 运行 pstree 展示以 systemd 为根的 Linux 进程树<br><a href="https://www.bilibili.com/video/BV1N8w9zJENu/?t=2080" target="_blank" rel="noopener">回到原视频 (00:34:40)</a></p>
+</div>
+
+<p>这棵树的根就是 <strong>1 号进程</strong>（通常称为 <code>init</code>，在现代 Linux 发行版上大多最终成为 <code>systemd</code>——严格来说内核最先启动的程序未必直接叫 <code>systemd</code>，经过早期初始化后最终会变成 PID 1，这个启动链路我们后续会专门讲到）。也就是说，操作系统刚启动完毕时，世界里其实只有一个孤零零的 1 号进程；今天桌面上的万千应用，全都是由这唯一的“始祖状态机”通过进程管理 API 一代代繁衍出来的。</p>
+<h3 id="42-spawn-fork">4.2 状态机管理的设计抉择：spawn() 还是 fork()？</h3>
+<p><em>(参考时间: 00:36:38)</em></p>
+<p>站在操作系统设计者的角度，既然开机时只有 1 号进程 <code>init</code>，为了让开发者能够启动新的程序，我们应该提供什么样的系统调用呢？</p>
+<p>最符合人类直觉的想法，就是提供一个名为 <strong><code>spawn(path, argv)</code></strong> 的系统调用：传入可执行文件路径和参数，内核在内部新建一个进程结构体、加载程序内存并设置好入口 PC，于是系统里就多出了一个从初始状态开始运行的新状态机。甚至在我们的 CrazyOS 里，只需要把 <code>proc_init()</code> 封装成一个 <code>sys_spawn</code> 系统调用就能轻松实现（顺便在课堂上考了考豆包，它虽然再次漏掉了 <code>sys_</code> 前缀的不听指令老毛病，但核心逻辑确实就是调用 <code>proc_init</code>）。<strong>Windows API 中的 <code>CreateProcess</code> 走的正是这条非常合理、直观的路线</strong>——就像大家大一时用 Dev-C++ 或在 VS Code 里点击运行，后台编译完 <code>.exe</code> 后弹出的那个黑框，底层就是调用了类似 <code>spawn</code> 的机制。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_37_00.avif" alt="创建状态机的直观思路：spawn(path, argv)" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 创建状态机的直观思路：spawn(path, argv)<br><a href="https://www.bilibili.com/video/BV1N8w9zJENu/?t=2220" target="_blank" rel="noopener">回到原视频 (00:37:00)</a></p>
+</div>
+
+<p>然而，<strong>UNIX 却给出了一个截然不同、极具想象力的答案：它把“创建进程”拆成了两步——用 <code>fork()</code> 复制状态机，用 <code>execve()</code> 复位状态机。</strong></p>
+<h3 id="43-fork">4.3 fork() 的语义：完整状态机复制与返回值区分</h3>
+<p><em>(参考时间: 00:40:12)</em></p>
+<p>UNIX 的设计者想的是：系统里既然已经有了一个正在运行的状态机，那我干脆直接提供一个名为 <code>fork()</code> 的系统调用（<code>pid_t fork(void);</code>）：</p>
+<blockquote>
+<p><strong>一旦调用 <code>fork()</code>，操作系统就把当前状态机原封不动地完整复制一份——包括寄存器的每一个字节、内存的每一个字节，甚至连操作系统内部维护的进程状态（例如指向终端 <code>tty</code> 的打开文件指针）也一并拷贝共享。</strong></p>
+</blockquote>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_41_00.avif" alt="UNIX 的答案：fork() 完整复制状态机" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 UNIX 的答案：fork() 完整复制状态机<br><a href="https://www.bilibili.com/video/BV1N8w9zJENu/?t=2460" target="_blank" rel="noopener">回到原视频 (00:41:00)</a></p>
+</div>
+
+<p>这也能立刻解释一个日常现象：为什么你在终端里运行某个程序，它启动的子进程默认也会把文字输出到同一个终端窗口里？正是因为子进程通过 <code>fork()</code> 继承了父进程持有的终端资源引用。</p>
+<p>不过这就带来一个显而易见的问题：如果父进程和子进程连寄存器和内存里的每一个字节都一模一样，程序从 <code>fork()</code> 返回后继续往下执行，程序员怎么知道“我是原来的那个进程，还是刚被复制出来的副本”？</p>
+<p>为了区分这两个孪生状态机，UNIX 巧妙地利用了 <strong><code>fork()</code> 的返回值</strong>：
+- 在执行 <code>fork()</code> 的原进程（<strong>父进程，Parent</strong>）中，<code>fork()</code> 返回新创建的子进程的进程号（<code>PID &gt; 0</code>）；
+- 在新复制出来的进程（<strong>子进程，Child</strong>）中，<code>fork()</code> 返回 <code>0</code>；
+- 如果系统资源耗尽导致复制失败，则返回 <code>-1</code> 并设置 <code>errno</code>。</p>
+<p>因此，在 C 语言里使用 <code>fork()</code> 几乎都有一套标准的分流写法：</p>
+<div class="highlight"><pre><span></span><code><span class="kt">pid_t</span><span class="w"> </span><span class="n">pid</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fork</span><span class="p">();</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">pid</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">-1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">// 错误处理</span>
+<span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">pid</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">// 子进程执行的逻辑</span>
+<span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">// 父进程执行的逻辑（此时 pid 为子进程的进程号）</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_43_20.avif" alt="利用 fork() 返回值区分父子进程的标准代码模板" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 利用 fork() 返回值区分父子进程的标准代码模板<br><a href="https://www.bilibili.com/video/BV1N8w9zJENu/?t=2600" target="_blank" rel="noopener">回到原视频 (00:43:20)</a></p>
+</div>
+
+<h3 id="44">4.4 进程树与“托孤”行为验证</h3>
+<p><em>(参考时间: 00:44:31)</em></p>
+<p>在早期的 UNIX 系统里，<code>fork()</code> 是创建新进程的唯一途径，每一次调用都会诞生一对父子关系，由此自然生长出一棵树。但系统工程的残酷规律在于：<strong>你每往系统里增加一点点看似简单的机制，就会连带冒出一堆意想不到的边界麻烦。</strong></p>
+<p>思考这样一个场景：进程 <code>A</code> fork 出了 <code>B</code>，<code>B</code> 又 fork 出了 <code>C</code>。由于 <code>A</code>、<code>B</code>、<code>C</code> 是三个独立运行的状态机，万一有一天中间的父进程 <code>B</code> 突然退出了，那么 <code>C</code> 的 <code>PPID</code>（父进程号）该变成谁呢？</p>
+<p>你可能会想：这还不简单，把 <code>C</code> 往上提一层，让 <code>A</code> 当它的父进程不就行了？但实际上没这么简单——在 UNIX 里，子进程终止时会通过 <code>SIGCHLD</code> 信号通知它的父进程，父进程可以捕获这个信号来做特定的善后处理。如果贸然把 <code>C</code> 挂给 <code>A</code>，将来 <code>C</code> 退出时信号就发错人了！如果不改 <code>PPID</code> 继续保留 <code>B</code> 的编号也不行，因为进程号数量有限（尽管现代 Linux 支持百万级 PID 并通过专门的子系统尽量避免碰撞，但早年 PID 很快会回收复用），万一过段时间一个新启动的毫不相干的进程占用了 <code>B</code> 曾经的 PID，<code>C</code> 的父亲岂不是“认贼作父”了？</p>
+<p>UNIX 采取的实用策略非常巧妙——<strong>“托孤”</strong>：因为 1 号进程（<code>init</code>/<code>systemd</code>）永远不会终止，所以一旦某个进程的父进程先一步退出，内核就会把这个“孤儿进程”直接过继给 1 号进程收养（将其 <code>PPID</code> 改为 <code>1</code>），由 1 号进程统一负责忽略或清理它的退出通知。</p>
+<p>为了亲眼验证“托孤”行为，不需要再自己手写繁琐的演示代码，直接给 AI 下一个 Prompt：“创建一个 5 层的进程树，随机退出其中的一些进程，并把观察到的父子进程关系输出成 Mermaid 图表。” 把输出的 Markdown 在预览窗口打开，就能直观地看到某些原本挂在中间节点下的子进程，在父进程被杀掉之后，全部整齐地挂载到了 1 号进程名下。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_48_35.avif" alt="5 层进程树与孤儿进程“托孤”给 1 号进程的 Mermaid 预览" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 5 层进程树与孤儿进程“托孤”给 1 号进程的 Mermaid 预览<br><a href="https://www.bilibili.com/video/BV1N8w9zJENu/?t=2915" target="_blank" rel="noopener">回到原视频 (00:48:35)</a></p>
+</div>
+
+<p>顺便在课间我也让豆包在 CrazyOS 里把 <code>fork()</code> 给实现了出来。抛开周围的数据结构调度框架，真实的 UNIX 内核实现 <code>fork()</code> 最初其实也就是这么短短几行：找一个空闲的 <code>struct proc</code> 槽位，把父进程的内存和寄存器原封不动拷过去，最后把父进程返回值寄存器设为子进程 PID、子进程返回值寄存器设为 <code>0</code> 即可。</p>
+<h3 id="45-fork-fork-bombzygote">4.5 fork() 的用处：Fork Bomb、Zygote、并行搜索与快照容错</h3>
+<p><em>(参考时间: 00:50:25)</em></p>
+<p>了解了 <code>fork()</code> 之后，难免会觉得有些舍近求远：只复制自己有什么用？为什么不直接 <code>spawn</code>？其实，正是这种“全量状态机快照”的特性，赋予了 <code>fork()</code> 许多 <code>spawn</code> 根本玩不出来的花活。</p>
+<h4 id="1-fork-bomb">1. 令人印象深刻的“核裂变”：Fork Bomb</h4>
+<p>为了让大家永远记住 <code>fork()</code> 的威力，先来看一个危险玩具——<strong>Fork Bomb（叉弹）</strong>。它的原理和原子弹的链式反应如出一辙：在 <code>while (1) fork();</code> 循环里，1 个进程分裂成 2 个，2 个同时处于循环中再分裂成 4 个、8 个、16 个……呈指数级爆炸增长，瞬间就能把操作系统有限的进程槽位和内存全部吃光，让整个系统彻底卡死（现代 Linux 内核已有 OOM Killer 等保护机制，会识别并强行杀掉失控的进程组，不过课堂上为了防止演示机卡死就不现场引爆了）。</p>
+<p>在 Shell（如 Bash）中，还有一个流传极广、长相酷似一个张大嘴巴倒立小人的单行 Fork Bomb：</p>
+<div class="highlight"><pre><span></span><code>:<span class="o">(){</span><span class="w"> </span>:<span class="p">|</span>:<span class="p">&amp;</span><span class="w"> </span><span class="o">}</span><span class="p">;</span>:
+</code></pre></div>
+
+<p>拆解开其实非常直白：Shell 允许用冒号 <code>:</code> 作为函数名，<code>:()</code> 定义了一个名为 <code>:</code> 的函数，函数体 <code>{ :|:&amp; }</code> 表示同时启动两个自己、用管道 <code>|</code> 连起来并在后台 <code>&amp;</code> 异步执行，最后分号 <code>;</code> 隔开后调用 <code>:</code> 引爆炸弹。在早期没有资源限制的 UNIX 系统上，敲下这几个字符就能直接让服务器瘫痪。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_50_45.avif" alt="Fork Bomb 的链式反应原理与经典 Bash 写法" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Fork Bomb 的链式反应原理与经典 Bash 写法<br><a href="https://www.bilibili.com/video/BV1N8w9zJENu/?t=3045" target="_blank" rel="noopener">回到原视频 (00:50:45)</a></p>
+</div>
+
+<h4 id="2-android-zygote">2. 共享初始化预处理与 Android Zygote</h4>
+<p>如果你要利用多核处理器并行完成一个大任务（比如拆成 16 个进程跑），但所有子进程在干活前都必须先算出一张巨大的只读素数表（比如 $10^{12}$ 以内的素数），用 <code>spawn</code> 就只能让 16 个进程各自傻傻地算一遍，或者自己折腾复杂的进程间通信。而用 <code>fork()</code> 就极其优雅：<strong>先由主进程算好素数表，再 <code>fork()</code> 出 16 个子进程分段计算。</strong> 更棒的是，现代 Linux 的 <code>fork()</code> 采用了写时复制（Copy-on-Write）等高效优化，只要这张素数表是只读共享的，无论你创建 1000 个还是 10000 个子进程，物理内存里自始至终都只有一份拷贝！</p>
+<p>这个 UNIX 遗产甚至在移动互联网时代拯救了 <strong>Android</strong>。当年 Android 之所以能在苹果的围剿下迅速站稳脚跟，一个关键原因就是选用了 Java 生态来吸引海量的 Java 程序员。但 Java 应用启动时需要加载成百上千个类、做类初始化和字节码验证（Verify），而第一代 Android 手机只有几百兆赫兹主频，冷启动一个 App 会卡得令人发指。Google 工程师想出的解法正是 <strong><code>Zygote</code>（受精卵）进程</strong>：系统开机时就由 <code>Zygote</code> 提前把所有公共基础库、运行时和共享状态全部加载初始化完毕并待命；每当用户点击桌面图标（比如“《原神》启动！”），<code>Zygote</code> 就立刻执行一次 <code>fork()</code>，自己作为母细胞基因保持不变，分出去的子进程再加载各自专属的逻辑，分化成计算器或游戏。冷启动瓶颈就这样被 <code>fork()</code> 巧妙化解了。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_56_55.avif" alt="Android Zygote 进程利用 fork() 实现快速应用启动" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Android Zygote 进程利用 fork() 实现快速应用启动<br><a href="https://www.bilibili.com/video/BV1N8w9zJENu/?t=3415" target="_blank" rel="noopener">回到原视频 (00:56:55)</a></p>
+</div>
+
+<h4 id="3-fork-based-dfs">3. 零改造成本的并行搜索（fork-based DFS）</h4>
+<p>在算法竞赛或课程作业里写深度优先搜索（DFS）走迷宫时，我们通常会维护当前坐标 <code>(x, y)</code> 和全局已走标记数组，并在递归返回时回溯还原状态。如果想把一个现成的单线程 DFS 瞬间改造成能在 128 核服务器上跑的并行搜索怎么办？借助 <code>fork()</code>，在探索上下左右四个分支前直接 <code>fork()</code> 一下，子进程自动继承了那一瞬间完整的迷宫地图和当前状态快照，各自朝不同方向继续递归；只需加一行代码（或者让 AI 帮忙限制前几层才 <code>fork</code>），原本串行一步步试探的迷宫搜索，就能在屏幕上看到所有 9 步、11 步的路径在同一秒内齐刷刷地并行打印出来！</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_00_15.avif" alt="fork-based DFS 并行迷宫搜索演示" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 fork-based DFS 并行迷宫搜索演示<br><a href="https://www.bilibili.com/video/BV1N8w9zJENu/?t=3615" target="_blank" rel="noopener">回到原视频 (01:00:15)</a></p>
+</div>
+
+<h4 id="4">4. 状态快照与“土法”容错沙箱</h4>
+<p>再脑洞大开一点：假如你写了一个 HTTP 服务器作业，但里面有个难以排查的隐藏 Bug 偶尔会导致崩溃。借助 <code>fork()</code> 的全量状态快照能力，你可以让服务进程每隔几秒钟 <code>fork()</code> 出一个只停留等待、不对外接请求的后备快照进程；一旦正在服务的主进程因为某个恶意请求而崩溃，备用快照立刻顶上继续提供服务，从而实现极低成本的进程级容错与状态恢复。</p>
+<h3 id="46-printf-8-hello">4.6 软件系统的复杂性：为什么两个 printf 打印了 8 个 Hello？</h3>
+<p><em>(参考时间: 01:02:00)</em></p>
+<p><code>fork()</code> 虽然功能强大、写起来很爽，但也让理解程序行为变得极其困难。下面是一道多年来反复出现在《操作系统》期中测验里的经典“阴险”题目：</p>
+<div class="highlight"><pre><span></span><code><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">fork</span><span class="p">();</span>
+<span class="w">    </span><span class="n">printf</span><span class="p">(</span><span class="s">"Hello</span><span class="se">\n</span><span class="s">"</span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>请先在脑子里推导一下：这段代码编译运行后，屏幕上究竟会打印出几个 <code>Hello</code>？</p>
+<p>我们可以严格套用<strong>状态机模型</strong>来做一次数学推导。先把 <code>for</code> 循环完全展开成语义等价的顺序语句（方便标注程序计数器 <code>PC</code>）：</p>
+<ol>
+<li><code>i = 0</code></li>
+<li><code>fork()</code></li>
+<li><code>printf("Hello\n")</code></li>
+<li><code>i = 1</code></li>
+<li><code>fork()</code></li>
+<li><code>printf("Hello\n")</code></li>
+<li>退出循环</li>
+</ol>
+<p>初始时系统里只有 1 个状态机（<code>PC = 1</code>）：
+- 执行第 1、2 步后，遇到 <code>fork()</code>，状态机一分为二，此时有 <strong>2</strong> 个完全相同的进程同时停在 <code>PC = 3, i = 0</code>；
+- 这 2 个进程执行第 3 步 <code>printf</code>，各自打印出一个 <code>Hello</code>，累计 <strong>2 个 <code>Hello</code></strong>；
+- 执行第 4、5 步，这 2 个进程各自再执行一次 <code>fork()</code>，状态机翻倍成 <strong>4</strong> 个进程，同时停在 <code>PC = 6, i = 1</code>；
+- 这 4 个进程执行第 6 步 <code>printf</code>，再各自打印出一个 <code>Hello</code>，新增 <strong>4 个 <code>Hello</code></strong>。</p>
+<p>总计 <code>2 + 4 = 6</code> 个 <code>Hello</code>。在终端里直接运行 <code>./a.out</code>，数一数输出结果，确实是 1、2、3、4、5、6——不多不少正好 6 行！</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_03_00.avif" alt="直接运行 ./a.out 得到 6 行输出及状态机推导过程" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 直接运行 ./a.out 得到 6 行输出及状态机推导过程<br><a href="https://www.bilibili.com/video/BV1N8w9zJENu/?t=3780" target="_blank" rel="noopener">回到原视频 (01:03:00)</a></p>
+</div>
+
+<p>然而，当我们顺手敲下管道命令统计行数 <code>./a.out | wc -l</code> 时，诡异的事情发生了——输出的结果竟然变成了 <strong>8</strong>！</p>
+<p>怎么回事，难道是我们数瞎了吗？把管道换回 <code>./a.out | cat</code> 亲眼数一遍，屏幕上赫然躺着 <strong>8 个 <code>Hello</code></strong>！同样一个二进制可执行文件，仅仅是在后面加了个管道符，输出数量竟然凭空多了两个！</p>
+<div class="highlight"><pre><span></span><code>graph TD
+    subgraph 直接输出到终端 "./a.out (行缓冲)"
+        T1["i=0, fork() -&gt; 2 个进程"] --&gt; T2["printf('Hello\n') 遇到换行立即 write() 输出 2 行"]
+        T2 --&gt; T3["i=1, fork() -&gt; 4 个进程 (缓冲区均为空)"]
+        T3 --&gt; T4["printf('Hello\n') 遇到换行立即 write() 输出 4 行"]
+        T4 --&gt; T5["总计: 2 + 4 = 6 行"]
+    end
+    subgraph 重定向到管道 "./a.out | wc -l (全缓冲)"
+        P1["i=0, fork() -&gt; 2 个进程"] --&gt; P2["printf('Hello\n') 写入各自 libc 内存缓冲区 (未 write)"]
+        P2 --&gt; P3["i=1, fork() -&gt; 连同缓冲区内的 'Hello\n' 一起复制成 4 份!"]
+        P3 --&gt; P4["4 个进程再各自 printf('Hello\n')，缓冲区变成 2 个 Hello"]
+        P4 --&gt; P5["进程退出时统一刷新输出: 4 x 2 = 8 行"]
+    end
+</code></pre></div>
+
+<p>记住我们的信条：<strong>计算机系统里没有魔法，机器永远是对的。</strong> 当直觉推导和机器执行结果出现矛盾时，错的一定是我们对系统模型的简化假设。还记得我们在 Debug C 程序时经常遇到的一种崩溃灵异现象吗？你在代码里写了一句 <code>printf("Hello");</code>（不小心忘了写 <code>\n</code>），紧接着后面写了一句必定触发段错误（Segmentation Fault）的代码或者 <code>while (1)</code> 死循环。你明明 10000% 确信 <code>printf</code> 已经执行了，可程序崩溃时屏幕上却什么也没打出来！</p>
+<p>这背后的元凶，正是 <strong>C 标准库（<code>libc</code>）的 I/O 缓冲区</strong>——其实和我们刚才在 CrazyOS 里故意给 <code>sys_putchar</code> 加的那个 <code>buffer</code> 一模一样：
+- <code>printf</code> 并不是直接向操作系统写数据，真正把字节交给操作系统显示的底层系统调用是 <code>write()</code>；
+- 在 <code>printf</code> 和 <code>write</code> 之间还隔着一层 <code>libc</code> 库函数缓冲区。当标准输出指向<strong>交互式终端</strong>时，<code>libc</code> 默认采用<strong>行缓冲（Line-buffered）</strong>模式，只要看到换行符 <code>\n</code> 就立刻调用 <code>write()</code> 刷出数据；
+- 而当标准输出被重定向到<strong>文件或管道</strong>（比如 <code>| wc -l</code> 或 <code>| cat</code>）时，<code>libc</code> 为了减少系统调用次数、追求更高吞吐量，会自动切换成激进的<strong>全缓冲（Fully-buffered）</strong>模式——除非攒够 4KB 或 8KB 数据、或者程序正常退出，否则根本不会调用 <code>write()</code>！</p>
+<p>回过头来看我们刚才的推导，漏洞就出在“假设 <code>printf</code> 会把 <code>Hello</code> 直接打印到外面”。在全缓冲模式下：
+1. <code>i = 0</code> 时，2 个进程执行完 <code>printf("Hello\n")</code>，这两个 <code>"Hello\n"</code> 并没有发给操作系统，而是老老实实地躺在了各自进程内存里的 <code>libc</code> 缓冲区中；
+2. 紧接着 <code>i = 1</code> 执行第二次 <code>fork()</code> 时，<strong>由于 <code>fork()</code> 会完整复制整个进程的内存空间，连带着那两个还没来得及刷出的 <code>"Hello\n"</code> 缓冲区也一起被原封不动地复制成了 4 份！</strong>
+3. 随后这 4 个进程各自又执行一次 <code>printf("Hello\n")</code>，每个进程的缓冲区里就都攒了 2 个 <code>"Hello\n"</code>；
+4. 最终 4 个进程退出并刷新缓冲区时，一共调用 <code>write()</code> 吐出了 <code>4 × 2 = 8</code> 个 <code>Hello</code>！</p>
+<p>用 <code>strace</code> 去追踪这两种运行方式的系统调用序列（这正是 AI 极其擅长的实证手段，我们也可以用 <code>setbuf(3)</code> 或 <code>stdbuf(1)</code> 来手动干预缓冲策略），真相立刻水落石出。这正是软件系统复杂性的缩影：即便你彻底掌握了 <code>fork()</code> 的状态机复制语义，在真实的系统工程里，只有精确知晓系统里每一个组件（包括用户态库函数）的底层行为，才能做出正确判断——也正因为如此，拥有百万级上下文、能同时看清全部源码细节的 AI 在排查系统级诡异 Bug 时，正展现出超越人类直觉的强大威力。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_07_55.avif" alt="对比 ./a.out 与 ./a.out | wc -l 及 strace 系统调用追踪" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 对比 ./a.out 与 ./a.out | wc -l 及 strace 系统调用追踪<br><a href="https://www.bilibili.com/video/BV1N8w9zJENu/?t=4075" target="_blank" rel="noopener">回到原视频 (01:07:55)</a></p>
+</div>
+
+<hr />
+<h2 id="5-execve-_exit">5. 重置与销毁进程：execve() 与 _exit()</h2>
+<p><em>(参考时间: 01:12:12)</em></p>
+<h3 id="51-execve">5.1 execve()：状态机的就地复位</h3>
+<p><em>(参考时间: 01:12:12)</em></p>
+<p><code>fork()</code> 解决了“创造新进程”的问题，但它并没有解决我们最开始想做的事——让 <code>init</code> 进程去启动一个全新的程序（比如启动 <code>ls</code>、<code>wc</code> 或者启动《原神》）。如果系统里只有 <code>fork()</code> 这一个系统调用，那么 <code>init</code> 复制自己只能得到另一个 <code>init</code>，子子孙孙无穷尽也，整个世界里永远只能运行着同一个程序。</p>
+<p>于是，UNIX 配套提供了第二个核心系统调用——<strong><code>execve()</code></strong>（Execute，其中 <code>v</code> 代表参数向量 vector，<code>e</code> 代表环境变量 environment）：</p>
+<div class="highlight"><pre><span></span><code><span class="kt">int</span><span class="w"> </span><span class="nf">execve</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">filename</span><span class="p">,</span>
+<span class="w">           </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">argv</span><span class="p">[],</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">envp</span><span class="p">[]);</span>
+</code></pre></div>
+
+<p>如果把 <code>fork()</code> 看作状态机的复制，那么 <strong><code>execve()</code> 就是状态机的“就地复位（Reset）”</strong>：</p>
+<ul>
+<li>当某个进程（比如刚刚 <code>fork()</code> 出来的子进程副本）调用 <code>execve()</code> 时，它原本的代码、数据、栈、寄存器等所有用户态状态会被<strong>就地全部销毁</strong>，随后内核把 <code>filename</code> 指向的可执行文件加载进内存，将代码、数据和程序计数器（PC）重置为新程序的初始入口状态。</li>
+<li>与此同时，<strong>操作系统内核为该进程维护的状态保持不变</strong>：它的 <code>PID</code> 没变、当前工作目录没变、原本打开的文件描述符依然保持打开（注：因为程序员在 <code>fork + execve</code> 时经常忘记手动关闭不该泄露给新程序的文件，后来才不得不在 <code>open()</code> 时补充了 <code>O_CLOEXEC</code> 标志位来在 <code>execve</code> 时自动关闭）。</li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_13_45.avif" alt="execve() 系统调用原型与状态机复位语义" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 execve() 系统调用原型与状态机复位语义<br><a href="https://www.bilibili.com/video/BV1N8w9zJENu/?t=4425" target="_blank" rel="noopener">回到原视频 (01:13:45)</a></p>
+</div>
+
+<p>值得一提的是，在 UNIX 家族里，<strong><code>execve</code> 是底层唯一真正能够“执行一个新程序”的系统调用</strong>（POSIX 额外提供了 <code>execl</code>、<code>execvp</code> 等更顺手的库函数，但它们在底层全都是包了一层壳后去调用 <code>execve</code>）。这也顺便解开了大家用 <code>strace</code> 时的另一个常见疑惑：无论你 <code>strace</code> 哪个程序，哪怕是一个自己用 <code>ld</code> 链接出来的、只有空 <code>_start</code> 什么都不干的最小二进制程序，你在 <code>strace</code> 日志里看到的第一条系统调用永远都是 <code>execve(...)</code>！因为它的父进程（比如你的 shell）正是先 <code>fork()</code> 出子进程，再由子进程调用 <code>execve()</code> 把自己重置成了你要运行的那个程序。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_17_40.avif" alt="strace 观察最小程序的第一条系统调用 execve" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 strace 观察最小程序的第一条系统调用 execve<br><a href="https://www.bilibili.com/video/BV1N8w9zJENu/?t=4660" target="_blank" rel="noopener">回到原视频 (01:17:40)</a></p>
+</div>
+
+<h3 id="52-main-argcargv-envp">5.2 main() 的完全体：argc、argv 与 envp</h3>
+<p><em>(参考时间: 01:14:49)</em></p>
+<p><code>execve()</code> 的三个参数还帮我们彻底解开了一个从大一学 C 语言起就藏在心底的疑问：<strong><code>main</code> 函数的参数究竟是谁传给它的？</strong></p>
+<p>刚学编程时我们写 <code>int main()</code>，后来学会写带命令行参数的 <code>int main(int argc, char *argv[])</code>，而当你学了操作系统之后，才真正见识到 <code>main</code> 函数的“完全体”：</p>
+<div class="highlight"><pre><span></span><code><span class="kt">int</span><span class="w"> </span><span class="n">main</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">argc</span><span class="p">,</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">argv</span><span class="p">[],</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">envp</span><span class="p">[])</span>
+</code></pre></div>
+
+<p>其实答案就在 <code>execve(filename, argv, envp)</code> 里——这些参数全都是上一任状态机在调用 <code>execve</code> 重置进程时，亲手通过操作系统内核传递过来的！
+- <strong><code>argc</code> 与 <code>argv</code></strong>：命令行参数计数与参数向量（其中 <code>argv[0]</code> 通常是调用命令本身，后面依次是传入的各个参数，也就是刚才在 <code>/proc/[pid]/cmdline</code> 里看到的那些字符串）。
+- <strong><code>envp</code></strong>：环境变量数组（如果不写第三个参数，也可以在 C 语言里通过全局外部变量 <code>extern char **environ;</code> 访问，或在终端直接输入 <code>env</code> 命令查看）。比如我们在 shell 里敲入 <code>A=B X=Y strace ./a.out 1234 hello</code>，就能从 <code>strace</code> 日志里清清楚楚地看到传递给 <code>execve</code> 的环境变量数量从 43 个瞬间变成了 45 个。</p>
+<h3 id="53-path">5.3 环境变量的安全隐患与 PATH 搜索实证</h3>
+<p><em>(参考时间: 01:18:14)</em></p>
+<p>既然聊到了 <code>envp</code>，有两个极其现实的工程细节值得单独拿出来说说。</p>
+<p>首先是<strong>安全隐患</strong>。早期的很多教程都习惯教你在 <code>.bashrc</code> 里直接写一句 <code>export OPENAI_API_KEY=...</code>，好让终端里启动的每一个程序都能直接读到这把钥匙。但请想一想我们刚才讲的继承机制：因为父进程 <code>fork</code> 会继承、而许多包装好的库函数（如 <code>execl</code>）在调用 <code>execve</code> 时也会默认把当前环境变量原封不动地传给子进程，这意味着你哪怕只是随手启动了一个普通工具或第三方脚本，你的敏感 API Key 也会被顺理成章地泄露给它的所有子进程！如果这个子进程（或者某个缺乏严格边界隔离的 AI Agent 工具）带有恶意行为或存在漏洞，密钥就彻底暴露了。</p>
+<p>其次是大家每天都在用却未必深究过的 <strong><code>PATH</code> 环境变量</strong>。平时我们在终端里直接输入 <code>gcc --version</code> 就能编译代码，背后的查找规则完全由 <code>PATH</code> 这个以冒号（或鱼壳 <code>fish</code> 中的空格列表）分隔的路径集合决定。我们可以用两步极简实验验证这一点：
+- 如果把 <code>PATH</code> 临时清空或改成 <code>.</code>，再敲 <code>gcc</code>，终端立刻报错找不到命令；
+- 更进一步，在前面几讲用 <code>strace</code> 追踪 <code>gcc</code> 编译过程时，如果执行 <code>PATH="" /usr/bin/gcc a.c</code>，<code>gcc</code> 就会直接报错：<code>error trying to exec 'as': execvp: No such file or directory</code>。</p>
+<p>观察 <code>strace</code> 追踪 <code>gcc</code> 的完整日志，你会发现它就像一个不知疲倦的机器，严格按照 <code>PATH</code> 里目录出现的先后顺序（比如先去不小心污染了环境的 <code>opencode</code> 目录下找 <code>as</code>，返回 <code>-1 ENOENT</code>；再去 <code>/usr/local/bin/as</code> 找，继续 <code>ENOENT</code>；再去 <code>/usr/local/sbin</code>……），一个目录接一个目录地发起 <code>execve</code> 试探，直到在 <code>/usr/bin/as</code> 终于撞对目标并成功执行为止！而一旦我们手动指定 <code>PATH="/usr/bin"</code> 再运行 <code>gcc a.c</code>，前面那一长串 <code>ENOENT</code> 试探瞬间消失得无影无踪。<strong>计算机世界里真的没有任何魔法，机器永远是对的。</strong></p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_22_50.avif" alt="strace 追踪 gcc 按 PATH 环境变量顺序逐个尝试 execve 搜索汇编器 as" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 strace 追踪 gcc 按 PATH 环境变量顺序逐个尝试 execve 搜索汇编器 as<br><a href="https://www.bilibili.com/video/BV1N8w9zJENu/?t=4970" target="_blank" rel="noopener">回到原视频 (01:22:50)</a></p>
+</div>
+
+<h3 id="54-_exit-unix">5.4 _exit() 与 UNIX 进程的完整生命周期</h3>
+<p><em>(参考时间: 01:24:20)</em></p>
+<p>有了 <code>fork()</code> 复制状态机和 <code>execve()</code> 重置状态机，理论上我们已经可以在操作系统里孵化出千变万化、执行任意程序的进程世界了。最后只剩下一个毫无争议的系统调用——<strong>销毁状态机</strong>：</p>
+<div class="highlight"><pre><span></span><code><span class="kt">void</span><span class="w"> </span><span class="nf">_exit</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">status</span><span class="p">);</span>
+</code></pre></div>
+
+<p>如果把系统调用比作做手术时的全身麻醉——进程陷入内核期间暂时对外部世界失去感知，那么 <strong><code>_exit(status)</code> 就是做完手术后“人直接从这个世界上消失了”</strong>：内核立即摧毁当前状态机并回收其占用的资源，只留下一个整数返回值 <code>status</code> 供父进程通过 <code>waitpid()</code> 获取。（当然，现实中的进程退出机制因为引入了多线程以及历史包袱，会比单线程模型更复杂一些，例如在 Linux 的 <code>syscalls(2)</code> 手册中可以同时看到 <code>exit</code> 和 <code>exit_group</code> 两个系统调用，大家可以课后结合 <code>strace</code> 自行探索。）</p>
+<p>把 <code>fork()</code>、<code>execve()</code>、<code>_exit()</code> 和 <code>waitpid()</code> 串在一起，我们就得到了 <strong>UNIX 进程完整的标准生命周期（Spawn = fork + execve）</strong>：</p>
+<div class="highlight"><pre><span></span><code><span class="kt">int</span><span class="w"> </span><span class="n">pid</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fork</span><span class="p">();</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">pid</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">-1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="c1">// 错误</span>
+<span class="w">    </span><span class="n">perror</span><span class="p">(</span><span class="s">"fork"</span><span class="p">);</span><span class="w"> </span><span class="k">goto</span><span class="w"> </span><span class="n">fail</span><span class="p">;</span>
+<span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">pid</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="c1">// 子进程</span>
+<span class="w">    </span><span class="n">execve</span><span class="p">(...);</span>
+<span class="w">    </span><span class="n">perror</span><span class="p">(</span><span class="s">"execve"</span><span class="p">);</span><span class="w"> </span><span class="n">exit</span><span class="p">(</span><span class="n">EXIT_FAILURE</span><span class="p">);</span>
+<span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="c1">// 父进程</span>
+<span class="w">    </span><span class="p">...</span>
+<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">status</span><span class="p">;</span>
+<span class="w">    </span><span class="n">waitpid</span><span class="p">(</span><span class="n">pid</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">status</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span><span class="w"> </span><span class="c1">// testkit.c 中有</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>stateDiagram
+    [*] --&gt; 父进程运行中
+    父进程运行中 --&gt; 状态机分裂 : "调用 fork()"
+    状态机分裂 --&gt; 父进程等待 : "返回子进程 PID &gt; 0，调用 waitpid()"
+    状态机分裂 --&gt; 子进程副本 : "返回 0"
+    子进程副本 --&gt; 新程序运行中 : "调用 execve(path, argv, envp) 就地复位"
+    新程序运行中 --&gt; 已终止 : "调用 _exit(status) 销毁状态机"
+    已终止 --&gt; 父进程继续运行 : "waitpid() 回收退出状态 status"
+</code></pre></div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_24_45.avif" alt="UNIX 进程管理三大基石：fork、execve 与 _exit 总结" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 UNIX 进程管理三大基石：fork、execve 与 _exit 总结<br><a href="https://www.bilibili.com/video/BV1N8w9zJENu/?t=5085" target="_blank" rel="noopener">回到原视频 (01:24:45)</a></p>
+</div>
+
+<hr />
+<h2 id="6-takeaways">6. 核心总结 (Takeaways)</h2>
+<ol>
+<li><strong>虚拟化与进程的本质</strong>：程序是静态的状态机描述（一串字节序列），进程是运行中的状态机实例。操作系统通过时分复用与资源隔离，把一台物理计算机抽象成多个独立的虚拟计算机。</li>
+<li><strong>内核中隐藏的进程状态</strong>：除了程序自身可见的内存与寄存器外，操作系统还为每个进程维护了大量内部状态（PID、PPID、命令行参数、环境变量、调度信息、打开的文件描述符等），应用程序只能通过专用系统调用或 <code>procfs</code>（<code>/proc/[pid]/</code>）来查询它们。</li>
+<li><strong>进程管理的 UNIX 三板斧</strong>：</li>
+<li><strong><code>fork()</code></strong>：完整复制当前状态机（包含用户态内存、寄存器及内核态资源引用），并通过返回值（父进程得子 PID，子进程得 <code>0</code>）区分彼此。它不仅能衍生出带有“托孤”机制的进程树，也催生了 Fork Bomb、写时复制预处理（如 Android Zygote）、并行搜索（<code>fork-dfs</code>）与快照容错等独特用法。</li>
+<li><strong><code>execve()</code></strong>：将当前状态机就地复位为新可执行文件的初始状态，并通过 <code>argv</code> 和 <code>envp</code> 为新程序的 <code>main()</code> 传入命令行参数与环境变量，是 UNIX 中唯一能真正加载执行新程序的系统调用。</li>
+<li><strong><code>_exit()</code></strong>：立即销毁当前状态机，并向父进程留下退出状态码。</li>
+<li><strong>系统的严谨性与实证精神</strong>：<code>libc</code> 缓冲区导致 <code>fork()</code> 后终端输出 6 行而管道输出 8 行的现象再次证明——计算机世界里没有魔法，机器永远是对的。善用 <code>strace</code> 与 AI 工具去逐层验证，就能看穿一切底层机制。</li>
+</ol>
+<hr />
+<h2 id="_2">附：官方参考与延伸阅读</h2>
+<ul>
+<li><strong>课程主页</strong>：<a href="https://jyywiki.cn/OS/2026/">南京大学《操作系统原理》2026 春季学期</a></li>
+<li><strong>本讲官方讲义</strong>：<a href="https://jyywiki.cn/OS/2026/lect5.md">lect5.md — 程序和进程</a></li>
+<li><strong>第 2 节（CrazyOS 极简操作系统模拟）</strong>：</li>
+<li>课程演示源码：<a href="https://jyywiki.cn/OS/demos/virtualization/crazy-os">Crazy OS（基于 mini-rv32ima 模拟单步执行与系统调用）</a></li>
+<li><strong>第 3 节（进程内部状态与 procfs 探索）</strong>：</li>
+<li>课程演示源码：<a href="https://jyywiki.cn/OS/demos/virtualization/proc-info">展示进程信息（proc-info）</a></li>
+<li><strong>第 4 节（进程树、fork() 应用与缓冲机制）</strong>：</li>
+<li>课程演示源码：<a href="https://jyywiki.cn/OS/demos/virtualization/pstree">创建一棵进程子树（pstree 与孤儿进程托孤）</a></li>
+<li>课程演示源码：<a href="https://jyywiki.cn/OS/demos/virtualization/fork-dfs">fork-based DFS（并行迷宫搜索）</a></li>
+<li>课程演示源码：<a href="https://jyywiki.cn/OS/demos/virtualization/fork-demo">理解 fork()（缓冲区差异、setbuf(3) 与 stdbuf(1)）</a></li>
+<li><strong>第 5 节（execve()、环境变量与 _exit()）</strong>：</li>
+<li>课程演示源码：<a href="https://jyywiki.cn/OS/demos/virtualization/execve-demo">理解 execve（与 execl 等 POSIX 库函数对比）</a></li>
+<li>课程演示源码：<a href="https://jyywiki.cn/OS/demos/virtualization/exit-demo">理解 exit（exit 与 exit_group 及 syscalls(2)）</a></li>
+<li><strong>推荐教科书阅读（<em>Operating Systems: Three Easy Pieces</em>）</strong>：</li>
+<li>第 3 章 — <em>Dialogue</em></li>
+<li>第 4 章 — <em>Processes</em></li>
+<li>第 5 章 — <em>Process API</em></li>
+</ul>
+<hr />
+<p><em>本电子书由 <a href="https://github.com/Luke-Evan/videobook">videobook</a> 流水线生成。课程讲义与幻灯片版权归讲师所有，依 <a href="http://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a> 发布。</em></p>
+    </article>
+
+    <!-- Mermaid 图表引擎初始化 -->
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10.6.1/dist/mermaid.min.js"></script>
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            mermaid.initialize({ startOnLoad: false, theme: prefersDark ? 'dark' : 'default' });
+            
+            // 兼容普通代码块以及丢失 language-mermaid 类名的情况 (CodeHilite 干扰)
+            const codeNodes = document.querySelectorAll('pre code, .highlight code');
+            codeNodes.forEach(function(node) {
+                const text = node.textContent.trim();
+                // 匹配常见的 mermaid 图表前缀
+                if (text.startsWith('graph ') || text.startsWith('sequenceDiagram') || text.startsWith('gantt') || text.startsWith('pie') || text.startsWith('classDiagram') || text.startsWith('stateDiagram') || text.startsWith('mindmap')) {
+                    const tempDiv = document.createElement('div');
+                    tempDiv.className = 'mermaid';
+                    tempDiv.textContent = text;
+                    
+                    // 获取需要替换的最外层父节点 (比如 div.highlight 或者 pre)
+                    const wrapper = node.closest('.highlight') || node.parentNode;
+                    wrapper.replaceWith(tempDiv); 
+                }
+            });
+            
+            // 所有节点转换完成，统一进行图表动态绘制
+            mermaid.run();
+        });
+    </script>
+    <!-- Lightbox：截图点击放大 -->
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const lightbox = document.createElement('div');
+            lightbox.className = 'lightbox';
+            lightbox.innerHTML = '<img alt=""><div class="lightbox-caption"></div>';
+            document.body.appendChild(lightbox);
+            const lbImg = lightbox.querySelector('img');
+            const lbCap = lightbox.querySelector('.lightbox-caption');
+            function openLightbox(src, alt) {
+                lbImg.src = src; lbImg.alt = alt || '';
+                lbCap.textContent = alt || '';
+                lightbox.classList.add('open');
+                document.body.style.overflow = 'hidden';
+            }
+            function closeLightbox() {
+                lightbox.classList.remove('open');
+                lbImg.src = '';
+                document.body.style.overflow = '';
+            }
+            document.querySelectorAll('.screenshot-card img').forEach(function(img) {
+                img.addEventListener('click', function() { openLightbox(img.src, img.alt); });
+            });
+            lightbox.addEventListener('click', closeLightbox);
+            document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeLightbox(); });
+        });
+    </script>
+</body>
+</html>

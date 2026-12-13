@@ -4,5 +4,35 @@
     "title": "01 - Agentic AI 时代的操作系统课：绪论 [2026 南京大学操作系统原理]",
     "updated": "2026-12-14T01:26:48+08:00",
     "corrected": false
+  },
+  "BV1KNPHzPEra": {
+    "folder": "02 - 应用视角的操作系统 [2026 南京大学操作系统原理]",
+    "title": "02 - 应用视角的操作系统 [2026 南京大学操作系统原理]",
+    "updated": "2026-12-14T02:37:23+08:00",
+    "corrected": false
+  },
+  "BV18fcozAEsy": {
+    "folder": "03 - 硬件视角的操作系统 [2026 南京大学操作系统原理]",
+    "title": "03 - 硬件视角的操作系统 [2026 南京大学操作系统原理]",
+    "updated": "2026-12-14T02:37:23+08:00",
+    "corrected": false
+  },
+  "BV1gEcmzzE4P": {
+    "folder": "04 (Aside) - LLM, Agents 和 Scaling Law [2026 南京大学操作系统原理]",
+    "title": "04 (Aside) - LLM, Agents 和 Scaling Law [2026 南京大学操作系统原理]",
+    "updated": "2026-12-14T02:37:23+08:00",
+    "corrected": false
+  },
+  "BV1N8w9zJENu": {
+    "folder": "05 - 程序和进程；fork, execve, exit [2026 南京大学操作系统原理]",
+    "title": "05 - 程序和进程；fork, execve, exit [2026 南京大学操作系统原理]",
+    "updated": "2026-12-14T02:37:23+08:00",
+    "corrected": false
+  },
+  "BV18nAjz9EcW": {
+    "folder": "06 - (入侵) 进程的地址空间；mmap, munmap, mprotect [2026 南京大学操作系统原理]",
+    "title": "06 - (入侵) 进程的地址空间；mmap, munmap, mprotect [2026 南京大学操作系统原理]",
+    "updated": "2026-12-14T02:37:23+08:00",
+    "corrected": false
   }
 }
