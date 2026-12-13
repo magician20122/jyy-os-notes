@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>25 - 文件系统 API (2)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        /* ── 西文自托管字体：CaskaydiaCove Nerd Font Mono（中文无字形，自动回落到下面的 Noto Serif SC） ── */
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/caskaydia-nfm-regular.woff2') format('woff2'); }
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 600; font-display: swap; src: url('fonts/caskaydia-nfm-semibold.woff2') format('woff2'); }
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/caskaydia-nfm-bold.woff2') format('woff2'); }
+
+        /* ── 基础重置 ── */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            color-scheme: light dark;
+            --bg-primary: #f7f7f8;
+            --bg-secondary: #ffffff;
+            --bg-card: #eef0f3;
+            --bg-code: #f2f3f5;
+            --text-primary: #1f2328;
+            --text-strong: #0f172a;
+            --text-secondary: #57606a;
+            --text-muted: #6e7781;
+            --text-inverse: #f0f6fc;
+            --accent: #2563eb;
+            --accent-glow: rgba(37, 99, 235, 0.08);
+            --heading-gradient: linear-gradient(135deg, #2563eb 0%, #7c3aed 50%, #db2777 100%);
+            --code-text: #6d28d9;
+            --border: #d9dce1;
+            --border-subtle: #e7e9ec;
+            --radius: 12px;
+            --shadow: 0 4px 24px rgba(15, 23, 42, 0.08);
+            --shadow-hover: 0 8px 32px rgba(15, 23, 42, 0.12);
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg-primary: #0d1117;
+                --bg-secondary: #161b22;
+                --bg-card: #21262d;
+                --bg-code: #161b22;
+                --text-primary: #e6edf3;
+                --text-strong: #f0f6fc;
+                --text-secondary: #b1bac4;
+                --text-muted: #8b949e;
+                --accent: #58a6ff;
+                --accent-glow: rgba(88, 166, 255, 0.15);
+                --heading-gradient: linear-gradient(135deg, #60a5fa 0%, #a78bfa 50%, #f472b6 100%);
+                --code-text: #c4b5fd;
+                --border: #30363d;
+                --border-subtle: #21262d;
+                --shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+                --shadow-hover: 0 8px 32px rgba(0, 0, 0, 0.5);
+            }
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: 'CaskaydiaCove NFM', 'Inter', 'Noto Serif SC', -apple-system, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.8;
+            font-size: 16px;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ── 文章容器 ── */
+        .book-content {
+            max-width: 780px;
+            margin: 0 auto;
+            padding: 60px 32px 120px;
+        }
+
+        /* ── 标题 ── */
+        h1 {
+            font-size: 2.2em;
+            font-weight: 700;
+            margin: 0 0 12px;
+            background: var(--heading-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: -0.02em;
+        }
+
+        h2 {
+            font-size: 1.5em;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin: 56px 0 20px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        h3 {
+            font-size: 1.2em;
+            font-weight: 600;
+            color: var(--accent);
+            margin: 36px 0 12px;
+        }
+
+        /* ── 段落与文字 ── */
+        p {
+            margin: 0 0 16px;
+            color: var(--text-primary);
+        }
+
+        strong {
+            color: var(--text-strong);
+            font-weight: 600;
+        }
+
+        em {
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+
+        a {
+            color: var(--accent);
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: border-color 0.2s;
+        }
+        a:hover {
+            border-bottom-color: var(--accent);
+        }
+
+        /* ── 引用 ── */
+        blockquote {
+            margin: 24px 0;
+            padding: 16px 20px;
+            background: var(--bg-secondary);
+            border-left: 3px solid var(--accent);
+            border-radius: 0 var(--radius) var(--radius) 0;
+            color: var(--text-secondary);
+        }
+        blockquote p { margin: 0; }
+
+        /* ── 列表 ── */
+        ul, ol {
+            margin: 12px 0 20px 24px;
+            color: var(--text-primary);
+        }
+        li {
+            margin: 6px 0;
+        }
+
+        /* ── 分割线 ── */
+        hr {
+            border: none;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--border), transparent);
+            margin: 48px 0;
+        }
+
+        /* ── 表格 ── */
+        table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            margin: 24px 0;
+            border-radius: var(--radius);
+            overflow: hidden;
+            box-shadow: var(--shadow);
+        }
+        thead {
+            background: var(--bg-card);
+        }
+        th {
+            padding: 12px 16px;
+            font-weight: 600;
+            text-align: left;
+            color: var(--accent);
+            font-size: 0.9em;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        td {
+            padding: 12px 16px;
+            border-top: 1px solid var(--border-subtle);
+        }
+        tbody tr {
+            background: var(--bg-secondary);
+            transition: background 0.15s;
+        }
+        tbody tr:hover {
+            background: var(--bg-card);
+        }
+
+        /* ── 代码 ── */
+        code {
+            font-family: 'CaskaydiaCove NFM', 'JetBrains Mono', monospace;
+            background: var(--bg-code);
+            padding: 2px 7px;
+            border-radius: 5px;
+            font-size: 0.88em;
+            color: var(--code-text);
+        }
+
+        pre {
+            margin: 20px 0;
+            padding: 20px 24px;
+            background: var(--bg-code);
+            border-radius: var(--radius);
+            overflow-x: auto;
+            border: 1px solid var(--border);
+        }
+        pre code {
+            background: none;
+            padding: 0;
+            font-size: 0.9em;
+            color: var(--text-primary);
+        }
+
+        /* ── 视频嵌入卡片 ── */
+        .video-card {
+            margin: 32px 0;
+            border-radius: var(--radius);
+            overflow: hidden;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .video-card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-hover);
+        }
+
+        .video-wrapper {
+            position: relative;
+            padding-bottom: 56.25%; /* 16:9 */
+            height: 0;
+            overflow: hidden;
+        }
+        .video-wrapper iframe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .video-card img {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .video-caption {
+            padding: 12px 16px;
+            font-size: 0.88em;
+            color: var(--text-secondary);
+            text-align: center;
+            line-height: 1.6;
+            margin: 0;
+        }
+        .video-caption a {
+            color: var(--accent);
+        }
+
+        .video-card.fallback {
+            padding: 20px;
+            text-align: center;
+        }
+
+        /* ── Lightbox：截图点击放大 ── */
+        .screenshot-card img { cursor: zoom-in; transition: opacity 0.15s; }
+        .screenshot-card img:hover { opacity: 0.9; }
+        .lightbox {
+            position: fixed; inset: 0; z-index: 999;
+            display: none; align-items: center; justify-content: center;
+            background: rgba(5, 5, 8, 0.92); backdrop-filter: blur(4px);
+            cursor: zoom-out; padding: 24px;
+        }
+        .lightbox.open { display: flex; }
+        .lightbox img {
+            max-width: 96vw; max-height: 90vh;
+            border-radius: 8px; box-shadow: 0 12px 60px rgba(0,0,0,0.7);
+        }
+        .lightbox-caption {
+            position: absolute; bottom: 14px; left: 0; right: 0;
+            text-align: center; color: var(--text-inverse); font-size: 0.85em;
+        }
+
+        /* ── 顶部信息栏 ── */
+        .book-content > blockquote:first-of-type {
+            background: var(--accent-glow);
+            border-left-color: var(--accent);
+            border-radius: var(--radius);
+            margin-bottom: 32px;
+        }
+
+        /* ── 图表居中 ── */
+        .mermaid {
+            display: flex;
+            justify-content: center;
+            margin: 32px 0;
+            overflow-x: auto;
+        }
+
+        /* ── 滚动条 ── */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+        /* ── 响应式 ── */
+        @media (max-width: 640px) {
+            .book-content { padding: 32px 16px 80px; }
+            h1 { font-size: 1.7em; }
+            h2 { font-size: 1.3em; }
+        }
+    </style>
+</head>
+<body>
+    <article class="book-content">
+        <h1 id="25-api-2">25 - 文件系统 API (2)</h1>
+<ul>
+<li><strong>课程</strong>：南京大学《操作系统原理》2026 春季学期</li>
+<li><strong>讲师</strong>：蒋炎岩 (jyy)</li>
+<li><strong>课程主页</strong>：<a href="https://jyywiki.cn/OS/2026/">https://jyywiki.cn/OS/2026/</a></li>
+<li><strong>官方讲义</strong>：<a href="https://jyywiki.cn/OS/2026/lect25.md">https://jyywiki.cn/OS/2026/lect25.md</a></li>
+<li><strong>原视频</strong>：<a href="https://www.bilibili.com/video/BV12gVs6SExQ/">https://www.bilibili.com/video/BV12gVs6SExQ/</a></li>
+<li><strong>版权声明</strong>：CC BY-NC 4.0，署名归南京大学蒋炎岩</li>
+</ul>
+<h2 id="_1">目录</h2>
+<ol>
+<li><a href="#_2">一、回顾与问题：把文件系统视为数据结构</a></li>
+<li><a href="#inotify-ebpf">二、监控：从 <code>inotify</code> 到 eBPF 与即时系统</a></li>
+<li><a href="#git-btrfs">三、快照：持久化数据结构与 Git / Btrfs</a></li>
+<li><a href="#overlayfs">四、覆盖：OverlayFS 与容器分层</a></li>
+<li><a href="#fuse">五、终极的虚拟化：用户态文件系统（FUSE）</a></li>
+<li><a href="#_3">六、小结：摆脱块设备思维，释放系统机制的想象力</a></li>
+<li><a href="#_4">附：官方参考与延伸阅读</a></li>
+</ol>
+<h2 id="_2">一、回顾与问题：把文件系统视为数据结构</h2>
+<p><em>(参考时间: 00:00:00)</em></p>
+<p>上一讲我们讨论了文件系统中“增删改查（CRUD）”这一部分的 API。大家在日常使用电脑时早已十分熟练：在 Windows 资源管理器中右键新建目录、编辑文本文件，对应的就是操作系统中 <code>mkdir</code>、<code>rmdir</code>、<code>getdents</code> 等基础操作；更进一步，我们还看到了 <code>link</code> 与 <code>symlink</code>（硬链接与符号链接）机制——既可以给同一个文件建立两份指向完全相同内容的目录项，改一处另一处同步生效，也可以创建类似快捷方式的符号链接。此外，文件还带有丰富的元数据：从 UNIX 默认的 <code>mode</code>（读、写、执行权限），到 Windows FAT 文件系统中的各类属性，再到支持把任意键值对（key-value）直接附着在文件上携带流转的扩展属性（Extended Attributes, <code>xattr</code>）与 ACL。</p>
+<p>不过，这些都还只是面向单个文件或目录的“简单一小步操作”。当然，我们完全可以写一个应用程序去管理成千上万个这样的文件；但操作系统所能做的事情远不止于此。上一讲中已经出现过一个颇具启发性的<strong>文件系统级 API</strong>——<code>mount</code>（挂载）。它允许我们将一个块设备（抽象为字节序列），甚至文件系统里的某个普通文件（通过回环设备），把其上的整个文件系统直接挂载到当前目录树中，凭空“长出”一整棵子树。</p>
+<p>今天，我们回到一个最根本的视角：<strong>文件系统本质上是一个数据结构——一个抽象数据类型（Abstract Data Type, ADT）。</strong></p>
+<p>既然文件系统是数据结构，理论上我们就可以在这个数据结构上定义各种远超普通增删改查的高级操作。回顾一下算法与数据结构课上见过的两类经典技巧：</p>
+<ol>
+<li><strong>持久化数据结构（Persistent Data Structure）</strong>：只要底层支持“随机读 + 仅追加写（Random Read + Append-only Write）”，就能把历史上的每一个版本完整保存下来，支持随时回溯到过去任意时间点的快照。</li>
+<li><strong>集合与区间的全局操作（Lazy Tag 思想）</strong>：假设你要维护一个整数集合 ${3, 5, 10}$，现在需要支持“对集合中所有元素同时加 $10$”。朴素的做法是遍历全部元素修改为 ${13, 15, 20}$；但另一种更巧妙的做法是只在数据结构旁边悄悄记下一个“全局 $+10$”的标记（Lazy Flag）：查询 $5$ 时加上标记返回 $15$；若要向集合插入新元素 $9$，只需实际存入 $-1$，取出时加上 $+10$ 恰好得到 $9$。在数组中对整个区间加值而不破坏优秀的时间复杂度，依靠的也是这类精巧的语义设计。</li>
+</ol>
+<p>数据结构里既然能玩出这么多花样，凭什么文件系统不能？基于这一思路，本讲围绕文件系统的四大高级机制展开：</p>
+<ul>
+<li><strong>监控（Monitoring）</strong>：无需暴力遍历，在文件变化时主动通知应用；</li>
+<li><strong>快照（Snapshot）</strong>：用持久化数据结构的思想管理历史状态（Git 与 Btrfs）；</li>
+<li><strong>覆盖（Overlay）</strong>：把多个目录“拼凑”成虚拟视图（OverlayFS 与 Docker 分层）；</li>
+<li><strong>终极虚拟化（FUSE）</strong>：既然文件系统就是数据结构，干脆直接在用户态用代码实现任意行为。</li>
+</ul>
+<hr />
+<h2 id="inotify-ebpf">二、监控：从 <code>inotify</code> 到 eBPF 与即时系统</h2>
+<h3 id="21">2.1 “监控”的需求与暴力轮询的困境</h3>
+<p><em>(参考时间: 00:04:06)</em></p>
+<p>先来看一个非常实际的需求：<strong>当文件系统发生变化时通知我，最好能明确告诉我究竟是哪个文件变了。</strong></p>
+<p>做过 Web 开发（无论是前端还是后端）的同学对此一定不陌生。以调试模式（Debug Mode）启动后端服务器（例如 Flask 或大家实验中的 <code>httpd</code>）时，假定 <code>a.py</code> 中把 <code>/hello</code> 路由到了某个处理函数，程序运行后代码就已经加载进进程地址空间。如果你此时修改了 <code>a.py</code>，如果不重启，进程内存里运行的仍然是旧逻辑；因此框架需要监控文件变动并自动触发热重载（Reload）——创建新进程、杀掉旧进程。在现代前端框架如 Next.js 中，热重载做得更加极致：你在编辑器里修改一个 CSS 样式并按下保存的瞬间，旁边的浏览器页面就会立刻刷新；如果让 Coding Agent 在旁修改前端样式，你甚至能亲眼看着页面随着 Agent 的每一次保存一点一点实时演化出想要的界面。</p>
+<p>其实，哪怕操作系统不提供任何专门的监控 API，仅凭已有的 CRUD 操作原则上也能实现这一功能。比如下面这行利用 <code>bash</code> 进程替换（Process Substitution）和 <code>stat</code> 编写的 Shell 脚本：</p>
+<div class="highlight"><pre><span></span><code>diff<span class="w"> </span>&lt;<span class="o">(</span>stat<span class="w"> </span>-c<span class="w"> </span><span class="s1">'%n %y'</span><span class="w"> </span>**<span class="o">)</span><span class="w"> </span>&lt;<span class="o">(</span>sleep<span class="w"> </span><span class="m">2</span><span class="p">;</span><span class="w"> </span>date<span class="w"> </span>&gt;<span class="w"> </span>a.txt<span class="p">;</span><span class="w"> </span>stat<span class="w"> </span>-c<span class="w"> </span><span class="s1">'%n %y'</span><span class="w"> </span>**<span class="o">)</span>
+</code></pre></div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_06_03.avif" alt="使用 stat 与 diff 实现文件变更轮询的命令演示" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 使用 stat 与 diff 实现文件变更轮询的命令演示<br><a href="https://www.bilibili.com/video/BV12gVs6SExQ/?t=363" target="_blank" rel="noopener">回到原视频 (00:06:03)</a></p>
+</div>
+
+<p>这段命令的含义非常直观：</p>
+<ul>
+<li><code>&lt;(...)</code> 会把括号内任意命令的标准输出虚拟成一个“文件”，喂给需要两个文件参数的 <code>diff</code> 命令；</li>
+<li><code>stat -c '%n %y' **</code> 会输出当前目录及各级子目录下所有文件（需在 <code>bash</code> 中启用 <code>globstar</code> 特性支持 <code>**</code>）的文件名（<code>%n</code>）和最后修改时间（<code>%y</code>）；</li>
+<li>中间休眠 2 秒并往 <code>a.txt</code> 写入新内容，再执行一次 <code>stat</code> 并作 <code>diff</code>。如果期间没有任何文件改动，<code>diff</code> 返回空；一旦有修改，<code>diff</code> 就会精确指出发生变化的条目。</li>
+</ul>
+<p>既然如此，为什么还需要操作系统提供专门的机制？试想，如果目录中存在<strong>几百万个文件</strong>，每次轮询都要发起几百万次文件元数据查询。尽管现代操作系统会把热点文件和目录项缓存在内核内存中（Page Cache / Dentry Cache），日常小规模项目的轮询性能还不至于太难看；可一旦数据量膨胀到百万级，或者面对的是像上节课演示的光盘（转起来有秒级延迟）、U 盘这类慢速存储设备，暴力遍历就变得完全不可接受。在数据结构的设计理念中，支持 $O(d)$ 复杂度的修改与通知（Notify）才是正道。</p>
+<h3 id="22-inotify-python-watchdog">2.2 <code>inotify</code> 与 Python <code>watchdog</code></h3>
+<p><em>(参考时间: 00:08:51)</em></p>
+<p>现代操作系统充分考虑了这类需求。在 Linux 中，查看 <code>man 7 inotify</code> 就能看到内核专门提供的文件系统事件监控机制。这里讲师演示了直接让 Coding Agent 阅读手册并提取核心用法，其核心 API 极其简洁：</p>
+<div class="highlight"><pre><span></span><code><span class="kt">int</span><span class="w"> </span><span class="nf">inotify_init</span><span class="p">(</span><span class="kt">void</span><span class="p">);</span><span class="w">  </span><span class="c1">// 返回一个文件描述符 fd</span>
+<span class="kt">int</span><span class="w"> </span><span class="nf">inotify_add_watch</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">fd</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">pathname</span><span class="p">,</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">mask</span><span class="p">);</span>
+<span class="kt">int</span><span class="w"> </span><span class="nf">inotify_rm_watch</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">fd</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">wd</span><span class="p">);</span>
+</code></pre></div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_09_30.avif" alt="使用编程助手查询并解析 inotify(7) 手册页面" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 使用编程助手查询并解析 inotify(7) 手册页面<br><a href="https://www.bilibili.com/video/BV12gVs6SExQ/?t=570" target="_blank" rel="noopener">回到原视频 (00:09:30)</a></p>
+</div>
+
+<p>需要注意 Linux 设计中的一个一贯哲学：<strong>一切（尽可能）皆文件描述符。</strong> <code>inotify_init()</code> 返回的也是一个 <code>fd</code>。这意味着你可以像监听网络套接字或管道一样，用 <code>epoll</code> 或 <code>select</code> 同时监听多个 <code>inotify</code> 实例；一旦关心的数据结构事件发生，内核就会向该 <code>fd</code> 写入事件结构体。不过要注意，<code>inotify_add_watch</code> <strong>默认是不递归的（non-recursive）</strong>，监听整棵目录树需要手动为子目录逐一注册 watch。</p>
+<p><code>inotify</code> 在日常系统中无处不在：</p>
+<ul>
+<li><strong>文件管理器自动刷新</strong>：即使有人通过 SSH 连上你的机器，在终端里对桌面路径执行 <code>touch</code>，图形界面的文件管理器也能立刻刷新显示；</li>
+<li><strong>编辑器自动重载</strong>：VS Code 等编辑器借助它感知磁盘上的外部文件修改；</li>
+<li><strong><code>systemd</code> 与 <code>tail -f</code></strong>：<code>systemd</code> 监控单元文件（unit files）变动，<code>tail -f</code> 阻塞等待文件新内容写入。</li>
+</ul>
+<p>在 Python 生态中，<a href="https://github.com/gorakhargosh/watchdog"><code>watchdog</code></a> 库对底层的 <code>inotify</code>（Linux）、<code>FSEvents</code>（macOS）等平台接口做了良好的跨平台封装，同时也提供基于轮询的退化实现（<code>PollingObserver</code>）：</p>
+<div class="highlight"><pre><span></span><code><span class="n">observer</span> <span class="o">=</span> <span class="n">Observer</span><span class="p">()</span>  <span class="c1"># 若只有 CRUD API，则退化为 PollingObserver()</span>
+<span class="n">observer</span><span class="o">.</span><span class="n">schedule</span><span class="p">(</span><span class="n">event_handler</span><span class="p">,</span> <span class="s2">"."</span><span class="p">,</span> <span class="n">recursive</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">observer</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
+</code></pre></div>
+
+<p>课堂上用 <code>tmux</code> 分屏演示了 Vibe Coding 写出的 <code>watchdog</code> 监听脚本：左侧运行监听程序，右侧在当前目录新建子目录并执行 <code>touch a.txt</code>。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_11_51.avif" alt="tmux 分屏演示 Python watchdog 监听文件创建与目录修改事件" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 tmux 分屏演示 Python watchdog 监听文件创建与目录修改事件<br><a href="https://www.bilibili.com/video/BV12gVs6SExQ/?t=711" target="_blank" rel="noopener">回到原视频 (00:11:51)</a></p>
+</div>
+
+<p>观察左侧输出的事件流，会发现一个常被忽略的底层细节：当你执行 <code>touch a.txt</code> 时，触发的事件不止 <code>created a.txt</code>，同时还会触发<strong>当前目录自身的 <code>modified</code> 事件</strong>——因为目录本质上也是一个存储目录项列表的文件，新增文件改变了目录内容。此时一个自然的问题是：如果在多层嵌套目录 <code>t/1/2/</code> 下创建 <code>a.txt</code>，父目录的修改时间会一路向上冒泡传导到 <code>t/1</code> 和 <code>t</code> 吗？实测证明<strong>不会</strong>——只有直接父目录 <code>t/1/2</code> 的修改时间（mtime）和事件被更新，更上层的目录保持不变。同学们课后也可以让 AI 分别用 <code>strace</code> 对比 <code>Observer()</code> 与 <code>PollingObserver()</code> 的系统调用序列，直观感受事件驱动与轮询的本质差异。</p>
+<h3 id="23-straceinotify-ebpf">2.3 从 <code>strace</code>/<code>inotify</code> 到可编程探针：eBPF</h3>
+<p><em>(参考时间: 00:13:36)</em></p>
+<p>写完 <code>watchdog</code>，我们不妨把格局再放大一些。还记得前几节课展示过的酷炫小工具吗？在终端里实时显示当前系统中所有进程对块设备发起的读、写以及粉红色的落盘同步（<code>sync</code>）操作柱状图——其背后的脚本就是 <code>bio-trace.bt</code>（基于 <code>bpftrace</code>）。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_13_55.avif" alt="终端实时可视化进程块设备读、写与同步（sync）I/O 操作" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 终端实时可视化进程块设备读、写与同步（sync）I/O 操作<br><a href="https://www.bilibili.com/video/BV12gVs6SExQ/?t=835" target="_blank" rel="noopener">回到原视频 (00:13:55)</a></p>
+</div>
+
+<p>仔细想想，<code>inotify</code> 监控的是目录和文件的变化；可实际上，我们真正想监控的往往不只是文件，而是<strong>整个操作系统在运行过程中各种内部状态的变化</strong>。因为回到本课程贯穿始终的核心世界观——<strong>Everything is a state machine（一切皆状态机）</strong>。</p>
+<p>回想大家亲手写过的 NEMU 模拟器：操作系统不过是一段直接运行在硬件（或 NEMU）上的 C 代码，执行过程中无非就是函数调用、结构体字段读写。从这个角度来看：</p>
+<ul>
+<li><code>strace</code> 提取程序发起了哪些系统调用；</li>
+<li><code>ltrace</code> 提取程序调用了哪些动态库函数；</li>
+<li><code>inotify</code> 本质上相当于一个全局的、专门针对 <code>open</code> / <code>close</code> / <code>modify</code> 等文件系统系统调用的 <code>strace</code>。</li>
+</ul>
+<p>它们的本质一模一样：<strong>从操作系统内核的执行状态中提取信息。</strong></p>
+<p>既然以前我们能用 <code>LD_PRELOAD</code> 劫持（Hook）用户态的 <code>malloc</code>、<code>free</code>、<code>printf</code> 甚至时间函数做出“变速齿轮”，那么我们为什么不能自己写一段代码，直接插入到操作系统内核的各个关键位置（Hook Points / Probes）？每当内核调用某个函数或到达某个检查点时，自动执行这段代码，拿到函数标识与参数，把信息写入队列传回用户态——果真如此，你甚至理论上不需要内核专门为你写死一个 <code>inotify</code> 系统调用了！</p>
+<p><strong>恭喜你，你刚刚重新发明了如今极其火热的 eBPF（Extended Berkeley Packet Filter）！</strong></p>
+<h4 id="packet-filter">为什么名字里带着“Packet Filter”？</h4>
+<p>eBPF 的名字暴露了它的起源——网络子系统。网络设备是计算机系统中速度最快的 I/O 设备之一。讲师提到一个对比：块设备还可以用 <code>read</code>/<code>write</code> 甚至 <code>mmap</code> 访问，但这些方式面对现代网卡通通失灵。数据中心一台服务器的网卡带宽动辄几百 Gbps，在上面看包计数器（packet count）时，甚至会觉得 64 位整数都在飞速逼近溢出；海量网络包产生的中断需要几十个 CPU 核心共同响应才接得住。（顺带一提，如今的高速存储设备也越发“活成了网卡的样子”，Linux 于是推出了基于环形缓冲区 Ring Buffer 设计的异步 I/O 接口 <code>io_uring</code>。）</p>
+<p>在如此高的吞吐下，假定你要在防火墙里丢弃来自某段 IP 地址的所有数据包。如果把每个包都拷贝到用户空间，由用户态程序判断后再通知内核丢弃，<strong>上下文切换（Context Switch）的开销将彻底拖垮性能</strong>。最自然的解决方案就是：把一小段过滤逻辑直接注入内核，内核每收到一个包就在原地跑一下这段代码，当场决定放行还是丢弃。将这一思想从网络包过滤推广到内核任意函数入口、跟踪点（Tracepoint），就诞生了今天的 eBPF。</p>
+<h4 id="ebpf">eBPF 虚拟机架构与安全机制</h4>
+<p>eBPF 本质上是一个嵌入在内核中的轻量级“只读”虚拟机（概念上就像大家写的 NEMU 迷你指令集），其核心设计如下：</p>
+<div class="highlight"><pre><span></span><code>graph TD
+    A["用户态编写 eBPF C 代码"] --&gt; B["编译为 eBPF 字节码"]
+    B --&gt; C["通过 bpf() 系统调用注入内核"]
+    C --&gt; D{"内核 Verifier 静态校验"}
+    D -- "存在无界循环 / 越界访问" --&gt; E["拒绝加载"]
+    D -- "通过: 确保 Bounded Execution" --&gt; F["JIT 编译器优化为本地机器指令"]
+    F --&gt; G["挂载到 Tracepoint / Kprobe 等 Hook Point"]
+    G --&gt; H["内核事件触发探针: r1 指向 Context"]
+    H --&gt; I["BPF_CALL 调用受控 Helper 与 BPF Map"]
+    I --&gt; J["写入 Ring Buffer / Map 供用户态读取"]
+</code></pre></div>
+
+<ul>
+<li><strong>RISC-like 指令集与寄存器</strong>：共有 <code>r0</code>–<code>r10</code> 共 11 个寄存器。在探针（Probe）入口执行时，<code>r0</code> 用于返回值，<code>r1</code> 指向包含上下文信息（如参数、状态）的 <code>context</code> 结构体。虽然概念上是虚拟机，但最终会经过内核 JIT 编译器直接翻译成当前 CPU 体系结构的本地机器指令以保证极高性能。</li>
+<li><strong>受控的副作用（<code>BPF_CALL &lt;helper&gt;</code>）</strong>：eBPF 程序不能随便读写内核内存或直接调用任意内核函数，只能通过专用指令 <code>BPF_CALL</code> 调用内核暴露的有限辅助函数（Helper），例如 <code>bpf_get_current_pid_tgid()</code> 获取当前进程/线程 ID，或者 <code>bpf_map_lookup_elem()</code> 操作内核预实现的 <strong>BPF Map</strong>。由于安全限制，你无法在 eBPF 里手写链表或红黑树，必须借助 BPF Map 来统计和存储数据。</li>
+<li><strong>严格的验证器（Verifier）</strong>：内核在加载字节码时执行严苛的静态检查，只允许<strong>有界执行（Bounded Execution）</strong>——如果存在无界循环或潜在的非法内存解引用，Verifier 会直接拒绝加载。</li>
+<li><strong>Verifier 与编译器的真实 Bug</strong>：再严格的基础设施也难免有虫子。讲师分享了自己和学生在生产环境中踩到的真实案例（详见文末学生博客）：他们在 eBPF 程序里写了一个 <code>printf</code> 调试输出，仅仅在它前面加了一段循环，结果那个按照程序语义<strong>百分之百应该被执行</strong>的 <code>printf</code> 竟然凭空消失了——被优化编译器误判为死代码给“优化掉（optimized out）”了！</li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_21_25.avif" alt="bio-trace.bt 中基于 tracepoint 的 eBPF 监控程序代码" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 bio-trace.bt 中基于 tracepoint 的 eBPF 监控程序代码<br><a href="https://www.bilibili.com/video/BV12gVs6SExQ/?t=1285" target="_blank" rel="noopener">回到原视频 (00:21:25)</a></p>
+</div>
+
+<p>回过头再看 <code>bio-trace.bt</code>，它挂在内核暴露的 <code>tracepoint:block:block_rq_insert</code> 等跟踪点上，把事件打印到缓冲区再送回用户态展示。你可以让 AI 列出 Linux 内核暴露的全部 <code>tracepoint</code>，然后充分发挥想象力——比如讲师提到的一个“天马行空”的案例：Vibe Code 一个 eBPF 程序捕获所有键盘按键和鼠标移动，再结合 <code>execve</code> 系统调用追踪以及 Vim 编辑器 Buffer 随时间演化的快照，全部喂给大语言模型，让模型逐帧点评你的操作：“刚才那步编辑你本可以按更少的键完成”。虽然这是个极度“自虐”、心智负担极高的学习辅助工具，但在 eBPF 的加持下，实现它几乎毫不费力。</p>
+<h3 id="24-specification-is-all-you-need">2.4 反思：当“规范即一切”（Specification is all you need）</h3>
+<p><em>(参考时间: 00:25:38)</em></p>
+<p>讲完 <code>inotify</code> 和 eBPF，讲师现场做了一个极具启发性的演示：打开 AI 助手（课上使用了一个轻量 Flash 模型，讲义中亦演示了 <code>deepseek-v4-pro (high)</code>，一次对话成本仅 ¥0.72），<strong>假装自己对 <code>inotify</code> 和 eBPF 一无所知</strong>，只给出前面那个极其低效但行为语义完全正确的 Shell 原型：</p>
+<blockquote>
+<p>“我想要等价于 <code>diff &lt;(stat -c '%n %y' **) &lt;(sleep 2; date &gt; a.txt; stat -c '%n %y' **)</code> 的功能。在允许使用任意 Linux 机制的前提下，有没有高效的实现方法？”</p>
+</blockquote>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_27_16.avif" alt="AI 模型针对文件监控需求给出的机制演进建议" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 AI 模型针对文件监控需求给出的机制演进建议<br><a href="https://www.bilibili.com/video/BV12gVs6SExQ/?t=1636" target="_blank" rel="noopener">回到原视频 (00:27:16)</a></p>
+</div>
+
+<p>模型迅速列出了方案演进：先指出轮询（Polling）的局限，紧接着给出 <code>inotify</code> 和可监控整个挂载文件系统的 <code>fanotify</code>；只要再多追问一句或让它深入思考（think hard），它也能顺理成章地祭出 eBPF 这类“大杀器”。</p>
+<p>这呼应了讲师此前展示过的招聘要求：<strong>关键不在于你背下了多少库和 API，而在于你具备在陌生领域解决问题的能力。</strong> 过去，一名 Web 后端工程师需要记忆大量框架、系统调用和底层库；而在今天这个大模型时代，<strong>机制与策略彻底分离</strong>，出现了前所未有的机遇：</p>
+<blockquote>
+<p><strong>Specification is all you need!（你只需要清晰定义规范！）</strong></p>
+</blockquote>
+<p>你依然需要保持对计算机系统底层原语的高度敏感（knowledgeable），知道哪些能力是系统能做到的、哪些原语可以组合。在此基础上，你只需要能用最简单甚至性能奇烂无比的代码，写出一个<strong>功能正确（Correct）的原型或规范</strong>，然后对 AI 说：“这就是我想要的语义，请帮我借用操作系统底层机制写出高效实现。”当然，你仍需掌握软件工程方法、测试与质量保障手段，防止 AI 出现幻觉，并在它出幻觉时能把系统拉回正轨——一旦具备这种能力，你的工程生产力就会瞬间暴涨。</p>
+<p>讲师还分享了前一天刚读到的 Ion Stoica 等人发布的新论文：<a href="https://arxiv.org/abs/2605.24096"><em>The time is here for just-in-time systems: challenges and opportunities</em></a>。论文提出：有了基于 LLM 的 Coding Agent，我们可以走向 <strong>Just-in-Time Systems（即时系统）</strong>——不再预先分发一套通用却臃肿的软件，而是根据目标机器的操作系统环境、具体工作负载（Workload）和系统性质，<strong>从零实时合成并持续特化整个系统</strong>。沿着这个思路再推进一步：如果未来有一天你对当前操作系统提供的 API 不满意，或许只需向系统诉说应用层需求，AI 就能在运行时（on-the-fly）直接修改并重编译操作系统内核来高效满足你——在百万上下文大模型的时代，由 Agent 自己提议测试、自己验证并把内核改对，已经不再是天方夜谭。</p>
+<hr />
+<h2 id="git-btrfs">三、快照：持久化数据结构与 Git / Btrfs</h2>
+<p><em>(参考时间: 00:31:23)</em></p>
+<p>监控之外，文件系统另一个极其重要的需求是<strong>快照（Snapshot）</strong>。</p>
+<p>回到开篇的公式：<strong>随机读（Random Read） + 仅追加写（Append-only Write） = 持久化数据结构（Persistent Data Structure）</strong>。假设我们有一棵二叉树处于版本 <code>V0</code>，现在要往其中插入一个新节点，如何既得到新版本 <code>V1</code>，又不破坏 <code>V0</code>？非常简单：所有未发生修改的子树维持原指针不动，仅将<strong>从根节点到新插入节点这条路径上的所有节点</strong>重新拷贝一份并连好指针，标记为 <code>V1</code> 即可。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_31_50.avif" alt="持久化二叉树通过路径拷贝同时保留 V0 与 V1 历史版本" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 持久化二叉树通过路径拷贝同时保留 V0 与 V1 历史版本<br><a href="https://www.bilibili.com/video/BV12gVs6SExQ/?t=1910" target="_blank" rel="noopener">回到原视频 (00:31:50)</a></p>
+</div>
+
+<p>这样一来，<code>V0</code> 和 <code>V1</code> 两个版本（乃至历史上所有的版本）就全部以极低的空间代价同时保留了下来。而在我们日常使用的工具中，就有一位从本学期第一节课起大家就在用、却往往知其然不知其所以然的典型代表——<strong>Git</strong>。</p>
+<h3 id="31-git-gitobjects">3.1 Git 的本质与三大对象（<code>.git/objects/</code>）</h3>
+<p><em>(参考时间: 00:32:23)</em></p>
+<p>讲师顺带吐槽了今年研究生复试时令他“雷倒”的一幕：面试每位同学时他都会问“什么是 Git”，结果有摇头说不知道的，有回答“从网上下载代码的工具”的，甚至没有一个同学能清晰说出 <code>git rebase</code> 究竟在做什么，更很少有人点出“快照”与“持久化数据结构”。因此，今天有必要彻底把 Git 的黑盒拆开。</p>
+<p>在课堂终端演示中，讲师现场初始化了一个全新的 Git 仓库，删掉 <code>.git/hooks/</code> 下的示例脚本，确认一切都只是普通目录和文件——如果删掉 <code>.git</code>，所有版本历史也就随之消失。接着创建 <code>a.txt</code>（内容为 <code>hello</code>）并提交，再将其修改为 <code>hello world</code> 做第二次提交。此时查看 <code>.git/objects/</code>，会发现里面多出了不少以两位十六进制字符命名的子目录及文件。直接 <code>cat</code> 它们只能看到乱码，因为 Git 的对象是<strong>经过 zlib 压缩存储的</strong>。</p>
+<p>于是讲师直接让 AI 现写了一个小工具 <code>git-cat</code>（把路径作为参数解压并打印内容），然后用一条命令遍历当前仓库的所有对象：</p>
+<div class="highlight"><pre><span></span><code>ls<span class="w"> </span>.git/objects/*/*<span class="w"> </span><span class="p">|</span><span class="w"> </span>xargs<span class="w"> </span>./git-cat
+</code></pre></div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_36_56.avif" alt="使用自制 git-cat 工具查看 .git/objects/ 下的 blob、tree 与 commit 对象" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 使用自制 git-cat 工具查看 .git/objects/ 下的 blob、tree 与 commit 对象<br><a href="https://www.bilibili.com/video/BV12gVs6SExQ/?t=2216" target="_blank" rel="noopener">回到原视频 (00:36:56)</a></p>
+</div>
+
+<p>输出一目了然！Git 的持久化对象池（像极了上一讲介绍的 Nix Store）中只包含以下三类核心对象：</p>
+<ol>
+<li><strong><code>blob</code>（文件数据块）</strong>：格式为 <code>blob [length]\0[content]</code>。刚刚的 <code>hello</code> 和修改后的 <code>hello world</code> 作为两个独立的 <code>blob</code> 同时安安静静地躺在 <code>.git/objects/</code> 里。</li>
+<li><strong><code>tree</code>（目录树快照）</strong>：格式为 <code>[mode] [filename]\0[hash]...</code>。记录了类似 <code>100644 a.txt</code> 这样的文件权限（是否可执行等 <code>mode</code> 信息）以及文件名到对应 <code>blob</code> 或子 <code>tree</code> 哈希值的映射（其中哈希为二进制存储）。</li>
+<li><strong><code>commit</code>（提交节点）</strong>：纯文本格式，包含 <code>tree [hash]</code>、<code>parent [hash]...</code>、作者信息、时间戳以及提交说明（如 <code>add a.txt</code>、<code>modify a.txt</code>）。</li>
+</ol>
+<div class="highlight"><pre><span></span><code>graph LR
+    HEAD[".git/HEAD (ref: refs/heads/main)"] --&gt; Main["refs/heads/main (Commit Hash)"]
+    Main --&gt; C2["Commit 2 (modify a.txt)"]
+    C2 -- "parent" --&gt; C1["Commit 1 (add a.txt)"]
+    C2 -- "tree" --&gt; T2["Tree 2"]
+    C1 -- "tree" --&gt; T1["Tree 1"]
+    T2 -- "100644 a.txt" --&gt; B2["Blob 2 (hello world)"]
+    T1 -- "100644 a.txt" --&gt; B1["Blob 1 (hello)"]
+    Stash["refs/stash (Stash Commit)"] -- "parent 1" --&gt; C2
+    Stash -- "parent 2" --&gt; S0["Next Stash Commit"]
+</code></pre></div>
+
+<p>这种设计极其干净：<strong>所有历史对象只增不减（Append-only），只要不执行 <code>git gc</code> 清理垃圾，哪怕你误删了分支或者制造了没有任何引用的“孤儿 commit”，它的 <code>tree</code> 和 <code>blob</code> 依然全部留在文件系统里</strong>。除了 <code>git reset --hard</code> 会直接抹掉尚未提交的本地工作区改动外，其余历史状态都能通过 <code>git reflog</code> 完整捞回来！</p>
+<h3 id="32-head-stash">3.2 分支、<code>HEAD</code> 与 <code>Stash</code>：全是指针游戏</h3>
+<p><em>(参考时间: 00:38:50)</em></p>
+<p>理解了三大对象，Git 里剩下的概念几乎全都是<strong>用纯文本文件保存的指针</strong>：</p>
+<ul>
+<li><strong>分支（<code>refs/heads/[branch]</code>）</strong>：打开 <code>.git/refs/heads/master</code>（或 <code>main</code>），里面就是一个 40 位的十六进制 commit 哈希值。执行 <code>git checkout -b new</code> 时，<code>.git/objects/</code> 纹丝不动，只是在 <code>refs/heads/</code> 下多了一个名为 <code>new</code> 的文本文件，抄入相同的哈希值；当你在这个分支上执行 <code>git commit</code> 时，Git 生成新的 <code>blob</code>/<code>tree</code>/<code>commit</code> 对象，再把 <code>refs/heads/new</code> 文件里的哈希值向后挪一步。</li>
+<li><strong><code>HEAD</code> 是“指针的指针”</strong>：打开 <code>.git/HEAD</code>，内容通常是 <code>ref: refs/heads/main</code>，指向当前所在的分支指针（也可以直接写入某个 commit hash，即所谓 Detached HEAD 状态）。为了证明这里毫无魔法，讲师直接在 <code>.git/</code> 下“依葫芦画瓢”手动新建了一个名为 <code>TAIL</code> 的文本文件并写入早期某次提交的哈希值，紧接着执行 <code>git diff HEAD TAIL</code>——Git 立刻乖乖输出了两次提交之间的差异！</li>
+<li><strong><code>Stash</code>（工作区暂存栈）</strong>：当你开发到一半不想提交到分支、需要临时暂存修改时，可以执行 <code>git stash push</code>。用 <code>git-cat</code> 查看 <code>.git/refs/stash</code> 指向的对象，会发现它本质上也是一个普通的 <code>commit</code>（提交信息类似于 <code>WIP on ...</code>），唯一特别之处在于它有<strong>两个 <code>parent</code></strong>：一个指向当时的 <code>HEAD</code>，另一个指向下一条 stash 记录（<code>next stash</code>）。多个 <code>stash</code> 就这样用两个父指针串成了一个链式栈，自然支持 <code>push</code> 和 <code>pop</code>。</li>
+</ul>
+<p>借助 AI 读取 <code>.git/**/*</code>，你甚至可以直接让它把任意项目的对象池和引用关系渲染成 Mermaid 图或 SVG 结构图，彻底看清仓库里发生的一切。顺便一提，这位用极简文件系统对象和纯文本指针就解决分布式版本管理的作者，正是 Linux 之父 Linus Torvalds——从早年难用到令人崩溃的 SVN（Centralized <code>checkin</code>/<code>checkout</code>）时代走过来，Git 的出现彻底重塑了整个软件工程生态（针对大文件场景，后来也只需在其上叠加 Git LFS 等轻量扩展即可）。</p>
+<h3 id="33-mergecherry-pick-rebase">3.3 处理分叉的提交：Merge、Cherry-pick 与 Rebase</h3>
+<p><em>(参考时间: 00:45:04)</em></p>
+<p>既然分支可以自由创建，多人或跨设备协作时历史就不再是线性的。假设从共同祖先（Common Ancestor, <code>CA</code>）出发，本地开发了提交 <code>A -&gt; B</code>，而远端推进到了 <code>C -&gt; D</code>（这也正是大家平时拉取课程实验代码框架并同步更新时最常遇到的场景）。处理分叉主要有三种核心策略：</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_46_35.avif" alt="共同祖先（Common Ancestor）分叉后的 Merge 与 Rebase 演化示意图" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 共同祖先（Common Ancestor）分叉后的 Merge 与 Rebase 演化示意图<br><a href="https://www.bilibili.com/video/BV12gVs6SExQ/?t=2795" target="_blank" rel="noopener">回到原视频 (00:46:35)</a></p>
+</div>
+
+<ol>
+<li><strong>Fast-forward（快进）</strong>：如果本地根本没有独有的 <code>A</code> 和 <code>B</code>，那么远端 <code>C -&gt; D</code> 严格位于本地之后，Git 无需创建任何新对象，只需把本地分支指针直接向前滑到 <code>D</code> 即可。</li>
+<li><strong>Merge（三方合并）</strong>：当双方各自走远时，执行 <code>git merge</code> 会创建一个新的合并提交 <code>E</code>，它同时拥有 <code>B</code> 和 <code>D</code> 两个 <code>parent</code>（课堂上演示了用 <code>--no-ff</code> 强制生成合并提交，从 <code>git-cat</code> 输出中可以清楚看到两个 <code>parent</code> 字段）。计算内容时，无论 <code>CA</code> 到 <code>B</code> 或 <code>D</code> 中间经历了一百万个提交，Git 都会把中间过程展平，只对比<strong>共同祖先 <code>CA</code>、本地终点 <code>B</code> 和远端终点 <code>D</code></strong> 三棵树做三方合并。</li>
+<li><strong>Cherry-pick 与 Rebase（变基）</strong>：假设你在十年前 fork 了一份 Linux 内核，十年间上下游早已面目全非，全量 <code>merge</code> 绝无可能；此时上游修复了一个与你的改动互不冲突的安全补丁，你只想把那单个提交拉过来，就可以使用 <code>git cherry-pick</code>。把某次提交看作“前后两棵树的差异（diff 补丁）”，<code>cherry-pick</code> 就是把这份 diff 重新应用（<code>apply</code>）到当前位置。</li>
+</ol>
+<p>而 <strong><code>git rebase</code> 的底层原理，正是连续的 <code>cherry-pick</code></strong>：</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># 假设本地从 CA 分叉出了 A -&gt; B，远端推进到了 D</span>
+git<span class="w"> </span>reset<span class="w"> </span>--hard<span class="w"> </span>D
+git<span class="w"> </span>cherry-pick<span class="w"> </span>A<span class="w">   </span><span class="c1"># 等价于提取 diff(CA, A) 并 apply，生成新节点 A'</span>
+git<span class="w"> </span>cherry-pick<span class="w"> </span>B<span class="w">   </span><span class="c1"># 等价于提取 diff(A, B)  并 apply，生成新节点 B'</span>
+</code></pre></div>
+
+<div class="highlight"><pre><span></span><code>graph TD
+    subgraph Merge 策略
+        M_CA["CA"] --&gt; M_A["A"] --&gt; M_B["B"]
+        M_CA --&gt; M_C["C"] --&gt; M_D["D"]
+        M_B --&gt; M_E["E (Merge Commit)"]
+        M_D --&gt; M_E
+    end
+    subgraph Rebase 策略
+        R_CA["CA"] --&gt; R_C["C"] --&gt; R_D["D"]
+        R_D -. "cherry-pick diff(CA, A)" .-&gt; R_A["A'"]
+        R_A -. "cherry-pick diff(A, B)" .-&gt; R_B["B'"]
+    end
+</code></pre></div>
+
+<p>Rebase 制造了一种“虽然我们是并行开发的，但仿佛别人先做完了 <code>C -&gt; D</code>，我再在 <code>D</code> 之后接着写 <code>A' -&gt; B'</code>”的整洁线性假象，从而省去了一个 Merge Commit。但讲师郑重提醒：<strong>变基是一个非常危险的操作！</strong></p>
+<ul>
+<li>在无冲突（如修改不同文件）时，设为默认拉取策略很清爽；但只要 <code>cherry-pick</code> 序列中的某一步出现冲突，后面每一步接连 <code>apply</code> 都可能连环冲突，解决起来极度痛苦，此时基本应该果断放弃并退回 <code>merge</code>。</li>
+<li>更隐蔽的风险在于：即便自动 Rebase 一路绿灯通过，它也可能在代码里埋下<strong>逻辑冲突的定时炸弹</strong>。因此 Rebase 完成后，务必逐个检查 <code>A'</code>、<code>B'</code> 以及整体 diff，确认语义没有被自动合并篡改。讲到这里，你对 Git 的掌握其实已经超过了 90% 的日常使用者。</li>
+</ul>
+<h3 id="34-git-git-worktree">3.4 历史总在重演：从单线程 Git 到 <code>git worktree</code></h3>
+<p><em>(参考时间: 00:52:15)</em></p>
+<p>讲师在备课时惊奇地发现了一个跨越数十年的历史隐喻：</p>
+<p>还记得早期的 UNIX 吗？它最初只有单进程模型，每个进程内部一条执行流，彼此隔离；直到 <code>pthread</code> 把单进程拆成共享地址空间的多线程，才一举打开了“魔鬼的盒子”，逼着我们花好几节课去和并发 Bug 斗智斗勇。<strong>Git 其实也是一样——它最初是严格为“单线程开发者”设计的</strong>：一个工作区（Working Directory）、一个 <code>HEAD</code> 指针、一套线性的 commit 与 stash 操作。</p>
+<p>一旦你被迫在同一个仓库上开启“多线程并发”工作流，痛苦就来了：你正在一个分支上改代码改到一半（没法提交），老板忽然来电让你立刻切到另一个分支修高危漏洞——你只好 <code>git stash</code>，切换分支开工；修到一半老板又打来第二个电话插队更高优先级 Bug，你只好再次 <code>git stash</code>……陷入绝望的 <strong><code>git stash</code> 地狱</strong>。好在出于起码的人道主义，人类老板一般不会同时催你干三件以上的事，两个 stash 勉强还能应付。</p>
+<p>但在 <strong>Agentic AI 时代（Agent Swarm 与 Test-time Scaling）</strong>，情况彻底变了：你往往需要在同一台机器、同一个代码仓库上同时派出十几个 Coding Agent 并行干活！虽然可以把整个仓库物理拷贝好多份，但从 2015 年（Git 2.5）起，Git 本身就已经提供了一个更优雅的官方答案——<strong><code>git worktree</code></strong>。</p>
+<p>既然底层是持久化数据结构（历史对象不可变），<strong>复制一棵树的逻辑视图根本没有任何存储代价</strong>——只需要另建一个目录，把指针指回同一个对象库即可！讲师现场演示了 <code>git worktree add ../hotfix</code>：进入 <code>../hotfix</code> 查看其中的 <code>.git</code>，会发现它<strong>不再是一个目录</strong>，而是一个纯文本指针文件：</p>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>worktree<span class="w"> </span>add<span class="w"> </span>../hotfix
+cat<span class="w"> </span>../hotfix/.git
+<span class="c1"># 输出类似: gitdir: .../.git/worktrees/hotfix</span>
+</code></pre></div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_56_40.avif" alt="使用 git worktree add 创建工作树并查看其 .git 指针文件" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 使用 git worktree add 创建工作树并查看其 .git 指针文件<br><a href="https://www.bilibili.com/video/BV12gVs6SExQ/?t=3400" target="_blank" rel="noopener">回到原视频 (00:56:40)</a></p>
+</div>
+
+<p>顺着这个路径查看 <code>.git/worktrees/hotfix</code>，里面根本没有 <code>objects/</code> 目录，只有一套独立的 <code>HEAD</code>、索引等轻量级指针！在今天的 Agent Swarm 工作流中，<code>git worktree</code> 已成为绝对刚需：让每个 Sub-agent 在各自独立干净的 worktree 分支上并行探索和提交，最后由主 Agent 统一合并验证——SICP 里学过的函数式编程与不可变数据结构的含金量，直到今天还在不断上升！</p>
+<h3 id="35-btrfs">3.5 文件系统级的持久化快照：Btrfs</h3>
+<p><em>(参考时间: 00:58:22)</em></p>
+<p>顺着 Git 的思路再往前走一步：既然持久化数据结构这么好用，为什么不干脆直接用持久化数据结构来实现整个文件系统呢？</p>
+<p>“你能想到的事情，世界上一定已经有人实现过了。”这就是 <strong>Btrfs（B-tree File System）</strong>。它把块设备上的所有数据、目录树和卷全部组织成以写时复制（Copy-on-Write, CoW）和仅追加方式维护的多叉 B-tree（例如扇出极大的 4096 叉树，从而把索引树深度压得非常浅）。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_59_10.avif" alt="Btrfs 基于写时复制（CoW）B-tree 的快照机制示意图" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Btrfs 基于写时复制（CoW）B-tree 的快照机制示意图<br><a href="https://www.bilibili.com/video/BV12gVs6SExQ/?t=3550" target="_blank" rel="noopener">回到原视频 (00:59:10)</a></p>
+</div>
+
+<p>Git 依托下层文件系统把对象丢进 <code>.git/objects/</code>，而 Btrfs 则是从裸块设备开始亲手搭起持久化数据结构。因此，在 Btrfs 上创建整棵文件系统的快照几乎没有任何开销，只需一个 <code>ioctl</code> 系统调用即可瞬间给当前根指针起个名字冻结下来：</p>
+<div class="highlight"><pre><span></span><code><span class="n">ioctl</span><span class="p">(</span><span class="n">fd</span><span class="p">,</span><span class="w"> </span><span class="n">BTRFS_IOC_SNAP_CREATE</span><span class="p">,</span><span class="w"> </span><span class="p">...);</span>
+</code></pre></div>
+
+<p>讲师回忆，大约十几年前刚尝试在生产环境用 Btrfs 时还踩过不少会导致文件系统崩溃的 Bug，如今已逐步走向稳定；不过由于本课程聚焦于应用视角的操作系统而非内核底层实现，这里只点明其与 Git 同源的设计哲学，不再深入展开。</p>
+<hr />
+<h2 id="overlayfs">四、覆盖：OverlayFS 与容器分层</h2>
+<p><em>(参考时间: 01:00:51)</em></p>
+<p>如果说监控和快照勉强还能用传统的 CRUD 思想去模拟（比如轮询和全量拷贝），那么接下来这个机制则彻底颠覆了我们对目录的认知——<strong>一个目录，可以是“拼凑”出来的。</strong></p>
+<h3 id="41-union-mount">4.1 联合挂载（Union Mount）与两个“杀手级应用”</h3>
+<p>这一思想最早可以追溯到 UnionFS 的研究论文。设想磁盘上有两个普通目录：<code>upper/</code> 和 <code>lower/</code>（各自可以包含多级子目录和文件，例如 <code>upper/</code> 下有 <code>a.txt</code>，<code>lower/</code> 下有 <code>a.txt</code> 和 <code>b.txt</code>）。借助 Linux 的 <code>mount</code> 系统调用，我们可以把它们上下叠放在一起，合成一个虚拟的 <code>merged/</code> 目录：</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_02_20.avif" alt="将 upper/ 与 lower/ 目录叠加挂载为虚拟 merged/ 目录的原理图" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 将 upper/ 与 lower/ 目录叠加挂载为虚拟 merged/ 目录的原理图<br><a href="https://www.bilibili.com/video/BV12gVs6SExQ/?t=3740" target="_blank" rel="noopener">回到原视频 (01:02:20)</a></p>
+</div>
+
+<p>这个虚拟目录的语义极其简洁：</p>
+<ul>
+<li><strong>读优先看 <code>upper/</code></strong>：当访问 <code>merged/</code> 中的文件时，内核先去 <code>upper/</code> 查找；若存在直接返回（重名文件会覆盖掉下层的同名文件），若不存在再去 <code>lower/</code> 查找；</li>
+<li><strong>写全部落入 <code>upper/</code></strong>：对 <code>merged/</code> 的任何修改都只会写入 <code>upper/</code>，<code>lower/</code> 始终保持只读不变。</li>
+</ul>
+<p>哪怕只支持一层 <code>lower/</code> 配一层 <code>upper/</code>，就足以支撑两个极具威力的 Killer Applications：</p>
+<ol>
+<li><strong>光盘批量打包刻录</strong>：假设你需要用刻盘命令 <code>burn /path-to-dir/ /dev/cdrw0</code> 把一套 600 MB 的软件同时刻录到 16 台光驱中，唯一的不同是每张盘里需要放一个 1 MB 大小、包含独立激活码的 <code>verify-key.exe</code>。若没有联合挂载，为了并行刻录你不得不把 600 MB 的文件拷贝 16 份；而有了 <code>upper/</code> + <code>lower/</code>，只需共享一份 600 MB 的只读 <code>lower/</code>，搭配 16 个各自仅 1 MB 的 <code>upper_1/</code> ~ <code>upper_16/</code> 挂载出 16 个虚拟目录并行刻录，几乎不占额外空间。</li>
+<li><strong>高风险系统“试升级”（<code>overlayroot</code>）</strong>：讲师调侃自己早年用 Ubuntu 时，如果隔了太久没升级直接执行一次 <code>sudo apt dist-upgrade</code>，电脑大概率会“成砖”（后来换回 Debian 后系统稳定了很多）。把整个根文件系统 <code>/</code> 设为只读的 <code>lower</code>，在另一块磁盘上建一个空的 <code>upper</code> 挂载到 <code>/</code>，然后再放心大胆地执行系统升级：无论 <code>apt</code> 修改了 <code>/usr/share</code>、<code>/etc</code> 配置还是 <code>systemd</code> 触发器，旧系统都在 <code>lower</code> 中安然无恙。如果重启成砖，只需进入 <code>initramfs</code> 卸掉 <code>upper</code> 即可瞬间起死回生；如果试运行一切正常，直接用 <code>rsync</code> 将变更同步回 <code>lower</code>，就完成了系统更新的“提交（Commit）”。</li>
+</ol>
+<h3 id="42-linux-overlayfs">4.2 Linux <code>OverlayFS</code> 机制剖析与实时演示</h3>
+<p><em>(参考时间: 01:08:12)</em></p>
+<p>Linux 内核原生提供了这一机制，即 <strong>OverlayFS</strong>，而且支持将多个只读 <code>lower</code> 层叠加在一起：</p>
+<div class="highlight"><pre><span></span><code>mount<span class="w"> </span>-t<span class="w"> </span>overlay<span class="w"> </span>overlay<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>-o<span class="w"> </span><span class="nv">lowerdir</span><span class="o">=</span>L1:L2:...,upperdir<span class="o">=</span>U,workdir<span class="o">=</span>W<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>path_to_merged
+</code></pre></div>
+
+<p>其中有几个关键机制与约束需要注意：</p>
+<ul>
+<li><code>workdir</code> 必须是一个位于同文件系统上的空目录，供内核内部实现原子操作使用（非空会报错）；</li>
+<li>只能有一个可写的 <code>upperdir</code>，但可以串联多个只读的 <code>lowerdir</code>。</li>
+</ul>
+<p>讲师在右侧分屏实时监控目录树结构，通过 <code>demo.sh</code> 现场展示了几种典型操作下的行为：</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_09_40.avif" alt="OverlayFS 实时监控演示：文件写入、Copy-up 与删除产生的 whiteout 对象" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 OverlayFS 实时监控演示：文件写入、Copy-up 与删除产生的 whiteout 对象<br><a href="https://www.bilibili.com/video/BV12gVs6SExQ/?t=4180" target="_blank" rel="noopener">回到原视频 (01:09:40)</a></p>
+</div>
+
+<ol>
+<li><strong>新建与修改新文件</strong>：往 <code>upper/</code> 写入或直接在 <code>merged/</code> 修改 <code>a.txt</code>，<code>upper/</code> 与 <code>merged/</code> 同步变化。</li>
+<li><strong>修改 <code>lower/</code> 中的旧文件（Copy-up）</strong>：在 <code>merged/</code> 中改写原本只存在于 <code>lower/</code> 的 <code>lower.txt</code> 时，<code>lower/lower.txt</code> 纹丝不动，内核会自动将其内容提升拷贝（Copy-up）到 <code>upper/lower.txt</code> 后再写入修改。</li>
+<li><strong>删除 <code>lower/</code> 中的旧文件（Whiteout）</strong>：既然 <code>lower/</code> 绝对不允许改动，那在 <code>merged/</code> 里执行 <code>rm lower.txt</code> 后，系统怎样才能让用户再也看不见它呢？就像哈希表删除元素需要留下一个“墓碑（Tombstone）”一样，OverlayFS 会在 <code>upper/</code> 中创建一个<strong>特殊的字符设备文件</strong>（主次设备号为 <code>0, 0</code>），称为 <strong>whiteout 文件</strong>。如果你直接去 <code>cat upper/lower.txt</code> 会收到 <code>Permission denied</code>，但在 <code>merged/</code> 视角下，这个文件已经被彻底“抹去”了。</li>
+</ol>
+<p>讲师笑道，有了这种机制，过去困扰无数人的“网吧管理”难题迎刃而解——用户上机哪怕拥有极高权限把系统折腾得面目全非，下机后删掉他的 <code>upper</code> 就能一键还原。而在南京大学举办大规模程序设计竞赛或上机考试时，也正是用这套方案管理考场机器：将考试机的 <code>/home</code> 做成 Overlay，真实的 <code>upper</code> 放在考生无权触及的后台路径；上午场考生在 <code>upper_am</code> 里答题，中午只需重新挂载一个空的 <code>upper_pm</code> 即可迎接下午场考生——前后两场互不可见，赛后又能完整保留并回收每一场次的原始答题目录。</p>
+<h3 id="43-docker">4.3 Docker 的多层镜像原理</h3>
+<p><em>(参考时间: 01:12:07)</em></p>
+<p>当然，只拿 OverlayFS 去管网吧未免大材小用——它真正改变世界的舞台，是容器技术（如 Docker）。课堂上以讲师自己的 Online Judge 镜像 <code>Dockerfile</code> 为例展示了这一过程：</p>
+<div class="highlight"><pre><span></span><code><span class="k">FROM</span><span class="w"> </span><span class="s">ubuntu:22.04</span>
+<span class="k">ENV</span><span class="w"> </span><span class="nv">DEBIAN_FRONTEND</span><span class="o">=</span>noninteractive
+...
+<span class="k">RUN</span><span class="w"> </span>apt-get<span class="w"> </span>update
+<span class="k">RUN</span><span class="w"> </span>apt-get<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>...<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>apt-get<span class="w"> </span>upgrade<span class="w"> </span>-y
+</code></pre></div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_12_40.avif" alt="Dockerfile 中每条 RUN 指令依次将 upper 固化为下层只读 layer 的叠加过程" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Dockerfile 中每条 RUN 指令依次将 upper 固化为下层只读 layer 的叠加过程<br><a href="https://www.bilibili.com/video/BV12gVs6SExQ/?t=4360" target="_blank" rel="noopener">回到原视频 (01:12:40)</a></p>
+</div>
+
+<p>从文件系统的视角看，构建镜像时的每一条 <code>RUN</code> 指令都在依次堆叠持久化层（Layer）：</p>
+<div class="highlight"><pre><span></span><code>graph TD
+    L0["基础镜像层: ubuntu:22.04 (只读 lower)"] --&gt; L1["Layer 1: RUN apt-get update (曾作为 upper，完成后封存为 lower)"]
+    L1 --&gt; L2["Layer 2: RUN apt-get install ... (封存为 lower)"]
+    L2 --&gt; C1["容器实例 1 的可写 upper 1"]
+    L2 --&gt; C2["容器实例 2 的可写 upper 2"]
+</code></pre></div>
+
+<ul>
+<li>启动第一条 <code>RUN</code> 时，基础镜像 <code>ubuntu:22.04</code> 作为 <code>lower</code>，内核挂载一个临时 <code>upper</code> 供容器执行 <code>apt-get update</code>；指令结束后，这个 <code>upper</code> 被固化为新的只读 Layer，直接叠加到下一条 <code>RUN</code> 的 <code>lower</code> 栈顶；</li>
+<li>如此一层一层向上累积（又一次体现了 Append-only 的持久化结构）；</li>
+<li>这也解释了一个工程实践中的常见现象：如果你中途发现漏装了一个软件包，修改前面某条 <code>RUN</code> 或基础镜像会导致<strong>该层之上的所有缓存失效</strong>，必须从修改点重新执行（replay）后续全部构建步骤；正确的快速增量做法是在 <code>Dockerfile</code> 末尾<strong>新增一条 <code>RUN</code></strong>，让前面所有层继续作为只读 <code>lower</code> 命中缓存；</li>
+<li>最终运行容器时，Docker 只需把镜像的所有只读 Layer 串成 <code>lowerdir</code>，再为每个容器实例单独分配一个轻量可写的 <code>upperdir</code>——于是你可以用极低的成本同时拉起无数个彼此隔离、却共享同一份只读底座的“虚拟机”（容器）。Docker 内部并没有什么神秘魔法，核心正是 OverlayFS。</li>
+</ul>
+<hr />
+<h2 id="fuse">五、终极的虚拟化：用户态文件系统（FUSE）</h2>
+<p><em>(参考时间: 01:15:54)</em></p>
+<p>回顾前面走过的路：即便没有 <code>inotify</code> 或 Git，我们也能通过轮询和整目录拷贝的普通 CRUD 来勉强实现；到了 OverlayFS，我们已经开始改写文件系统的语义——把多个目录合并为单一视图。</p>
+<p>此时不妨再追问最后一个终极问题：<strong>既然文件系统本身就是个数据结构，而我们早就学过数据结构了，凭什么不能自己直接写一个 <code>fs.c</code> 来定义任意的文件系统行为？</strong></p>
+<p>其实内核自己就是这么干的。比如 Linux 中的 <code>/proc</code> 文件系统，它的 <code>getdents64</code> 等系统调用完全由内核代码自定义实现——因此在 <code>/proc</code> 里存在着许多你用 <code>ls</code> 根本看不到、但只要知道名字就能直接 <code>cd</code> 进去的“真正隐藏目录”（如 <code>/proc/&lt;pid&gt;</code> 的部分子项或特定任务入口）。只要能编写文件系统实现，这种行为全由你说了算。</p>
+<h3 id="51-fuse-struct-fuse_operations">5.1 <code>FUSE</code> 架构与 <code>struct fuse_operations</code></h3>
+<p>过去想要自定义文件系统，必须编写并加载高危的内核模块；而现在我们有更通用、更安全的办法——<strong>FUSE（Filesystem in User Space，用户态文件系统）</strong>。</p>
+<div class="highlight"><pre><span></span><code>graph LR
+    App["用户态应用 (ls / cat / echo)"] -- "系统调用 (open / read / readdir / write)" --&gt; VFS["Linux 内核 VFS 层"]
+    VFS -- "转发请求至 /dev/fuse" --&gt; Driver["用户态 FUSE 驱动 (如 ggfs)"]
+    Driver -- "执行自定义逻辑并返回数据" --&gt; VFS
+</code></pre></div>
+
+<p>内核中的 FUSE 模块只需充当桥梁，把 <code>lookup</code>、<code>open</code>、<code>read</code>、<code>write</code>、<code>readdir</code> 乃至 <code>setxattr</code>（扩展属性）等全部标准 UNIX 文件系统操作转发给运行在用户态的 FUSE 驱动程序。开发者唯一要做的，就是填充 <a href="https://libfuse.github.io/doxygen/structfuse__operations.html"><code>struct fuse_operations</code></a> 结构体里的回调函数指针：</p>
+<div class="highlight"><pre><span></span><code><span class="kt">int</span><span class="w"> </span><span class="p">(</span><span class="o">*</span><span class="n">setxattr</span><span class="p">)(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="p">,</span><span class="w"> </span><span class="kt">size_t</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="p">);</span>
+</code></pre></div>
+
+<p>从此，文件系统彻底摆脱了“块设备上增删改查”的束缚：<strong>你的代码是图灵完备的（Turing-complete），只要你想得到，就一定能做到。</strong> 背后甚至可以没有任何真实磁盘文件，每次读取返回随机数、写入触发远程 API 调用，全由你的 <code>fs.c</code> 决定。</p>
+<h3 id="52-ggfsgalgame-file-system">5.2 现场演示：<code>ggfs</code>（Galgame File System）</h3>
+<p><em>(参考时间: 01:18:13)</em></p>
+<p>还记得上一讲中用一大堆符号链接（Symlink）拼出来的文字冒险游戏吗？今天讲师带来了它的终极升级版——<strong>GGFS（Galgame File System）</strong>。</p>
+<p>这次不再需要在磁盘上生成成百上千个符号链接文件，而是直接基于 <code>libfuse</code>（<code>FUSE_USE_VERSION 26</code>）实现了自定义的 <code>struct fuse_operations</code>（包含 <code>readdir</code>、<code>open</code>、<code>read</code>、<code>write</code> 等）。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_19_33.avif" alt="挂载 ggfs 到 /tmp/ggfs 并通过文件读写推进 Galgame 状态机" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 挂载 ggfs 到 /tmp/ggfs 并通过文件读写推进 Galgame 状态机<br><a href="https://www.bilibili.com/video/BV12gVs6SExQ/?t=4773" target="_blank" rel="noopener">回到原视频 (01:19:33)</a></p>
+</div>
+
+<p>在终端里 <code>make</code> 编译并运行挂载后，执行 <code>mount</code> 可以看到 <code>galgamefs</code> 已经挂载到了 <code>/tmp/ggfs</code>：</p>
+<ul>
+<li>进入 <code>/tmp/ggfs</code>，目录里立刻出现了剧情文件和选项文件，但它们<strong>在磁盘上没有对应任何真实的数据块</strong>，全部由内存中的 C 程序实时虚拟生成；</li>
+<li>执行 <code>cat</code> 读取状态文件，内核回调 <code>read()</code> 函数返回当前剧情文本；</li>
+<li>往指定文件写入选择（如 <code>echo ... &gt; ...</code>），内核触发 <code>write()</code> 回调，驱使 <code>ggfs</code> 内部的游戏状态机发生跃迁——紧接着再次查看目录，里面的文件名和内容已随之彻底改变！</li>
+</ul>
+<h3 id="53-fuse-hacks">5.3 FUSE Hacks：万物皆文件系统的奇思妙想</h3>
+<p><em>(参考时间: 01:20:23)</em></p>
+<p>借助 FUSE，人类开发者已经把“Everything is a file”的哲学玩出了各种令人拍案叫绝的用法：</p>
+<ul>
+<li><strong>把任何远端资源映射为本地目录</strong>：</li>
+<li><code>sshfs</code>：将远程 SSH 服务器目录直接代理挂载到本地，所有本地工具透明读写；</li>
+<li><code>aitfs</code>：将远程 Git 仓库挂载成本地目录；</li>
+<li><strong><code>dbfs</code>（Database File System）</strong>：像 FAT 这样古老的文件系统在断电崩溃时极易损坏不一致；而 SQLite 等数据库借助 WAL 日志能够严格保证事务原子性与崩溃一致性。通过 FUSE 用 SQLite 作为底层存储引擎（把每次文件系统操作改写为 SQL 查询），就能直接构建出具备强一致性的“安全文件系统”。</li>
+<li><strong>把非文件系统的数据结构改造成文件系统接口</strong>：</li>
+<li><strong><a href="https://mgree.github.io/ffs/"><code>ffs</code></a>（File File System）</strong>：能把 JSON 等结构化数据直接挂载成一棵目录树——JSON 的 Key 变成子目录，Value 变成目录里的 <code>value.txt</code>；往 <code>value.txt</code> 写入新值，底层序列化后的 JSON 即刻同步更新。一瞬间，整个 UNIX 世界积淀了几十年的命令行工具（<code>ls</code>、<code>grep</code>、<code>sed</code>、<code>awk</code>、<code>find</code>）全都可以直接拿来操作 JSON！</li>
+<li><strong>实现非常规的定制化语义</strong>：</li>
+<li><strong>真正隐藏的 <code>.学习资料114514</code></strong>：只要在 <code>readdir</code> / <code>getdents64</code> 中故意跳过这个名字不返回，但允许 <code>lookup</code> / <code>open</code> 正常解析它——那么无论别人怎么 <code>ls -la</code> 都绝对看不到它，唯有知道暗号的人才能精准 <code>cd</code> 进去；</li>
+<li>以及刚才现场跑起来的 <strong><code>ggfs</code></strong>——用标准 POSIX 文件读写驱动一整套互动状态机，“Everything is a file 的终极实现”。</li>
+</ul>
+<hr />
+<h2 id="_3">六、小结：摆脱块设备思维，释放系统机制的想象力</h2>
+<p><em>(参考时间: 01:22:25)</em></p>
+<p>从上一讲的 <a href="https://jyywiki.cn/OS/demos/persistence/ggmaker">Symlink Game</a>（仅凭符号链接就在目录树里构建出任意图结构与状态机），到今天我们把“文件系统是一个抽象数据结构”这句话展开出的整套高级机制——</p>
+<ul>
+<li>高效提取内核状态变化的 <strong>监控</strong>（<code>inotify</code> 与 eBPF）；</li>
+<li>依托不可变对象与写时复制的 <strong>快照</strong>（Git 与 Btrfs）；</li>
+<li>拼合多层级目录实现沙箱与分发的 <strong>覆盖</strong>（OverlayFS 与 Docker）；</li>
+<li>彻底打破磁盘 CRUD 边界的 <strong>用户态虚拟化</strong>（FUSE）。</li>
+</ul>
+<p>只要摆脱“文件系统 = 块设备上的普通文件增删改查”这一固有印象，将其视为可以任意编程的抽象数据结构，操作系统提供给我们的系统调用与内核机制，就足以赋予开发者无限的创作空间。</p>
+<hr />
+<h2 id="_4">附：官方参考与延伸阅读</h2>
+<ul>
+<li><strong>第二章 · 监控与即时系统</strong></li>
+<li>Python <code>watchdog</code> 课程演示：<a href="https://jyywiki.cn/OS/demos/persistence/watchdog">watchdog Demo (jyywiki.cn)</a></li>
+<li>Python <code>watchdog</code> 官方仓库：<a href="https://github.com/gorakhargosh/watchdog">gorakhargosh/watchdog (GitHub)</a></li>
+<li>Linux Block I/O eBPF 追踪演示：<a href="https://jyywiki.cn/OS/demos/persistence/bio">打开 Linux Block I/O (jyywiki.cn)</a></li>
+<li>eBPF 验证器与编译器语义缺陷案例：<a href="https://blog.igns.top/posts/ebpf-promises/">eBPF Promises (blog.igns.top)</a></li>
+<li>即时系统（Just-in-Time Systems）前沿论文：<a href="https://arxiv.org/abs/2605.24096">The time is here for just-in-time systems: challenges and opportunities (arXiv:2605.24096)</a></li>
+<li><strong>第四章 · 覆盖</strong></li>
+<li>OverlayFS 课程演示：<a href="https://jyywiki.cn/OS/demos/persistence/overlay">OverlayFS Demo (jyywiki.cn)</a></li>
+<li><strong>第五章 · 终极的虚拟化（FUSE）</strong></li>
+<li>libfuse 核心接口文档：<a href="https://libfuse.github.io/doxygen/structfuse__operations.html"><code>struct fuse_operations</code> (libfuse Doxygen)</a></li>
+<li>将 JSON 等数据挂载为目录树的项目：<a href="https://mgree.github.io/ffs/">ffs: File File System</a></li>
+<li>符号链接状态机延伸实验：<a href="https://jyywiki.cn/OS/demos/persistence/ggmaker">Symlink Game (jyywiki.cn)</a></li>
+</ul>
+<hr />
+<p><em>本电子书由 <a href="https://github.com/Luke-Evan/videobook">videobook</a> 流水线生成。课程讲义与幻灯片版权归讲师所有，依 <a href="http://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a> 发布。</em></p>
+    </article>
+
+    <!-- Mermaid 图表引擎初始化 -->
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10.6.1/dist/mermaid.min.js"></script>
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            mermaid.initialize({ startOnLoad: false, theme: prefersDark ? 'dark' : 'default' });
+            
+            // 兼容普通代码块以及丢失 language-mermaid 类名的情况 (CodeHilite 干扰)
+            const codeNodes = document.querySelectorAll('pre code, .highlight code');
+            codeNodes.forEach(function(node) {
+                const text = node.textContent.trim();
+                // 匹配常见的 mermaid 图表前缀
+                if (text.startsWith('graph ') || text.startsWith('sequenceDiagram') || text.startsWith('gantt') || text.startsWith('pie') || text.startsWith('classDiagram') || text.startsWith('stateDiagram') || text.startsWith('mindmap')) {
+                    const tempDiv = document.createElement('div');
+                    tempDiv.className = 'mermaid';
+                    tempDiv.textContent = text;
+                    
+                    // 获取需要替换的最外层父节点 (比如 div.highlight 或者 pre)
+                    const wrapper = node.closest('.highlight') || node.parentNode;
+                    wrapper.replaceWith(tempDiv); 
+                }
+            });
+            
+            // 所有节点转换完成，统一进行图表动态绘制
+            mermaid.run();
+        });
+    </script>
+    <!-- Lightbox：截图点击放大 -->
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const lightbox = document.createElement('div');
+            lightbox.className = 'lightbox';
+            lightbox.innerHTML = '<img alt=""><div class="lightbox-caption"></div>';
+            document.body.appendChild(lightbox);
+            const lbImg = lightbox.querySelector('img');
+            const lbCap = lightbox.querySelector('.lightbox-caption');
+            function openLightbox(src, alt) {
+                lbImg.src = src; lbImg.alt = alt || '';
+                lbCap.textContent = alt || '';
+                lightbox.classList.add('open');
+                document.body.style.overflow = 'hidden';
+            }
+            function closeLightbox() {
+                lightbox.classList.remove('open');
+                lbImg.src = '';
+                document.body.style.overflow = '';
+            }
+            document.querySelectorAll('.screenshot-card img').forEach(function(img) {
+                img.addEventListener('click', function() { openLightbox(img.src, img.alt); });
+            });
+            lightbox.addEventListener('click', closeLightbox);
+            document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeLightbox(); });
+        });
+    </script>
+</body>
+</html>

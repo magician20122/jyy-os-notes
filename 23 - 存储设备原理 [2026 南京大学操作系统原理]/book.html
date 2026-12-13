@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>23 - 存储设备原理</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        /* ── 西文自托管字体：CaskaydiaCove Nerd Font Mono（中文无字形，自动回落到下面的 Noto Serif SC） ── */
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/caskaydia-nfm-regular.woff2') format('woff2'); }
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 600; font-display: swap; src: url('fonts/caskaydia-nfm-semibold.woff2') format('woff2'); }
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/caskaydia-nfm-bold.woff2') format('woff2'); }
+
+        /* ── 基础重置 ── */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            color-scheme: light dark;
+            --bg-primary: #f7f7f8;
+            --bg-secondary: #ffffff;
+            --bg-card: #eef0f3;
+            --bg-code: #f2f3f5;
+            --text-primary: #1f2328;
+            --text-strong: #0f172a;
+            --text-secondary: #57606a;
+            --text-muted: #6e7781;
+            --text-inverse: #f0f6fc;
+            --accent: #2563eb;
+            --accent-glow: rgba(37, 99, 235, 0.08);
+            --heading-gradient: linear-gradient(135deg, #2563eb 0%, #7c3aed 50%, #db2777 100%);
+            --code-text: #6d28d9;
+            --border: #d9dce1;
+            --border-subtle: #e7e9ec;
+            --radius: 12px;
+            --shadow: 0 4px 24px rgba(15, 23, 42, 0.08);
+            --shadow-hover: 0 8px 32px rgba(15, 23, 42, 0.12);
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg-primary: #0d1117;
+                --bg-secondary: #161b22;
+                --bg-card: #21262d;
+                --bg-code: #161b22;
+                --text-primary: #e6edf3;
+                --text-strong: #f0f6fc;
+                --text-secondary: #b1bac4;
+                --text-muted: #8b949e;
+                --accent: #58a6ff;
+                --accent-glow: rgba(88, 166, 255, 0.15);
+                --heading-gradient: linear-gradient(135deg, #60a5fa 0%, #a78bfa 50%, #f472b6 100%);
+                --code-text: #c4b5fd;
+                --border: #30363d;
+                --border-subtle: #21262d;
+                --shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+                --shadow-hover: 0 8px 32px rgba(0, 0, 0, 0.5);
+            }
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: 'CaskaydiaCove NFM', 'Inter', 'Noto Serif SC', -apple-system, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.8;
+            font-size: 16px;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ── 文章容器 ── */
+        .book-content {
+            max-width: 780px;
+            margin: 0 auto;
+            padding: 60px 32px 120px;
+        }
+
+        /* ── 标题 ── */
+        h1 {
+            font-size: 2.2em;
+            font-weight: 700;
+            margin: 0 0 12px;
+            background: var(--heading-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: -0.02em;
+        }
+
+        h2 {
+            font-size: 1.5em;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin: 56px 0 20px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        h3 {
+            font-size: 1.2em;
+            font-weight: 600;
+            color: var(--accent);
+            margin: 36px 0 12px;
+        }
+
+        /* ── 段落与文字 ── */
+        p {
+            margin: 0 0 16px;
+            color: var(--text-primary);
+        }
+
+        strong {
+            color: var(--text-strong);
+            font-weight: 600;
+        }
+
+        em {
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+
+        a {
+            color: var(--accent);
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: border-color 0.2s;
+        }
+        a:hover {
+            border-bottom-color: var(--accent);
+        }
+
+        /* ── 引用 ── */
+        blockquote {
+            margin: 24px 0;
+            padding: 16px 20px;
+            background: var(--bg-secondary);
+            border-left: 3px solid var(--accent);
+            border-radius: 0 var(--radius) var(--radius) 0;
+            color: var(--text-secondary);
+        }
+        blockquote p { margin: 0; }
+
+        /* ── 列表 ── */
+        ul, ol {
+            margin: 12px 0 20px 24px;
+            color: var(--text-primary);
+        }
+        li {
+            margin: 6px 0;
+        }
+
+        /* ── 分割线 ── */
+        hr {
+            border: none;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--border), transparent);
+            margin: 48px 0;
+        }
+
+        /* ── 表格 ── */
+        table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            margin: 24px 0;
+            border-radius: var(--radius);
+            overflow: hidden;
+            box-shadow: var(--shadow);
+        }
+        thead {
+            background: var(--bg-card);
+        }
+        th {
+            padding: 12px 16px;
+            font-weight: 600;
+            text-align: left;
+            color: var(--accent);
+            font-size: 0.9em;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        td {
+            padding: 12px 16px;
+            border-top: 1px solid var(--border-subtle);
+        }
+        tbody tr {
+            background: var(--bg-secondary);
+            transition: background 0.15s;
+        }
+        tbody tr:hover {
+            background: var(--bg-card);
+        }
+
+        /* ── 代码 ── */
+        code {
+            font-family: 'CaskaydiaCove NFM', 'JetBrains Mono', monospace;
+            background: var(--bg-code);
+            padding: 2px 7px;
+            border-radius: 5px;
+            font-size: 0.88em;
+            color: var(--code-text);
+        }
+
+        pre {
+            margin: 20px 0;
+            padding: 20px 24px;
+            background: var(--bg-code);
+            border-radius: var(--radius);
+            overflow-x: auto;
+            border: 1px solid var(--border);
+        }
+        pre code {
+            background: none;
+            padding: 0;
+            font-size: 0.9em;
+            color: var(--text-primary);
+        }
+
+        /* ── 视频嵌入卡片 ── */
+        .video-card {
+            margin: 32px 0;
+            border-radius: var(--radius);
+            overflow: hidden;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .video-card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-hover);
+        }
+
+        .video-wrapper {
+            position: relative;
+            padding-bottom: 56.25%; /* 16:9 */
+            height: 0;
+            overflow: hidden;
+        }
+        .video-wrapper iframe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .video-card img {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .video-caption {
+            padding: 12px 16px;
+            font-size: 0.88em;
+            color: var(--text-secondary);
+            text-align: center;
+            line-height: 1.6;
+            margin: 0;
+        }
+        .video-caption a {
+            color: var(--accent);
+        }
+
+        .video-card.fallback {
+            padding: 20px;
+            text-align: center;
+        }
+
+        /* ── Lightbox：截图点击放大 ── */
+        .screenshot-card img { cursor: zoom-in; transition: opacity 0.15s; }
+        .screenshot-card img:hover { opacity: 0.9; }
+        .lightbox {
+            position: fixed; inset: 0; z-index: 999;
+            display: none; align-items: center; justify-content: center;
+            background: rgba(5, 5, 8, 0.92); backdrop-filter: blur(4px);
+            cursor: zoom-out; padding: 24px;
+        }
+        .lightbox.open { display: flex; }
+        .lightbox img {
+            max-width: 96vw; max-height: 90vh;
+            border-radius: 8px; box-shadow: 0 12px 60px rgba(0,0,0,0.7);
+        }
+        .lightbox-caption {
+            position: absolute; bottom: 14px; left: 0; right: 0;
+            text-align: center; color: var(--text-inverse); font-size: 0.85em;
+        }
+
+        /* ── 顶部信息栏 ── */
+        .book-content > blockquote:first-of-type {
+            background: var(--accent-glow);
+            border-left-color: var(--accent);
+            border-radius: var(--radius);
+            margin-bottom: 32px;
+        }
+
+        /* ── 图表居中 ── */
+        .mermaid {
+            display: flex;
+            justify-content: center;
+            margin: 32px 0;
+            overflow-x: auto;
+        }
+
+        /* ── 滚动条 ── */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+        /* ── 响应式 ── */
+        @media (max-width: 640px) {
+            .book-content { padding: 32px 16px 80px; }
+            h1 { font-size: 1.7em; }
+            h2 { font-size: 1.3em; }
+        }
+    </style>
+</head>
+<body>
+    <article class="book-content">
+        <h1 id="23-">23 - 存储设备原理</h1>
+<ul>
+<li><strong>课程</strong>：南京大学《操作系统原理》2026 春季学期</li>
+<li><strong>讲师</strong>：蒋炎岩 (jyy)</li>
+<li><strong>课程主页</strong>：<a href="https://jyywiki.cn/OS/2026/">https://jyywiki.cn/OS/2026/</a></li>
+<li><strong>官方讲义</strong>：<a href="https://jyywiki.cn/OS/2026/lect23.md">https://jyywiki.cn/OS/2026/lect23.md</a></li>
+<li><strong>原视频</strong>：<a href="https://www.bilibili.com/video/BV1RHLh6pEqn/">https://www.bilibili.com/video/BV1RHLh6pEqn/</a></li>
+<li><strong>版权声明</strong>：CC BY-NC 4.0，署名归南京大学蒋炎岩</li>
+</ul>
+<h2 id="_1">目录</h2>
+<ol>
+<li><a href="#ai">一、课前漫谈与课程导入：AI 时代的工程能力与“持久化”</a></li>
+<li><a href="#_2">二、数据的持久化（一）：正与反——从磁性画板到磁盘与软盘</a></li>
+<li><a href="#project-silica">三、数据的持久化（二）：坑与平——从光盘到持久化数据结构与 Project Silica</a></li>
+<li><a href="#ssd">四、数据的持久化（三）：充电与放电——闪存与 SSD 的软件定义革命</a></li>
+<li><a href="#linux-bio-ai">五、操作系统视角的存储设备：块抽象、Linux Bio 与 AI 实践</a></li>
+<li><a href="#_3">附：官方参考与延伸阅读</a></li>
+</ol>
+<h2 id="ai">一、课前漫谈与课程导入：AI 时代的工程能力与“持久化”</h2>
+<p><em>(参考时间: 00:00:00)</em></p>
+<p>本讲正式进入操作系统第三大部分——<strong>持久化（Persistence）</strong>，重点探讨<strong>存储设备的抽象</strong>以及底层物理介质如何保存一个比特（bit）的数据。为此，课堂上特意带来了多种具有代表性的存储设备实物进行现场展示。</p>
+<h3 id="11-deepseek-ai">1.1 DeepSeek 招聘与 AI 原生时代的“超级个体”</h3>
+<p><em>(参考时间: 00:00:14)</em></p>
+<p>在正式展开技术内容之前，先分享一条颇具启发性的行业动态：一位老朋友所在的 <strong>DeepSeek</strong> 团队正在招聘 <strong>Agent Harness 研发工程师</strong>。</p>
+<blockquote>
+<p>“除模型本身以外的所有工作，都属于 Harness 的范畴……参与 DeepSeek 桌面端 Agent 产品研发的全过程，定义 DeepSeek 对 Harness 的理解。”</p>
+</blockquote>
+<p>从这份岗位描述（JD）来看，DeepSeek 很可能在不久的将来推出类似于 Codex 的桌面端 Agent 产品。而其中最值得同学们关注的，是它的<strong>任职认知要求</strong>：</p>
+<ul>
+<li><strong>跨领域编程保障能力</strong>：能够在 AI 辅助下，在没有直接经验的领域（如陌生语言、技术栈、框架等）进行有质量保障的编程工作；</li>
+<li><strong>对 Agent Harness 的热情与品味</strong>：对模型行为有品味、有判断力，对开发者体验有强感知；深度使用过代码类及通用类 Agent 产品，并将其融入日常工作与生活。</li>
+</ul>
+<p>这本质上就是在招聘 <strong>AI 原生时代的“超级个体”</strong>。只要真正深度使用过 Coding Agent，就会发现个人生产力会出现质的飞跃——几乎没有什么软件产品是做不出来的，因为你已经具备了在毫无直接经验的领域交付高质量代码的能力。</p>
+<p>与撰写这份 JD 的老朋友交流时，对方感叹道：“这年头还有不拥抱 AI 的学生啊？”这句话让人深思：或许至今仍有同学在选修这门课之前从未用过 Coding Agent，但现实是，大学里习惯的传统学习方法已经可谓<strong>“出生即死亡”</strong>。无论是面对每一项技术知识，还是构思未来的工程实践，我们都必须重新审视自己获取知识与构建系统的方式——而这一理念也将在本讲最后的实战演示中得到印证。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_00_30.avif" alt="DeepSeek Agent Harness 研发工程师招聘启事" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 DeepSeek Agent Harness 研发工程师招聘启事<br><a href="https://www.bilibili.com/video/BV1RHLh6pEqn/?t=30" target="_blank" rel="noopener">回到原视频 (00:00:30)</a></p>
+</div>
+
+<h3 id="12-io-canonical-device">1.2 回顾 I/O 设备模型：从 Canonical Device 到持久化</h3>
+<p><em>(参考时间: 00:02:03)</em></p>
+<p>上一讲围绕“输入/输出设备”展开，介绍了一系列看似形态各异的硬件：从树莓派上最简单的 LED 灯（用一小段程序控制明暗闪烁），到能够执行页面描述程序、协同机械部件把文字印到纸上的打印机，再到极其复杂的 GPU。尽管形态千差万别，它们在理论层面都遵循同一个 <strong>Canonical Device Model（规范设备模型）</strong>——即总线上的一组寄存器：</p>
+<ul>
+<li><strong>Status 寄存器</strong>：查询设备当前状态；</li>
+<li><strong>Data 寄存器</strong>：收发读写数据；</li>
+<li><strong>Command 寄存器</strong>：向设备下发控制指令。</li>
+</ul>
+<p>在 Linux 系统中，<strong>“Everything is a file”</strong>。无论背后是否挂接了真实的物理设备（亦或是 <code>/dev/null</code>、<code>/dev/urandom</code> 这类纯虚拟设备），只要内核驱动实现了 <code>struct file_operations</code> 结构体，就能将其作为文件暴露给用户态使用；而对于真实硬件，设备驱动程序则负责把 <code>read</code>、<code>write</code>、<code>ioctl</code> 等文件操作翻译成设备能听懂的寄存器命令序列。</p>
+<p>讲完通用设备与驱动，课程便顺理成章地进入了<strong>持久化（Persistence）</strong>部分。在计算机系统中，持久化的数据保存在<strong>存储设备</strong>上，而存储设备最核心的抽象就是一个<strong>字节序列（Byte Array）</strong>。课堂现场准备了一块沉甸甸的机械硬盘和一条体积小巧但性能高出数个量级的 NVMe SSD，本讲将沿着“一个 bit 究竟如何被持久化”的脉络，串联起存储技术的演进史。</p>
+<p>根据词典定义，Persistence 意为在艰难或逆境中依然坚定存续的能力（<em>"A firm or obstinate continuance in a course of action in spite of difficulty or opposition."</em>）。人类从远古时代起就追求信息的持久留存：考古发掘出的<strong>罗塞塔石碑（Rosetta Stone）</strong>用几种文字记录同一段政令，中国的<strong>甲骨文</strong>埋在地下数千年后依然能够出土释读——它们都实现了某种意义上的持久化。而在现代数字生活里，我们虽然不一定指望几千年后把手机从土里挖出来恢复你在食堂吃饭的照片，但至少希望关机断电、携带电脑辗转各地之后，本地文件依然完好无损。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_04_15.avif" alt="课程进入持久化部分：罗塞塔石碑与持久化概念" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 课程进入持久化部分：罗塞塔石碑与持久化概念<br><a href="https://www.bilibili.com/video/BV1RHLh6pEqn/?t=255" target="_blank" rel="noopener">回到原视频 (00:04:15)</a></p>
+</div>
+
+<hr />
+<h2 id="_2">二、数据的持久化（一）：正与反——从磁性画板到磁盘与软盘</h2>
+<p><em>(参考时间: 00:05:30)</em></p>
+<h3 id="21">2.1 持久化的本质：一个可反复改写的状态</h3>
+<p>回顾数千年前的甲骨文或罗塞塔石碑，你会发现<strong>“持久化”其实并没有想象中那么高深</strong>。从第一性原理出发，只要拥有<strong>一个能够反复改写且掉电/撤去外力后不丢失的状态</strong>（写了擦、擦了写），就已经具备了持久化的物理基础。</p>
+<p>大家小时候大都玩过<strong>磁性画板</strong>，它的工作原理非常直观：画板内部被划分为许多六边形小格子，里面装有铁粉等磁性粉末。当磁性画笔划过表面时，铁粉被吸到上表面并附着其上，显示出图案；当底部的磁铁滑条刷过时，铁粉又被全部拉回下层，画面随之清空。</p>
+<ul>
+<li><strong>铁粉在上表面</strong> $\rightarrow$ 状态 <code>1</code>；</li>
+<li><strong>铁粉在下表面</strong> $\rightarrow$ 状态 <code>0</code>。</li>
+</ul>
+<p>只要能以确定的方式写入状态并保持数天甚至更久（比如在上面写下“今天我想吃什么”留给妈妈看），它就已经完成了 1-bit 信息的持久化。当然，为了让计算机能够访问，这个 bit 必须支持<strong>电信号读写</strong>。理论上讲，你完全可以在磁性画板上下安装一组电磁铁，再架设一个摄像头识别画面，并为其编写 Linux 驱动——它立刻就能作为一块真实的“磁盘”挂载到计算机上。只不过这种做法效率太低。现代工程真正追求的是“内卷”：在尽可能小的物理空间里塞下尽可能多的 bit，即不断提升<strong>存储密度</strong>。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_05_55.avif" alt="磁性画板原理示意图" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 磁性画板原理示意图<br><a href="https://www.bilibili.com/video/BV1RHLh6pEqn/?t=355" target="_blank" rel="noopener">回到原视频 (00:05:55)</a></p>
+</div>
+
+<h3 id="22-19281d">2.2 磁带（1928）：1D 存储与高密度的“致命缺陷”</h3>
+<p><em>(参考时间: 00:07:51)</em></p>
+<p>将物理世界与数字电路连接起来的经典桥梁是<strong>电磁感应</strong>，而早在 1928 年问世的<strong>磁带（Magnetic Tape）</strong>则是人类在 1D 维度上“内卷”了近百年的存储杰作。</p>
+<p>最初的磁带构造非常简单：在一条长长的纸带上均匀粘附铁磁体颗粒。你可以把每个铁磁体想象成一根微小的指南针，通过改变其磁场朝向（向左或向右）来表示 <code>0</code> 和 <code>1</code>：</p>
+<ul>
+<li><strong>写入</strong>：利用强外部磁场改变局部介质的磁化方向（注意：现代磁带并非真的让小磁针发生物理机械翻转，而是直接做成完全固化的结晶固体，依靠强磁场翻转其中电子的<strong>自旋方向</strong>，晶体物理结构纹丝不动）；</li>
+<li><strong>读取</strong>：机械装置驱动磁带匀速掠过读写头（磁头），磁通量的变化切割磁感线产生极其微弱的感应电流，经放大后即可还原出二进制比特流。</li>
+</ul>
+<p>虽然磁带看似是一维的（现代多轨磁带则在宽带上并行排列了数十条轨道），但讲师回忆起童年玩小霸王学习机的经历：卡带里固化的是只读程序（ROM），若想在学习机上编写并保存 BASIC 程序，就必须外接一台录音机，把程序编码成音频信号录到普通卡式磁带上，下次再播放回读。</p>
+<p>如果一项技术确实有用，人类工业界就会把它推向物理极限。很多人直观认为磁带结构原始、容量有限，实则大错特错——<strong>磁带的存储密度可以高到离谱</strong>：</p>
+<ul>
+<li>现代磁带采用与集成电路同级别的纳米级微细制程（当然，比多层光刻的集成电路要简单得多，存储介质本身只需要结晶工艺）；</li>
+<li>单个存储单元仅几十纳米，依靠密集排列达到惊人的 <strong>300 Gb/in²</strong>，单盘磁带容量可轻松突破 <strong>30 TB</strong>。</li>
+</ul>
+<p>然而，若从计算机系统存储设备的维度全面评估磁带，就会发现它的优缺点极为鲜明：</p>
+<ul>
+<li><strong>存储特性</strong>：制造工艺比半导体电路简单，<strong>价格极低、容量极高</strong>；固态晶体化学性质极稳，适当封装后可保存数十年甚至上百年，<strong>可靠性极高</strong>。</li>
+<li><strong>读写性能</strong>：由于比特密度极高，只要磁带匀速转动且磁头采样率跟得上，<strong>顺序读写性能勉强可观</strong>；但<strong>随机读写几乎完全不行</strong>——这是磁带的致命缺陷。</li>
+<li><strong>反例推演（<code>mmap</code> 模型）</strong>：设想我们将一块 1 TB 的 <code>/dev/sda</code>、<code>/dev/mmcblk*</code> 或 <code>/dev/nvme*</code> 存储设备直接通过 <code>mmap</code> 映射到进程地址空间，使其表现为一个可通过指针 <code>p</code> 随意解引用访问的内存数组。如果底层硬件是磁带，假设磁头当前位于卷首（Head），你想读取卷尾（Tail）的数据，机械马达必须把整卷长长的磁带从头到尾卷一遍；紧接着下一条指令又访问卷首，马达又得反向倒带重卷。这种毫秒乃至秒级、分钟级的寻址延迟，注定了磁带<strong>绝无可能成为现代计算机的主力存储</strong>。</li>
+<li><strong>应用场景</strong>：磁带只适合几乎没有随机读写需求、全为顺序访问的场景——例如银行或档案馆的<strong>冷数据归档与合规备份</strong>（如保存 80 年前的金融交易记录以备终身追责取证），以及天然顺序播放的<strong>音频与视频</strong>（如早期录音带、录像带，大家通常从头看到尾；当年甚至设计出双面磁带与自动翻面机芯，省去人工倒带的麻烦）。</li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_11_30.avif" alt="磁带结构与高密度磁带展示" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 磁带结构与高密度磁带展示<br><a href="https://www.bilibili.com/video/BV1RHLh6pEqn/?t=690" target="_blank" rel="noopener">回到原视频 (00:11:30)</a></p>
+</div>
+
+<h3 id="23-19321956-1d-15d-25d">2.3 磁鼓（1932）与磁盘（1956）：从 1D 到 1.5D 再到 2.5D</h3>
+<p><em>(参考时间: 00:16:50)</em></p>
+<p>既然磁带唯一的痛点是“卷得太长导致无法快速随机访问”，工程师们很自然地想到：能否放弃部分极致容量，把一维的磁带改造成支持随机访问的形态？</p>
+<p>第一步演进是 <strong>磁鼓（Magnetic Drum, 1932）</strong>，即从 1D 迈向 <strong>1.5D（$1\text{D} \times n$）</strong>：
+不再把柔软的磁带叠卷在盒子里，而是把多条磁带并排绕在一个坚硬的圆柱形转轴表面，并在每一圈磁道旁都固定一个专属读写头（例如 16 个或 32 个并行读写头）。当鼓体以每分钟上千转的速度高速旋转时，任何一次随机读写的等待延迟<strong>绝不会超过旋转一周的周期</strong>（最坏情况不过是目标数据刚错过磁头，再等转完这一圈即可）。这就大幅削弱了定位延迟。</p>
+<p>在此基础上再向前迈出一大步，便诞生了计算机历史上长期担当主力的 <strong>磁盘（Hard Disk, 1956）</strong>——从 1.5D 进化到 <strong>2.5D（$2\text{D} \times n$）</strong>：
+与其把磁带绕在圆柱外表面，不如在一个二维圆盘平面上密密麻麻地铺设成百上千圈同心圆磁带（磁道），再将多个双面镀磁层的坚硬盘片垂直串在同一根主轴上，上下两面均配置读写头。更重要的是，读写头获得了<strong>径向摆动的第二个自由度</strong>：</p>
+<ul>
+<li><strong>径向摆动（Seek）</strong>：机械臂驱动读写头在同心圆磁道之间快速切换编号；</li>
+<li><strong>圆周旋转（Rotation）</strong>：主轴以 5400 rpm 或 7200 rpm 的转速带动盘片高速转动，将目标扇区送至磁头下方。</li>
+</ul>
+<p>讲师在现场试图徒手撬开带来展示的机械硬盘外壳未能成功（笑称“课间再试试拆它一下”），这也从侧面印证了现代硬盘的严密封装：它工作在完全密封、无尘的受控腔体内，从而保证极高转速下的机械精度。在庞大的存储产业推动下，工程师们不断挑战物理极限——例如引入<strong>垂直磁记录（Perpendicular Magnetic Recording）</strong>，把原本水平躺平的磁畴竖立起来，让磁头垂直施加磁场，从而在同等盘面面积上塞下远超以往的比特数。</p>
+<div class="highlight"><pre><span></span><code>graph TD
+    A["1D 磁带 (Tape, 1928)&lt;br/&gt;单线超长卷绕 · 容量极高 · 随机延迟不可接受"] --&gt;|"牺牲容量 · 绕鼓并行多磁头"| B["1.5D 磁鼓 (Drum, 1932)&lt;br/&gt;旋转延迟 ≤ 单圈周期 · 消除倒带"]
+    B --&gt;|"二维同心圆密铺 + 径向摆动磁头 + 多盘片双面堆叠"| C["2.5D 磁盘 (Hard Disk, 1956)&lt;br/&gt;兼顾上万磁道大容量与 ms 级随机读写"]
+</code></pre></div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_19_40.avif" alt="磁鼓与磁盘机械结构示意图" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 磁鼓与磁盘机械结构示意图<br><a href="https://www.bilibili.com/video/BV1RHLh6pEqn/?t=1180" target="_blank" rel="noopener">回到原视频 (00:19:40)</a></p>
+</div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_22_00.avif" alt="磁盘垂直磁记录与微观结构" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 磁盘垂直磁记录与微观结构<br><a href="https://www.bilibili.com/video/BV1RHLh6pEqn/?t=1320" target="_blank" rel="noopener">回到原视频 (00:22:00)</a></p>
+</div>
+
+<p>作为存储设备，磁盘的特点与工程挑战同样极具代表性：</p>
+<ul>
+<li><strong>价格与容量</strong>：制造工艺成熟后，结晶盘片成本低于大规模集成电路，2.5D 空间利用率极高，单盘可容纳上万条磁道。</li>
+<li><strong>可靠性与故障特征</strong>：在机柜服务器等低振动环境下极为稳定，甚至用普通强磁铁在硬盘外壳表面滑动也几乎不会破坏内部数据（因为磁头尖端距离盘面极近才产生足够强写磁场）。但磁盘<strong>极度忌讳剧烈机械振动</strong>：笔记本电脑运行中跌落时，高速旋转的盘面与悬浮磁头发生碰撞划伤，晶体结构即遭物理摧毁。不过，相比闪存颗粒一旦不可逆损毁便全盘皆失，机械硬盘往往<strong>“坏了还有可能修”</strong>——若只是控制电路板损坏，数据恢复公司可在无尘室拆出盘片读取绝大部分未划伤数据。正因如此，虽然消费级手机与笔记本早已淘汰机械硬盘，但凭借极致的单 GB 成本优势，它至今仍是数据中心服务器里的主力存储之一（而云服务上采用 SSD 时，则依靠“三副本冗余”来规避单盘不可恢复的风险）。</li>
+<li><strong>性能瓶颈与调度演进</strong>：以 7200 rpm（即 120 rps）磁盘为例，旋转一整圈的时间为 $1000 / 120 \approx 8.3\text{ ms}$（平均旋转等待约 4.17 ms），再加上磁头跨磁道移动所需的数毫秒<strong>寻道（Seek）</strong>时间，每次随机读写都要付出毫秒级代价——这对 5 GHz 的现代 CPU 而言漫长无比，只有依靠顺序访问才能将延迟摊薄。早期的操作系统教科书会重点讲授如何用“电梯调度算法”按磁道号由内向外再由外向内来回扫掠请求；但如今磁盘控制器本身已是一台嵌入式计算机，只有厂商自己最清楚盘片的物理几何、磁头数量与旋转角速度，因此在 <strong>AHCI（Advanced Host Controller Interface）</strong> 与 <strong>NCQ（Native Command Queuing）</strong> 等现代接口普及后，底层调度已完全下沉到硬盘固件内部，操作系统层的电梯算法也随之“成为了历史的尘埃”。</li>
+</ul>
+<h3 id="24-1971">2.4 软盘（1971）：把盘片与驱动器分离，实现软件发行与数据移动</h3>
+<p><em>(参考时间: 00:28:46)</em></p>
+<p>在磁盘演进史上，还有一种与封闭式硬盘截然不同的分支——<strong>软盘（Floppy Disk, 1971）</strong>。它的核心创新在于<strong>把昂贵的读写头、控制电路留给计算机上的软盘驱动器，而把低成本的磁性盘片抽离出来做成可移动介质</strong>，从而解决人类在没有高速互联网年代“如何把数据从一台电脑搬到另一台电脑”的刚需。</p>
+<p>讲师在讲台上展示了两件珍贵的“历史文物”实物：</p>
+<ol>
+<li><strong>5.25 英寸软盘（1975）</strong>：扁平柔韧的黑色纸壳外套，表面开有一个长条形小窗口，插入驱动器后由中心卡爪夹持旋转，磁头透过窗口直接贴近暴露在外的磁性盘片进行读写（甚至用手指能隔着窗口轻轻拨动里面松动的盘片）。</li>
+<li><strong>3.5 英寸软盘（1981）</strong>：虽然国内沿用了早期 8 英寸（1971）和 5.25 英寸时期的译名仍叫“软盘”，但 3.5 英寸盘其实已经是硬塑料外壳了。它不仅更加紧凑，还设计了一枚弹簧金属<strong>保护盖</strong>（仅在插入驱动器时由机械机构推开），以及一个极为精巧的硬件 <strong>Write Protect（写保护）</strong> 滑块——拨开滑块露出方孔后，驱动器内部的一盏小灯与单个光电传感器就能检测孔洞是否透光，从物理层面直接禁止写入，防止误操作覆盖重要数据。</li>
+</ol>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_30_10.avif" alt="讲师现场展示 5.25 英寸与 3.5 英寸软盘实物" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 讲师现场展示 5.25 英寸与 3.5 英寸软盘实物<br><a href="https://www.bilibili.com/video/BV1RHLh6pEqn/?t=1810" target="_blank" rel="noopener">回到原视频 (00:30:10)</a></p>
+</div>
+
+<p>在没有互联网或网速极慢的 1980–1990 年代，1.44 MB 容量的 3.5 英寸软盘承载了整个微型计算机软件生态：</p>
+<ul>
+<li><strong>操作系统与教学回忆</strong>：讲师回忆自己小学机房里的 486 PC 机根本没有硬盘，整套 DOS 操作系统加上自己编写的几十 KB BASIC 程序（几十 KB 已经足以写出相当复杂的应用和游戏），全都装在一张 1.44 MB 软盘上。上课时插盘开机，下课拔盘带回家。</li>
+<li><strong>软件与游戏发行</strong>：当年的 Windows 系统补丁靠邮寄软盘分发；同学们在南大 NEMU 实验框架里跑起来的经典游戏《仙剑奇侠传》，当年同样发行过软盘版——玩到特定剧情时屏幕会弹出提示“请插入下一张软盘”，玩家需要弹出旧盘换入新盘（这也是游戏安装目录里至今留存多个分块数据文件的原因之一，一部分核心引擎驻留内存，剧情资源则分盘按需加载）。</li>
+</ul>
+<p>从存储设备维度看，软盘成本极低（只有塑料壳、金属片和弹簧，不含复杂电路），但由于盘片半裸露在空气中且机械结构松散，其<strong>容量、可靠性与顺序/随机读写性能都很低</strong>。如今 U 盘与网络早已取代了它的数据传递职能，但软盘并未彻底消失——打开 Word、Excel 或任何现代桌面软件，左上角那个代表“保存”的图标 <code>💾</code> 正是 3.5 英寸软盘的剪影，它作为整个计算时代的吉祥物永远留在了数字世界里。</p>
+<hr />
+<h2 id="project-silica">三、数据的持久化（二）：坑与平——从光盘到持久化数据结构与 Project Silica</h2>
+<p><em>(参考时间: 00:36:21)</em></p>
+<p>用磁场翻转保存比特是一条技术路线；人类历史上还有另一条更加古老、甚至跨越千年的持久化路线——<strong>挖坑（有坑与无坑）</strong>。只要能在稳定的材料表面挖出一个坑（比如有坑代表 <code>1</code>，平地代表 <code>0</code>），你就完成了一次持久化存储；唯一的烦恼在于“挖坑容易填坑难”。</p>
+<h3 id="31-compact-disccd-1980">3.1 Compact Disc（CD, 1980）：用激光读取塑料片上的精密“坑”</h3>
+<p><em>(参考时间: 00:36:49)</em></p>
+<p>古代人把铭文凿在石碑上，而现代精密工业允许我们挖出微米级甚至更精细的坑。讲师从家里翻出一批极具年代感的光盘实物：一张“Windows 98 盗版简体中文正式版”（笑着调侃“希望微软不要起诉我”）、显示器驱动盘，以及《精通 Visual C++ 图像处理编程》《Windows 游戏编程大师技巧》的随书附赠示例代码光盘。</p>
+<p>现场用便携式电子显微镜尝试观察光盘表面时发现，虽然它能清晰拍出手机屏幕的像素排列和从硬盘上拆下的主控芯片丝印型号，却依然<strong>看不清光盘上挖出的小坑</strong>——这些坑实在太细密了。</p>
+<p><strong>光盘（CD, 1980）</strong> 由飞利浦（负责碟片物理规格）与索尼（负责数字音频标准）联合发明。最初设计目标就是发行数字音乐唱片，容量规格精确设定为能够完整装下 74 分钟的贝多芬第九交响曲（采样率 44.1 kHz、16-bit 量化、双声道立体声，总计约 700 MB）。在此之前，黑胶唱片和留声机也是“挖坑”，但那是模拟信号——在沟槽里刻出声波振动的连续波形，唱针划过通过杠杆放大直接还原声音；而 CD 则是彻底的数字时代产物：</p>
+<ul>
+<li><strong>编码与纠错</strong>：采用 <strong>EFM（Eight-to-Fourteen Modulation）</strong> 编码，将每 8 bit 原始数据映射到 14 bit 的物理沟槽模式上以增强抗干扰与纠错能力；</li>
+<li><strong>激光干涉读取</strong>：盘片插入光驱中心孔后开始旋转，激光器射出一束激光照射到坑（Pit）或平面（Land）上，利用坑深引起的光学干涉效应，在光电接收器上区分出 <code>0</code> 与 <code>1</code>。</li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_37_25.avif" alt="讲师展示随书与系统光盘及显微镜观察" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 讲师展示随书与系统光盘及显微镜观察<br><a href="https://www.bilibili.com/video/BV1RHLh6pEqn/?t=2245" target="_blank" rel="noopener">回到原视频 (00:37:25)</a></p>
+</div>
+
+<h3 id="32">3.2 光盘的特性与分发优势：极速“压盘”复制</h3>
+<p><em>(参考时间: 00:41:10)</em></p>
+<p>光盘最令人惊叹、也最决定其历史地位的特性，是<strong>极其廉价且高速的大规模复制能力</strong>。</p>
+<p>我们平时看到光盘表面泛着绚丽的彩虹光泽，其实所有承载数据的小坑都压印在透明聚碳酸酯塑料基片上。生产线只需投入成本精雕细琢出一张坚固的金属<strong>母盘（钢模）</strong>——原盘需要挖坑的位置在母盘上做成凸起——之后每复制一张新盘，只需用母盘往软塑料片上重重<strong>“压盘”</strong>一下，短短几秒钟就完成了数亿乃至上千亿个坑的物理成型，随后再镀上一层金属反射膜和保护漆即可出厂。</p>
+<ul>
+<li>按照这一工艺，<strong>3 秒即可压制出一张 100 GB 的蓝光光盘（Blu-ray）</strong>，等效写入速度高达惊人的 <strong>33,000 MB/s</strong>；</li>
+<li>这印证了数据中心领域流传的一个经典笑话：“往两个数据中心之间迁移海量数据时，网络带宽往往远不如把所有硬盘写满后用一辆卡车拉过去快——因为并行度完全不在一个量级。”母盘压盘同样可以多条产线并行复制，使信息传播成本骤降。</li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_42_15.avif" alt="光盘压盘工艺与结构示意图" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 光盘压盘工艺与结构示意图<br><a href="https://www.bilibili.com/video/BV1RHLh6pEqn/?t=2535" target="_blank" rel="noopener">回到原视频 (00:42:15)</a></p>
+</div>
+
+<p>作为存储设备，光盘的特点也十分清晰：</p>
+<ul>
+<li><strong>存储特性</strong>：只是一片压模塑料，<strong>价格极低、容量较高</strong>；并且<strong>可靠性出奇地高</strong>——数据坑刻在反射膜那一侧，平时手摸划伤的其实是厚厚的透明塑料底层，强激光穿透划痕照样能准确聚焦并读出另一侧的坑。</li>
+<li><strong>读写性能</strong>：由于像软盘一样暴露在开放空气中驱动旋转，无法达到密闭硬盘的高转速，因此<strong>顺序读性能一般、随机读性能低</strong>，且<strong>写入极其困难</strong>（虽然历史上出现过利用相变材料 Phase-Change Material 实现可擦写的 CD-R / CD-RW，如今已基本绝迹）。</li>
+<li><strong>应用场景</strong>：曾经是数字内容（软件、电影、音乐）分发的绝对霸主，但随着高速宽带普及，游戏厂商纷纷改用“发售前互联网预下载”模式——既省去了物流快递时间，又免去了母盘压制后无法热更新补丁的尴尬，光盘由此逐渐淡出主流视野。</li>
+</ul>
+<h3 id="33-random-read-append-only-write">3.3 计算机科学视角：Random Read + Append-only Write = 任何数据结构</h3>
+<p><em>(参考时间: 00:46:39)</em></p>
+<p>到这里，讲师话锋一转，把课堂从硬件物理拉回计算机科学（数据结构）的核心抽象：假如我们手上只有一种像“不断往后挖坑”一样的存储介质——它支持<strong>随机读（Random Read）</strong>，也就是说只要给定索引 <code>i</code> 就能读出任意位置的数据；但写入时不能回头修改旧坑，只允许 <strong>Append-only Write（追加写）</strong>，即只能不断执行类似 <code>buf[pos++] = val</code> 的尾部追加操作——那它还能用来维护复杂的可变数据结构（如 <code>list</code>、<code>set</code> 或搜索树）吗？</p>
+<p>答案是肯定的，这正是计算机科学里经典的 <strong>Persistent Data Structure（持久化数据结构，英文恰好也叫 Persistent）</strong>。我们推导一下如何在一棵二叉树上实现不可变修改：</p>
+<p>假设当前已有一棵树存储在只读区，我们希望在节点 <code>x</code> 的左孩子处插入一个新节点 <code>N</code>（逻辑上想执行 <code>x-&gt;left = N</code>），但又不能修改旧树中节点 <code>x</code> 及其祖先的内存内容。解决思路是 <strong>路径复制（Path Copying）</strong>：</p>
+<ol>
+<li>为新节点 <code>N</code> 分配一块新的追加空间；</li>
+<li>把从<strong>根节点（Root）到目标节点 <code>x</code> 这一整条路径上的所有节点</strong>，在末尾全部复制创建出一份新版本（<code>Root'</code>, ..., <code>x'</code>）；</li>
+<li>对于新节点 <code>x'</code>，将其左指针指向 <code>N</code>，右指针直接复用指向旧树中的右子树；对于路径上的其余新祖先节点，修改的那一侧指向下一级新副本，<strong>未修改的另一侧子树无论多庞大，指针原封不动指向旧树节点</strong>；</li>
+<li>最终把新版本根指针 <code>Root'</code> 暴露出去。</li>
+</ol>
+<p>通过这种做法，一次修改操作只需复制路径上的 $O(\log N)$ 个节点即可完成，不仅逻辑等价于原地修改，还<strong>顺带保留了数据结构全部的历史快照</strong>——拿着旧根指针看到的仍是旧树，拿着新根指针看到的就是新树。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_49_10.avif" alt="持久化二叉树路径复制（Path Copying）推导" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 持久化二叉树路径复制（Path Copying）推导<br><a href="https://www.bilibili.com/video/BV1RHLh6pEqn/?t=2950" target="_blank" rel="noopener">回到原视频 (00:49:10)</a></p>
+</div>
+
+<div class="highlight"><pre><span></span><code>graph TD
+    subgraph "旧版本树 (不可变)"
+        R["Root (旧)"] --&gt; L1["Node A (旧)"]
+        R --&gt; R1["庞大右子树 (复用)"]
+        L1 --&gt; LL["子树 B (复用)"]
+        L1 --&gt; X["Node X (旧)"]
+    end
+
+    subgraph "追加写新节点 (Path Copying)"
+        R_new["Root' (新)"] --&gt;|"复制路径"| A_new["Node A' (新)"]
+        R_new -.-&gt;|"指针复用"| R1
+        A_new -.-&gt;|"指针复用"| LL
+        A_new --&gt;|"复制路径"| X_new["Node X' (新)"]
+        X_new --&gt;|"新插入"| N["New Node N"]
+    end
+</code></pre></div>
+
+<h3 id="34-project-silica">3.4 Project Silica：在玻璃中三维刻录的终极“挖坑”</h3>
+<p><em>(参考时间: 00:51:01)</em></p>
+<p>理解了“<strong>Random Read + Append-only Write = 任何数据结构</strong>”这把钥匙，再看现代前沿存储黑科技 <strong>Project Silica</strong>（发表于 <em>Nature</em> 的微软研究项目），就会有一种豁然开朗的震撼。</p>
+<p>传统光盘压盘必须先做母盘、一次性压成型；而 Project Silica 选择了回归“罗塞塔石碑”式的终极材质——<strong>熔融石英玻璃</strong>。它利用高精度聚焦的飞秒激光，直接在玻璃内部的三维空间中逐个点位改变晶体结构（本质上仍是在玻璃内部“挖坑”）：</p>
+<ul>
+<li><strong>写入</strong>：逐 bit 往玻璃尚未刻录的三维区域向前推进，天然就是 <strong>Append-only</strong> 写入；一块玻璃写满之后便永久封存；</li>
+<li><strong>读取</strong>：依托三维空间定位，激光读取头可随时对焦玻璃内部的任意位置实现高精度读取（甚至可并行读取）；</li>
+<li><strong>随机访问</strong>：当成千上万块玻璃归档在图书馆般的巨大货架上时，一套设计得极为精巧的<strong>机器人机械臂系统</strong>会根据检索请求，自动定位并取出对应货架上的玻璃块送入读卡槽——实现宏观尺度上的随机读写。</li>
+</ul>
+<p>第一眼看去，把海量数据刻进玻璃再用机器人去架子上抓，似乎是一个疯狂到不切实际的想法；但拆解它的底层配方，全是计算机科学家再熟悉不过的基石：三维物理挖坑持久化 + Random Read + Append-only Write。许多时候人们以为技术世界已经没有新花样了，却总有人敢于把熟悉的基本原理组合出令人拍案叫绝的新形态。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_52_10.avif" alt="Project Silica 玻璃存储与机器人图书馆演示" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Project Silica 玻璃存储与机器人图书馆演示<br><a href="https://www.bilibili.com/video/BV1RHLh6pEqn/?t=3130" target="_blank" rel="noopener">回到原视频 (00:52:10)</a></p>
+</div>
+
+<hr />
+<h2 id="ssd">四、数据的持久化（三）：充电与放电——闪存与 SSD 的软件定义革命</h2>
+<p><em>(参考时间: 00:53:41)</em></p>
+<p>尽管磁存储与光存储各有千秋，但它们都有着难以逾越的物理天花板：</p>
+<ul>
+<li><strong>磁介质</strong>：离不开高速旋转的机械部件，无法避免毫秒级寻道与旋转等待；</li>
+<li><strong>光介质</strong>：挖坑速率有限且几乎无法原地填坑覆写，物理定位亦需机械运动。</li>
+</ul>
+<p>对于主频动辄 5 GHz 的现代电子计算机而言，真正称得上“完美”的持久化介质必须同时具备<strong>电子的存储密度</strong>与<strong>电路的响应速度</strong>——能够满足这一要求的，唯有集成电路本身。于是 <strong>SSD（Solid State Drive, 1991）</strong> 与 <strong>Flash Memory（闪存）</strong> 登上了历史舞台。</p>
+<h3 id="41-flash-memory">4.1 为什么最终胜出的是电：Flash Memory 的物理原理</h3>
+<p><em>(参考时间: 00:54:41)</em></p>
+<p>在半导体电路中持久化保存 1 bit 数据，思路与“挖坑”异曲同工，只不过载体换成了电子：</p>
+<ul>
+<li>在与传统 MOSFET 极为相似的晶体管结构上方制作一个完全绝缘包裹的 <strong>Floating Gate（浮栅）</strong>，相当于在电路里“挖了一个电子陷阱”；</li>
+<li><strong>充电</strong>：把电子注入浮栅并锁在里面 $\rightarrow$ 一个稳定状态；</li>
+<li><strong>放电</strong>：通过较高电压将电子从浮栅中驱离放跑 $\rightarrow$ 另一个稳定状态。</li>
+</ul>
+<p>更进一步，为了极度压榨单个存储单元（Cell）的比特密度，硬件厂商通过精确控制注入浮栅的电子数量来划分多个细分的电势差区间，从而在同一个物理单元内编码多个比特：</p>
+<ul>
+<li><strong>SLC</strong>：1 bit / cell</li>
+<li><strong>MLC</strong>：2 bits / cell</li>
+<li><strong>TLC</strong>：3 bits / cell</li>
+<li><strong>QLC</strong>：4 bits / cell</li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_55_45.avif" alt="NAND Flash 浮栅充放电原理图" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 NAND Flash 浮栅充放电原理图<br><a href="https://www.bilibili.com/video/BV1RHLh6pEqn/?t=3345" target="_blank" rel="noopener">回到原视频 (00:55:45)</a></p>
+</div>
+
+<p>一旦用纯集成电路实现持久化，闪存便展现出近乎“不讲道理”的全面优势：</p>
+<ol>
+<li><strong>价格低</strong>：本质上就是大规模集成电路，随着晶圆厂产能铺开与制程演进，单位容量成本迅速跌至普及区间；</li>
+<li><strong>容量高</strong>：受益于半导体微缩工艺，小小一块颗粒即可容纳数百 GB 乃至 TB 级数据；</li>
+<li><strong>可靠性极高</strong>：芯片完全封装在树脂与保护层内部，<strong>不怕水、不怕摔、不怕晒</strong>。讲师调侃自己的 U 盘曾不止一次忘在裤兜里丢进洗衣机清洗，捞出来晾干后照常读写无误——因为内部根本没有怕进灰或易划伤的精密运动机械；</li>
+<li><strong>读写性能与扩展性极高</strong>：电路天然是高度<strong>并行</strong>的。每增加一颗闪存颗粒，通道带宽就成倍叠加，呈现出极为离谱的特性——<strong>“容量越大，速度越快”</strong>。正如购买 MacBook 时查看评测常会发现：512 GB 机型的磁盘顺序读写速度比 256 GB 版本快出近一倍，而 1 TB 版本又比 512 GB 快一倍，原因就在于芯片颗粒数量翻倍带来了并行读写带宽的成倍增长。</li>
+</ol>
+<p>早在 2006 年 SSD 尚未普及之时，图灵奖得主 <strong>Jim Gray</strong> 就曾敏锐地预言：</p>
+<blockquote>
+<p><strong>"Tape is Dead, Disk is Tape, Flash is Disk, RAM Locality is King."</strong>
+—— Jim Gray, 2006</p>
+</blockquote>
+<p>这一判断在今天已然成为现实：消费级个人电脑和手机已全面转向闪存，数据中心在成本可控的前提下也正大规模用全闪存阵列替代机械硬盘。</p>
+<h3 id="42-u-wear-out">4.2 U 盘的诞生与闪存的致命缺陷：擦除饱和（Wear Out）</h3>
+<p><em>(参考时间: 00:58:26)</em></p>
+<p>值得一提的是，真正在大众消费市场引爆闪存普及的并非高端 PCIe SSD，而是人手一只的 <strong>U 盘（1999）</strong>。中国朗科（Netac）公司当年申请了一项看似技术含量并不算特别高深、却极具商业洞察力的专利——“用于数据处理系统的快闪电子式外存储方法”，核心思想就是把 USB 标准接口与闪存芯片封装在同一块小巧电路板上。从此闪存无需拆机接入内部总线，即插即用。2000 年前后，讲师的第一只 U 盘容量高达 128 MB（近百倍于 1.44 MB 软盘），配合 USB 2.0 高达 480 Mbps 的带宽，迅速接管了人与人之间拷贝图片、视频与资料的使命（直到后来被网盘取代）。</p>
+<p>然而，NAND Flash 在看似完美的表象背后，潜藏着一个<strong>极其致命的物理缺陷</strong>：</p>
+<p>往浮栅里充电容易，但<strong>放电（Erase，擦除）却永远做不到 100% 放干净</strong>。即便施加高达约 20 V 的强擦除电压，每次放电后总会有极少量电子顽固地滞留在绝缘层或浮栅内部。经过数千次乃至上万次反复擦除之后，残留电子不断累积，整个存储单元在电学特性上就越来越像是处于永远“充电”的状态，再也无法有效区分 <code>0</code> 与 <code>1</code>——这一现象称为 <strong>Erase Saturation（擦除饱和）</strong>，该单元随即沦为不可用的 <strong>Dead Cell（Wear Out，磨损耗尽）</strong>。对于如今高密度的 <strong>QLC 闪存</strong>，单个单元的标称擦写寿命甚至仅有大约 <strong>1,000 次</strong>！</p>
+<p>听到这个数字，你可能会感到脊背发凉：如果我在电脑上执行下面这短短两行 Python 代码，把同一个文件覆写 1,000 次，这块磁盘扇区甚至整个文件岂不是就要彻底损坏了吗？</p>
+<div class="highlight"><pre><span></span><code><span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1000</span><span class="p">):</span>
+    <span class="n">Path</span><span class="p">(</span><span class="s2">"a.txt"</span><span class="p">)</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">i</span><span class="p">))</span>
+</code></pre></div>
+
+<p>日常生活中，系统的日志文件、数据库索引或配置文件每天被修改成千上万次，为何你的 SSD 却依然安然无恙？</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_00_50.avif" alt="朗科 U 盘专利与闪存擦除寿命问题" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 朗科 U 盘专利与闪存擦除寿命问题<br><a href="https://www.bilibili.com/video/BV1RHLh6pEqn/?t=3650" target="_blank" rel="noopener">回到原视频 (01:00:50)</a></p>
+</div>
+
+<h3 id="43-ftl">4.3 软件定义磁盘：FTL（闪存转换层）与磨损均衡</h3>
+<p><em>(参考时间: 01:01:30)</em></p>
+<p>答案在于：<strong>物理极限无法突破，但可以用软件来弥补。</strong></p>
+<p>无论是讲台上展示的 M.2 NVMe SSD、普通的 U 盘，还是树莓派上指甲盖大小的 TF/SD 卡，哪怕 SD 卡规范本身并未强制要求，拆开来看里面几乎都藏着一台<strong>完整的嵌入式计算机系统</strong>：除了白色的 NAND Flash 存储颗粒之外，板上还焊接了主控芯片（通常是一颗 ARM CPU）、DRAM 缓存、Store Buffer，并运行着一套专用的固件操作系统。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_02_15.avif" alt="SSD 内部主控、DRAM 与 NAND 颗粒结构" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 SSD 内部主控、DRAM 与 NAND 颗粒结构<br><a href="https://www.bilibili.com/video/BV1RHLh6pEqn/?t=3735" target="_blank" rel="noopener">回到原视频 (01:02:15)</a></p>
+</div>
+
+<p>这颗主控芯片上运行着最核心的软件层——<strong>FTL（Flash Translation Layer，闪存转换层）</strong>。它借鉴了操作系统虚拟内存中“页表（Page Table）”的间接映射思想，在逻辑块号与物理闪存页之间建立了一张庞大的 <strong>L2P Table（Logical-to-Physical Table）</strong>，从而实现 <strong>Wear Leveling（磨损均衡）</strong>：</p>
+<ul>
+<li><strong>逻辑覆写转为物理追加写</strong>：假设操作系统驱动依次写入逻辑页 <code>#1</code>、<code>#2</code>、<code>#3</code>，随后再次要求覆写逻辑页 <code>#1</code> 的 16 KB 数据。FTL 绝不会原地擦除旧的物理块 <code>#1</code> 再写回去（否则热数据很快就会耗尽这一个块的 1,000 次寿命），而是从空闲池中挑出一块当前<strong>擦写次数最少</strong>的物理块（例如物理块 <code>#4</code>），把新数据写入 <code>#4</code>；</li>
+<li><strong>更新映射与计数</strong>：将 L2P 表中 <code>逻辑 #1 -&gt; 物理 #1</code> 的映射指针改写为 <code>逻辑 #1 -&gt; 物理 #4</code>，同时把物理 <code>#4</code> 的擦写计数加 1，并将旧物理 <code>#1</code> 标记为失效垃圾待回收。这样一来，哪怕应用程序死磕着同一个文件疯狂覆写，底层的物理写入也被均匀分摊到了整颗闪存芯片的所有块上。</li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_03_20.avif" alt="FTL 逻辑到物理地址映射与磨损均衡示意图" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 FTL 逻辑到物理地址映射与磨损均衡示意图<br><a href="https://www.bilibili.com/video/BV1RHLh6pEqn/?t=3800" target="_blank" rel="noopener">回到原视频 (01:03:20)</a></p>
+</div>
+
+<p>更精妙的是，<strong>理论闭环再一次出现了</strong>：L2P 映射表自身也必须持久化保存在闪存中（断电后不能丢失）。如果你像写普通内存程序一样直接维护一个固定位置的哈希表，一旦持续修改 <code>逻辑 #1</code> 的映射关系，L2P 表项 <code>#1</code> 所在的物理块很快就会被写坏一百万次！因此，FTL 内部维护 L2P 映射表时，依然必须依赖前述的 <strong>Random Read + Append-only Write 持久化数据结构</strong>。</p>
+<div class="highlight"><pre><span></span><code>sequenceDiagram
+    participant OS as 操作系统 / 文件系统
+    participant FTL as SSD 主控 FTL (L2P 映射表)
+    participant NAND as NAND Flash 物理块
+
+    OS-&gt;&gt;FTL: 首次写入 Logical Page #1 (16KB)
+    FTL-&gt;&gt;NAND: 写入 Physical Block #1 (擦写次数=1)
+    FTL-&gt;&gt;FTL: 记录映射 L#1 -&gt; P#1
+
+    OS-&gt;&gt;FTL: 再次覆写 Logical Page #1 (如循环写入 a.txt)
+    Note over FTL: 不原地覆盖 P#1，避免局部 Wear Out
+    FTL-&gt;&gt;NAND: 选择磨损最轻的 Physical Block #4 写入新数据
+    FTL-&gt;&gt;FTL: 追加更新持久化 L2P 表：L#1 -&gt; P#4
+    FTL--&gt;&gt;NAND: 标记 P#1 旧页为失效 (待后台 GC 回收)
+</code></pre></div>
+
+<p>讲师提到，备课时曾使用 Gemini Deep Research 深度调研过闪存器件与控制器的诸多物理细节，虽然没有带来概念上的惊喜，但补充了海量器件级工程参数。由于课堂时间有限（且讲师当天带病感冒授课），不可能把每颗器件的物理公式一一展开，大家课后完全可以借助 Coding Agent 继续追问深入——课堂的核心作用是提供知识大纲与思考坐标，真正的计算机科学世界观需要通过海量延伸阅读来建立。</p>
+<h3 id="44">4.4 警惕“假盘”：设备只是一组可伪造的寄存器</h3>
+<p><em>(参考时间: 01:06:33)</em></p>
+<p>既然 U 盘、TF 卡与高端 NVMe SSD 底层都是 NAND Flash，它们之间拉开差距的关键就在于<strong>颗粒之外那套软硬件计算机系统的复杂程度</strong>：廉价 U 盘或 SD 卡主控算力弱、RAM 极小甚至无独立 DRAM 缓存，随机写性能与寿命远逊于具备多核主控与大容量缓存的企业级 SSD。</p>
+<p>更需要警惕的是电商平台上常见的一种欺诈现象——<strong>切勿购买价格便宜到明显违背常识的“大牌扩容 SSD / U 盘”</strong>。回到上一讲的 Canonical Device Model，计算机是通过向设备发送控制包、读取状态与数据寄存器来查询磁盘容量的。既然硬件里内置了运行固件的 CPU，那么<strong>设备汇报给操作系统的容量完全是可以由黑心厂商改写固件来“伪造”的</strong>：</p>
+<ul>
+<li>一颗实际只有 64 GB 的劣质存储颗粒，通过修改主控固件，可以向电脑谎称自己是一块 1 TB 的 SSD；</li>
+<li>刚买回来时往里拷贝几个小文件，拔下来插到另一台电脑上依然能够正常读出，看似毫无破绽；</li>
+<li>一旦写入总量超过真实的 64 GB 物理上限，主控便会直接丢弃后续数据（或回绕覆盖前面已写入的关键文件），造成灾难性的数据丢失。</li>
+</ul>
+<p>讲师幽默地提醒道：“你在操作系统课上学到的这些底层原理，完全足以提供一套‘帮你坐牢的致富途径’——但同学们千万不能干这种事。”</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_08_25.avif" alt="扩容假盘内部拆解与伪造容量原理" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 扩容假盘内部拆解与伪造容量原理<br><a href="https://www.bilibili.com/video/BV1RHLh6pEqn/?t=4105" target="_blank" rel="noopener">回到原视频 (01:08:25)</a></p>
+</div>
+
+<hr />
+<h2 id="linux-bio-ai">五、操作系统视角的存储设备：块抽象、Linux Bio 与 AI 实践</h2>
+<p><em>(参考时间: 01:09:10)</em></p>
+<h3 id="51">5.1 为什么是“块设备”：分摊寻址代价与读写放大</h3>
+<p><em>(参考时间: 01:09:20)</em></p>
+<p>在逻辑层面，操作系统和程序员最理想中的存储设备是一个巨大的、可任意按字节随机寻址的数组（Byte Array）。但回顾前面所有的物理介质——无论是必须转轴与磁头协同定位的机械磁盘、三维检索的 Project Silica，还是集成电路实现的 NAND Flash——<strong>随机访问（Random Access）的硬件寻址是有高昂代价的</strong>。</p>
+<p>哪怕在纯电路的 SSD 内部，硬件也被严格组织为层级结构：<strong>Die $\rightarrow$ Plane $\rightarrow$ Block（如 4 MB，最小擦除单位）$\rightarrow$ Page（如 16 KB，最小读写单位）</strong>。如果为 16 KB Page 内的每一个 bit 都单独拉出独立的行选通线和列选通线，光寻址电路就会浪费掉极其宝贵的芯片面积。因此，存储设备普遍采取“<strong>多个比特共享同一套定位组件</strong>”的工程折中：</p>
+<ul>
+<li><strong>磁盘</strong>：以连续的 <strong>512 字节 Sector（扇区）</strong> 为最小读写单位；</li>
+<li><strong>SSD</strong>：整个 <strong>16 KB Page</strong> 同步并行读出或写入，擦除则按更大的 <strong>Block</strong> 整体清零。</li>
+</ul>
+<p>结合软件程序普遍具备的<strong>访存局部性（Memory Access Locality）</strong>，硬件省下了海量寻址成本，操作系统则顺理成章地在驱动层将存储设备抽象为一个<strong>块数组（Block Device）</strong>：</p>
+<div class="highlight"><pre><span></span><code><span class="k">struct</span><span class="w"> </span><span class="nc">block</span><span class="w"> </span><span class="n">disk</span><span class="p">[</span><span class="n">NUM_BLOCKS</span><span class="p">];</span>
+</code></pre></div>
+
+<p>通过这一抽象，计算机系统只需发出“读取第 3 号块”或“把 16 KB 数据写入第 8 号块”的指令即可完成 I/O；而上层的文件系统与虚拟文件系统（VFS）再在此基础上进一步封装，允许进程通过 <code>mmap</code> 将整块磁盘或大文件映射为看似按字节寻址的虚拟内存空间。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_10_55.avif" alt="NAND Flash 物理层级与块设备抽象" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 NAND Flash 物理层级与块设备抽象<br><a href="https://www.bilibili.com/video/BV1RHLh6pEqn/?t=4255" target="_blank" rel="noopener">回到原视频 (01:10:55)</a></p>
+</div>
+
+<div class="highlight"><pre><span></span><code>graph TD
+    App["应用程序 (read / write / mmap 字节视图)"] --&gt; VFS["VFS 与文件系统 (字节偏移转块映射 · Page Cache)"]
+    VFS --&gt; Bio["Linux 块层 Block I/O (struct block_device_operations / blk-mq)"]
+    Bio --&gt; Drv["设备驱动 (NVMe / AHCI / USB Mass Storage)"]
+    Drv --&gt; HW_Disk["机械磁盘 (512B Sector 扇区 · 控制器 NCQ 调度)"]
+    Drv --&gt; HW_SSD["SSD FTL (L2P 映射 · Die -&gt; Plane -&gt; Block -&gt; 16KB Page)"]
+</code></pre></div>
+
+<p>然而，<strong>按块抽象并非没有代价</strong>。如果你在 <code>mmap</code> 映射出的大文件里仅仅修改了 <strong>1 个字节</strong>，操作系统与存储栈在底层就必须把对应的整块（如 16 KB）全部读入内存，改掉这 1 个字节后，再把整整 16 KB 写回设备——甚至引发硬件内部更进一步的<strong>读放大（Read Amplification）</strong>与<strong>写放大（Write Amplification）</strong>。为了消除块设备抽象在极致性能场景下的内耗，现代 <strong>NVMe 2.0</strong> 规范引入了 <strong>ZNS（Zoned Namespaces）</strong> 等新接口，直接向操作系统暴露底层的 append-only Zone，让追求极限吞吐的系统软件能够绕过块数组假象直接操纵硬件布局。</p>
+<h3 id="52-linux-block-io">5.2 Linux Block I/O 接口与“看不见”的内核世界</h3>
+<p><em>(参考时间: 01:14:40)</em></p>
+<p>在 Linux 内核的模块化架构中，驱动开发者实现一块新存储设备甚至比想象中更简洁：只需要为你的硬件实现 <code>struct block_device_operations</code> 与 <code>struct request_queue</code>（现代多队列块层 <code>blk-mq</code>），剩余诸如文件系统的 <code>read</code>、<code>write</code>、<code>mmap</code> 等复杂系统调用支持，内核都会自动替你接管完成。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_15_10.avif" alt="Linux blk-mq 块层架构示意图" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Linux blk-mq 块层架构示意图<br><a href="https://www.bilibili.com/video/BV1RHLh6pEqn/?t=4510" target="_blank" rel="noopener">回到原视频 (01:15:10)</a></p>
+</div>
+
+<p>通常情况下，块设备层属于应用程序“看不见”的内核接口。但讲师反问道：“凭什么不能看到看不见的接口？”</p>
+<p>呼应开篇提到的 DeepSeek 招聘 JD——“在没有直接经验的领域进行有质量保障的编程工作”——讲师在课前做了一次实验：尽管身为操作系统授课教师非常清楚 Linux 内核机制，但在与 Coding Agent（使用模型 <code>deepseek-v4-pro (high)</code>，总计花费成本仅 <strong>¥0.72</strong>）对话时，<strong>故意假装自己对内核内部一窍不通</strong>，仅从<strong>第一性原理</strong>出发下达几行结构清晰的 Prompt：</p>
+<ul>
+<li>操作系统本身也是一段运行中的程序；</li>
+<li>既然块设备必然存在“读一块”和“写一块”的操作，内核里就一定有对应的代码路径在执行它们；</li>
+<li>只要有代码执行，就一定有办法插桩观测（这里 AI 选用了 <strong>eBPF</strong> 技术），把每一次 Block Read 与 Block Write 的事件流实时抓取并打印出来，再通过几个解耦的组件汇总展示。</li>
+</ul>
+<h3 id="53-ebpf">5.3 现场演示：用 eBPF 透视块设备的每次读写</h3>
+<p><em>(参考时间: 01:16:35)</em></p>
+<p>课堂最后，讲师打开了这个完全由 AI 辅助生成的 Linux Block I/O 实时监控工具（开源演示项目见课程主页 <code>persistence/bio</code>），进行现场操作演示：</p>
+<ol>
+<li><strong>大量读取测试</strong>：在终端中执行 <code>find /</code> 遍历根目录，触发海量元数据与目录读取，监控界面底部立刻涌现出密集的<strong>蓝色</strong>块读事件流，同时统计出 <code>find</code> 进程占据了绝大部分 I/O 开销；</li>
+<li><strong>大量写入测试</strong>：执行指令向 <code>a.txt</code> 连续写入 100 MB 数据，界面上立刻跃出<strong>黄色</strong>的写请求与<strong>橙色</strong>的同步（Sync）请求，并实时绘制出各进程的 I/O 延迟分布直方图与读写类型占比。</li>
+</ol>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_18_10.avif" alt="Linux Block I/O 实时监控演示：find 与写入 100MB 触发的读写延迟分布" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Linux Block I/O 实时监控演示：find 与写入 100MB 触发的读写延迟分布<br><a href="https://www.bilibili.com/video/BV1RHLh6pEqn/?t=4690" target="_blank" rel="noopener">回到原视频 (01:18:10)</a></p>
+</div>
+
+<p>演示结束后，讲师留下了本堂课最深切的寄语：</p>
+<blockquote>
+<p>几年前如果要为这门课开发这样一个精致的可视化演示程序，我往往得耗费好几天时间去查阅内核符号与编写调试工具；而在今天，只要你能从第一性原理出发，清晰地思考自己究竟想要观察什么、构建什么，即使此前对底层细节（如 eBPF）一无所知，AI 也能帮你把它正确地做出来并解释清楚。</p>
+<p>从某种意义上说，这门课里讲授的具体操作系统技术细节将来或许会过时、或许不再重要；真正重要的是希望同学们通过这些案例学会外推——永远保持想象力，敢于去构想那些看起来很疯狂的事情，并主动驾驭强大的 AI 工具去实现它。如果你连想都不敢想，这辈子也就不会有机会去创造它。</p>
+</blockquote>
+<hr />
+<h2 id="_3">附：官方参考与延伸阅读</h2>
+<ul>
+<li><strong>第二章 · 软盘驱动器原理</strong>：<a href="https://www.bilibili.com/video/BV1BS4y1X76n">软盘驱动器工作演示视频 (Bilibili)</a></li>
+<li><strong>第三章 · 光盘与三维玻璃存储</strong>：</li>
+<li><a href="https://www.scientificamerican.com/article/how-do-rewriteable-cds-wo/">How Do Rewriteable CDs Work? (Scientific American)</a></li>
+<li><a href="https://www.nature.com/articles/s41586-025-10042-w">Project Silica Nature 论文 (Nature, 2026)</a></li>
+<li><a href="https://www.bilibili.com/video/BV1Wu4y187Dh/">Project Silica 玻璃存储介绍视频 (Bilibili)</a></li>
+<li><strong>第四章 · 闪存卡内部微控制器研究</strong>：<a href="https://www.bunniestudios.com/blog/?p=898">On Hacking MicroSD Cards (bunnie's studios)</a></li>
+<li><strong>第五章 · 课堂演示与延伸技术指南</strong>：</li>
+<li><a href="https://jyywiki.cn/OS/demos/persistence/bio">打开 Linux Block I/O 课堂演示 (jyywiki.cn)</a></li>
+<li><a href="https://github.com/mikeroyal/SSD-Guide">SSD Guide (GitHub)</a></li>
+<li><a href="https://codecapsule.com/2014/02/12/coding-for-ssds-part-1-introduction-and-table-of-contents/">Coding for SSDs 系列文章 (Code Capsule)</a></li>
+<li><strong>教材阅读（<em>Operating Systems: Three Easy Pieces</em>）</strong>：</li>
+<li>第 37 章 - Hard Disk Drives</li>
+<li>第 44 章 - Flash-based SSDs</li>
+</ul>
+<hr />
+<p><em>本电子书由 <a href="https://github.com/Luke-Evan/videobook">videobook</a> 流水线生成。课程讲义与幻灯片版权归讲师所有，依 <a href="http://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a> 发布。</em></p>
+    </article>
+
+    <!-- Mermaid 图表引擎初始化 -->
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10.6.1/dist/mermaid.min.js"></script>
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            mermaid.initialize({ startOnLoad: false, theme: prefersDark ? 'dark' : 'default' });
+            
+            // 兼容普通代码块以及丢失 language-mermaid 类名的情况 (CodeHilite 干扰)
+            const codeNodes = document.querySelectorAll('pre code, .highlight code');
+            codeNodes.forEach(function(node) {
+                const text = node.textContent.trim();
+                // 匹配常见的 mermaid 图表前缀
+                if (text.startsWith('graph ') || text.startsWith('sequenceDiagram') || text.startsWith('gantt') || text.startsWith('pie') || text.startsWith('classDiagram') || text.startsWith('stateDiagram') || text.startsWith('mindmap')) {
+                    const tempDiv = document.createElement('div');
+                    tempDiv.className = 'mermaid';
+                    tempDiv.textContent = text;
+                    
+                    // 获取需要替换的最外层父节点 (比如 div.highlight 或者 pre)
+                    const wrapper = node.closest('.highlight') || node.parentNode;
+                    wrapper.replaceWith(tempDiv); 
+                }
+            });
+            
+            // 所有节点转换完成，统一进行图表动态绘制
+            mermaid.run();
+        });
+    </script>
+    <!-- Lightbox：截图点击放大 -->
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const lightbox = document.createElement('div');
+            lightbox.className = 'lightbox';
+            lightbox.innerHTML = '<img alt=""><div class="lightbox-caption"></div>';
+            document.body.appendChild(lightbox);
+            const lbImg = lightbox.querySelector('img');
+            const lbCap = lightbox.querySelector('.lightbox-caption');
+            function openLightbox(src, alt) {
+                lbImg.src = src; lbImg.alt = alt || '';
+                lbCap.textContent = alt || '';
+                lightbox.classList.add('open');
+                document.body.style.overflow = 'hidden';
+            }
+            function closeLightbox() {
+                lightbox.classList.remove('open');
+                lbImg.src = '';
+                document.body.style.overflow = '';
+            }
+            document.querySelectorAll('.screenshot-card img').forEach(function(img) {
+                img.addEventListener('click', function() { openLightbox(img.src, img.alt); });
+            });
+            lightbox.addEventListener('click', closeLightbox);
+            document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeLightbox(); });
+        });
+    </script>
+</body>
+</html>

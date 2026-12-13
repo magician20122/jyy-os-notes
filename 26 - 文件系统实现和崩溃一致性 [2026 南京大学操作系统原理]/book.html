@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>26 - 文件系统实现和崩溃一致性</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        /* ── 西文自托管字体：CaskaydiaCove Nerd Font Mono（中文无字形，自动回落到下面的 Noto Serif SC） ── */
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/caskaydia-nfm-regular.woff2') format('woff2'); }
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 600; font-display: swap; src: url('fonts/caskaydia-nfm-semibold.woff2') format('woff2'); }
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/caskaydia-nfm-bold.woff2') format('woff2'); }
+
+        /* ── 基础重置 ── */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            color-scheme: light dark;
+            --bg-primary: #f7f7f8;
+            --bg-secondary: #ffffff;
+            --bg-card: #eef0f3;
+            --bg-code: #f2f3f5;
+            --text-primary: #1f2328;
+            --text-strong: #0f172a;
+            --text-secondary: #57606a;
+            --text-muted: #6e7781;
+            --text-inverse: #f0f6fc;
+            --accent: #2563eb;
+            --accent-glow: rgba(37, 99, 235, 0.08);
+            --heading-gradient: linear-gradient(135deg, #2563eb 0%, #7c3aed 50%, #db2777 100%);
+            --code-text: #6d28d9;
+            --border: #d9dce1;
+            --border-subtle: #e7e9ec;
+            --radius: 12px;
+            --shadow: 0 4px 24px rgba(15, 23, 42, 0.08);
+            --shadow-hover: 0 8px 32px rgba(15, 23, 42, 0.12);
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg-primary: #0d1117;
+                --bg-secondary: #161b22;
+                --bg-card: #21262d;
+                --bg-code: #161b22;
+                --text-primary: #e6edf3;
+                --text-strong: #f0f6fc;
+                --text-secondary: #b1bac4;
+                --text-muted: #8b949e;
+                --accent: #58a6ff;
+                --accent-glow: rgba(88, 166, 255, 0.15);
+                --heading-gradient: linear-gradient(135deg, #60a5fa 0%, #a78bfa 50%, #f472b6 100%);
+                --code-text: #c4b5fd;
+                --border: #30363d;
+                --border-subtle: #21262d;
+                --shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+                --shadow-hover: 0 8px 32px rgba(0, 0, 0, 0.5);
+            }
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: 'CaskaydiaCove NFM', 'Inter', 'Noto Serif SC', -apple-system, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.8;
+            font-size: 16px;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ── 文章容器 ── */
+        .book-content {
+            max-width: 780px;
+            margin: 0 auto;
+            padding: 60px 32px 120px;
+        }
+
+        /* ── 标题 ── */
+        h1 {
+            font-size: 2.2em;
+            font-weight: 700;
+            margin: 0 0 12px;
+            background: var(--heading-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: -0.02em;
+        }
+
+        h2 {
+            font-size: 1.5em;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin: 56px 0 20px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        h3 {
+            font-size: 1.2em;
+            font-weight: 600;
+            color: var(--accent);
+            margin: 36px 0 12px;
+        }
+
+        /* ── 段落与文字 ── */
+        p {
+            margin: 0 0 16px;
+            color: var(--text-primary);
+        }
+
+        strong {
+            color: var(--text-strong);
+            font-weight: 600;
+        }
+
+        em {
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+
+        a {
+            color: var(--accent);
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: border-color 0.2s;
+        }
+        a:hover {
+            border-bottom-color: var(--accent);
+        }
+
+        /* ── 引用 ── */
+        blockquote {
+            margin: 24px 0;
+            padding: 16px 20px;
+            background: var(--bg-secondary);
+            border-left: 3px solid var(--accent);
+            border-radius: 0 var(--radius) var(--radius) 0;
+            color: var(--text-secondary);
+        }
+        blockquote p { margin: 0; }
+
+        /* ── 列表 ── */
+        ul, ol {
+            margin: 12px 0 20px 24px;
+            color: var(--text-primary);
+        }
+        li {
+            margin: 6px 0;
+        }
+
+        /* ── 分割线 ── */
+        hr {
+            border: none;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--border), transparent);
+            margin: 48px 0;
+        }
+
+        /* ── 表格 ── */
+        table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            margin: 24px 0;
+            border-radius: var(--radius);
+            overflow: hidden;
+            box-shadow: var(--shadow);
+        }
+        thead {
+            background: var(--bg-card);
+        }
+        th {
+            padding: 12px 16px;
+            font-weight: 600;
+            text-align: left;
+            color: var(--accent);
+            font-size: 0.9em;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        td {
+            padding: 12px 16px;
+            border-top: 1px solid var(--border-subtle);
+        }
+        tbody tr {
+            background: var(--bg-secondary);
+            transition: background 0.15s;
+        }
+        tbody tr:hover {
+            background: var(--bg-card);
+        }
+
+        /* ── 代码 ── */
+        code {
+            font-family: 'CaskaydiaCove NFM', 'JetBrains Mono', monospace;
+            background: var(--bg-code);
+            padding: 2px 7px;
+            border-radius: 5px;
+            font-size: 0.88em;
+            color: var(--code-text);
+        }
+
+        pre {
+            margin: 20px 0;
+            padding: 20px 24px;
+            background: var(--bg-code);
+            border-radius: var(--radius);
+            overflow-x: auto;
+            border: 1px solid var(--border);
+        }
+        pre code {
+            background: none;
+            padding: 0;
+            font-size: 0.9em;
+            color: var(--text-primary);
+        }
+
+        /* ── 视频嵌入卡片 ── */
+        .video-card {
+            margin: 32px 0;
+            border-radius: var(--radius);
+            overflow: hidden;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .video-card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-hover);
+        }
+
+        .video-wrapper {
+            position: relative;
+            padding-bottom: 56.25%; /* 16:9 */
+            height: 0;
+            overflow: hidden;
+        }
+        .video-wrapper iframe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .video-card img {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .video-caption {
+            padding: 12px 16px;
+            font-size: 0.88em;
+            color: var(--text-secondary);
+            text-align: center;
+            line-height: 1.6;
+            margin: 0;
+        }
+        .video-caption a {
+            color: var(--accent);
+        }
+
+        .video-card.fallback {
+            padding: 20px;
+            text-align: center;
+        }
+
+        /* ── Lightbox：截图点击放大 ── */
+        .screenshot-card img { cursor: zoom-in; transition: opacity 0.15s; }
+        .screenshot-card img:hover { opacity: 0.9; }
+        .lightbox {
+            position: fixed; inset: 0; z-index: 999;
+            display: none; align-items: center; justify-content: center;
+            background: rgba(5, 5, 8, 0.92); backdrop-filter: blur(4px);
+            cursor: zoom-out; padding: 24px;
+        }
+        .lightbox.open { display: flex; }
+        .lightbox img {
+            max-width: 96vw; max-height: 90vh;
+            border-radius: 8px; box-shadow: 0 12px 60px rgba(0,0,0,0.7);
+        }
+        .lightbox-caption {
+            position: absolute; bottom: 14px; left: 0; right: 0;
+            text-align: center; color: var(--text-inverse); font-size: 0.85em;
+        }
+
+        /* ── 顶部信息栏 ── */
+        .book-content > blockquote:first-of-type {
+            background: var(--accent-glow);
+            border-left-color: var(--accent);
+            border-radius: var(--radius);
+            margin-bottom: 32px;
+        }
+
+        /* ── 图表居中 ── */
+        .mermaid {
+            display: flex;
+            justify-content: center;
+            margin: 32px 0;
+            overflow-x: auto;
+        }
+
+        /* ── 滚动条 ── */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+        /* ── 响应式 ── */
+        @media (max-width: 640px) {
+            .book-content { padding: 32px 16px 80px; }
+            h1 { font-size: 1.7em; }
+            h2 { font-size: 1.3em; }
+        }
+    </style>
+</head>
+<body>
+    <article class="book-content">
+        <h1 id="26-">26 - 文件系统实现和崩溃一致性</h1>
+<ul>
+<li><strong>课程</strong>：南京大学《操作系统原理》（2026 春季学期）</li>
+<li><strong>讲师</strong>：蒋炎岩（jyy）</li>
+<li><strong>课程主页</strong>：<a href="https://jyywiki.cn/OS/2026/">https://jyywiki.cn/OS/2026/</a></li>
+<li><strong>官方讲义</strong>：<a href="https://jyywiki.cn/OS/2026/lect26.md">https://jyywiki.cn/OS/2026/lect26.md</a></li>
+<li><strong>原视频</strong>：<a href="https://www.bilibili.com/video/BV12EV66bErd/">https://www.bilibili.com/video/BV12EV66bErd/</a></li>
+<li><strong>版权声明</strong>：本文基于课程录像与官方讲义整理，原课程内容遵循 <a href="http://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a> 许可协议，署名归南京大学蒋炎岩。</li>
+</ul>
+<h2 id="_1">目录</h2>
+<ol>
+<li><a href="#_2">引言：文件系统即数据结构</a></li>
+<li><a href="#1">块设备上的数据结构与存储层次</a></li>
+<li><a href="#2">文件系统设计与实现</a></li>
+<li><a href="#3">文件系统的崩溃一致性</a></li>
+<li><a href="#4">应用程序的崩溃一致性与课堂实战</a></li>
+<li><a href="#_3">附：官方参考与延伸阅读</a></li>
+</ol>
+<hr />
+<h2 id="_2">引言：文件系统即数据结构</h2>
+<p><em>(参考时间: 00:00:00)</em></p>
+<p>上一讲我们已经确立了一个核心认知：<strong>什么是文件系统？任何能够向外提供 UNIX 树状目录结构的东西，都是文件系统。</strong> 从课程一开始，我们就反复接触过诸如 <code>procfs</code>、<code>sysfs</code> 这类虚拟出来的文件系统；即使在用户态实现一个文件系统，只要实现了 <code>struct fuse_operations</code> 中定义的基本接口——例如遍历目录（<code>readdir</code>）、创建与删除目录（<code>mkdir</code>/<code>rmdir</code>）、获取属性（<code>getattr</code>）以及文件的 <code>open</code>、<code>read</code>、<code>write</code>——它就是一个完整的文件系统。上一讲甚至演示了一个 <code>Galgame FS</code>：它在内部维护独立的游戏状态并能在屏幕上渲染出交互式 Galgame 画面，却通过向外暴露一棵目录树让你用文件读写来推进游戏进程。从这个意义上讲，只要符合 UNIX 反复使用的目录树与文件读写抽象，万物皆可成为文件系统。</p>
+<p>本讲我们将视线转回持久化存储（Persistence）的核心问题：<strong>如何在块设备（Block Device）上真正实现这样一个文件系统数据结构</strong>。</p>
+<p>当你调用 <code>mount</code> 系统调用挂载一个磁盘文件系统时，它要求底层提供一个块设备。尽管真实的块设备内部基于请求队列提交并等待 I/O 完成，但为了建立概念模型，我们可以把它类比为并发编程中的<strong>共享内存</strong>：</p>
+<ul>
+<li><strong>内存模型</strong>：由内存层次结构（L1/L2/L3 Cache 到 DRAM）封装的一维字节序列，按字节寻址，提供 <code>load</code> 与 <code>store</code> 操作；为了避免多个线程同时读写同一内存位置引发数据竞争（Data Race），我们需要互斥锁与内存屏障（如 <code>__sync_synchronize</code>）将并发执行约束为有序串行。</li>
+<li><strong>块设备模型</strong>：同样是一个一维数组（Block Array），只是寻址粒度变成了一个个固定大小的<strong>块（Block）</strong>（如 4 KiB，或早期软盘上的 512 字节）。它对外暴露三个核心操作：</li>
+<li><code>bread</code>（Block Read，对应内存 <code>load</code>）：按块读取数据；</li>
+<li><code>bwrite</code>（Block Write，对应内存 <code>store</code>）：按块写入数据；</li>
+<li><code>bsync</code>（类似内存屏障 <code>__sync_synchronize</code>）：等待所有正在途中的（in-flight）写入操作真正落盘后再返回。</li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_02_10.avif" alt="块设备接口与并发内存模型的类比" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 块设备接口与并发内存模型的类比<br><a href="https://www.bilibili.com/video/BV12EV66bErd/?t=130" target="_blank" rel="noopener">回到原视频 (00:02:10)</a></p>
+</div>
+
+<p>只要拥有 <code>bread</code>、<code>bwrite</code> 和 <code>bsync</code>，理论上我们就能像在内存里用 <code>load</code> 和 <code>store</code> 编写链表、树一样，在块设备上构造出任意数据结构。然而，正如在“多处理器编程：从入门到放弃”一章中我们因为引入共享内存而打开了“魔鬼的盒子”，在持久化存储中，虽然实现一个普通的文件系统数据结构本身并不算难，但一旦要求它<strong>在任意时刻崩溃时依然安全（Crash Safe）</strong>，我们将会再次打开那个魔鬼的盒子，并遭遇与并发编程如出一辙的乱序与一致性噩梦。</p>
+<hr />
+<h2 id="1">1. 块设备上的数据结构与存储层次</h2>
+<p><em>(参考时间: 00:03:20)</em></p>
+<h3 id="11-gpt">1.1 真实的块设备与 GPT 分区表</h3>
+<p><em>(参考时间: 00:03:30)</em></p>
+<p>虽然前面给出了一个极度简化的块设备读写模型，但真实的存储设备要更加具体且富有结构。在终端里执行 <code>lsblk</code> 命令，你可以看到系统中挂载的各种块设备及其分区，例如 SD 卡对应的 <code>/dev/mmcblk0</code> 及其第一个分区 <code>/dev/mmcblk0p1</code>，以及 NVMe 固态硬盘 <code>/dev/nvme0n1</code> 及其分区 <code>/dev/nvme0n1p1</code> 等。</p>
+<p>事实上，<strong>一个物理块设备在底层本身就是一个数据结构</strong>，而且它遵循严格的行业规范（Specification）。如今主流使用的是 <strong>GPT（GUID Partition Table）</strong>——注意，此 GPT 并非大语言模型 ChatGPT，而是 UEFI（统一可扩展固件接口）规范的一部分。</p>
+<p>为什么磁盘分区表的格式要由制定固件（Firmware）标准的 UEFI 组织来规定？原因非常现实：计算机在刚刚通电启动时，操作系统尚未加载，此时只有主板上的固件在运行。如果固件看不懂磁盘上的数据布局，它就根本不知道操作系统装在哪个分区、数据盘位于何处、又该如何引导挂载。因此，所有可启动磁盘都必须遵循这套标准。GPT 就像一个描述磁盘布局的“头文件”，记录了分区的起始位置、大小、类型标识（GUID）等信息，使固件和操作系统能够通过读取设备开头的那部分字节识别出 <code>p1</code>、<code>p2</code> 等各个分区。如果此时你恶作剧式地执行一条危险命令——例如把 <code>/dev/zero</code> 直接重定向覆盖写进 <code>/dev/mmcblk0</code>——整块设备被刷成全零，GPT 数据结构瞬间毁灭，系统就再也识别不出 <code>p1</code>、<code>p2</code> 分区，机器也就此“成砖”。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_04_50.avif" alt="GPT 分区表结构与实际块设备展示" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 GPT 分区表结构与实际块设备展示<br><a href="https://www.bilibili.com/video/BV12EV66bErd/?t=290" target="_blank" rel="noopener">回到原视频 (00:04:50)</a></p>
+</div>
+
+<h3 id="12-lvm">1.2 虚拟化块设备：LVM 与回环设备实战</h3>
+<p><em>(参考时间: 00:05:40)</em></p>
+<p>块设备不仅可以是物理硬件，也可以是一层层叠加出来的<strong>虚拟化设备</strong>。正如之前我们能够把一个普通文件 <code>.img</code> 直接挂载成 FAT32 文件系统一样，Linux 内核提供了一整套强大的存储虚拟化体系——<strong>LVM（Logical Volume Manager，逻辑卷管理器）</strong>。</p>
+<p>LVM 允许存储架构师在块设备之间实现<strong>一对多、多对一乃至多对多</strong>的灵活映射。因为块设备的本质就是一个“块的数组”，原则上我们甚至可以用多块慢速、廉价的磁盘虚拟出一块更大、更快且更可靠的磁盘（这也是 OSTEP 教科书中 <strong>RAID</strong> 章节的主题；本学期因课时原因不再展开 RAID，建议大家课后自行阅读 OSTEP 相关章节）。即便在现代硬件层面，<strong>NVMe Namespace</strong> 也提供了类似“硬件级 LVM”的功能，允许一块物理 NVMe SSD 在固件层划分出多个逻辑命名空间。</p>
+<div class="highlight"><pre><span></span><code>graph TD
+    IMG["底层镜像文件: disk1.img ~ disk8.img"] --&gt; LOOP["回环设备: /dev/loop0 ~ /dev/loop7"]
+    LOOP --&gt; PV["物理卷 Physical Volume (PV)"]
+    PV --&gt; VG["卷组 Volume Group: vg_demo (224 MiB)"]
+    VG --&gt; LV["逻辑卷 / 虚拟磁盘设备"]
+    LV --&gt; GPT["GPT 分区表格式化"]
+    GPT --&gt; P1["分区 p1: FAT 文件系统 -&gt; a.txt (hello)"]
+    GPT --&gt; P2["分区 p2: ext4 文件系统 -&gt; b.txt (world)"]
+</code></pre></div>
+
+<p>在过去，操作 LVM 需要先啃完厚厚的手册、搞清概念后再小心翼翼地敲打一堆 <code>vgdisplay</code>、<code>lvextend</code>、<code>resize2fs</code> 等命令；但在今天，只要你脑海中有清晰的存储虚拟化概念，完全可以通过 <strong>Vibe Coding</strong> 让 AI 助手帮你完成脚本编写。课堂上现场演示了由 AI 生成的两个脚本 <code>lvm-demo</code> 和 <code>lvm-cleanup</code>：</p>
+<ol>
+<li><strong>构建虚拟磁盘栈</strong>：<code>lvm-demo</code> 首先创建了 <code>disk1.img</code> 到 <code>disk8.img</code> 共 8 个 32 MiB 的普通文件；接着通过 <strong>回环设备（Loopback Device）</strong> 将它们映射为 <code>/dev/loop0</code> 等看似真实块设备的节点；然后把这些块设备初始化为 <strong>物理卷（Physical Volume, PV）</strong>，再聚合成一个总容量为 224 MiB 的 <strong>卷组（Volume Group, VG，命名为 <code>vg_demo</code>）</strong>；最后在卷组之上创建 <strong>逻辑卷（Logical Volume, LV）</strong> 并格式化为带有 GPT 分区表的设备，划出两个分区 <code>p1</code>（FAT）和 <code>p2</code>（ext4）并分别挂载到目录 <code>p1</code> 和 <code>p2</code>。</li>
+<li><strong>穿透虚拟层验证落盘</strong>：向 <code>p1/a.txt</code> 写入 <code>"hello"</code>，向 <code>p2/b.txt</code> 写入 <code>"world"</code>，然后执行 <code>sync</code> 命令强制刷盘。尽管我们操作的是两个完全独立的高层文件系统目录，但所有 I/O 最终都会穿透虚拟化层落入底层的 <code>.img</code> 文件中。直接在 <code>disk*.img</code> 文件中搜索 <code>"hello"</code> 和 <code>"world"</code>，果然分别在前一半与后一半的镜像文件中准确找到了这两个字符串。</li>
+</ol>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_08_20.avif" alt="LVM 演示脚本运行与底层镜像写入验证" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 LVM 演示脚本运行与底层镜像写入验证<br><a href="https://www.bilibili.com/video/BV12EV66bErd/?t=500" target="_blank" rel="noopener">回到原视频 (00:08:20)</a></p>
+</div>
+
+<p>为了揭开 LVM 背后的黑盒，讲师进一步利用 <code>strace</code> 记录了 <code>lvm-demo</code> 执行期间的全部系统调用日志（<code>strace.log</code>），并通过管道直接喂给大语言模型进行实时解读：</p>
+<ul>
+<li><strong>创建 Loopback Device</strong>：程序打开 <code>/dev/loop-control</code>，调用 <code>ioctl</code>（如 <code>LOOP_CTL_GET_FREE</code>）申请空闲的 loop 设备编号并完成文件绑定；</li>
+<li><strong>初始化 PV 与管理 VG/LV</strong>：核心操作全部通过打开 <code>/dev/mapper/control</code> 并执行大量 <code>ioctl</code> 系统调用完成——包括查询块设备容量、写入卷标签、向内核 <strong>Device Mapper</strong> 子系统发送 <code>DM_DEV_CREATE</code> 指令，将逻辑卷名称、UUID 以及各个 GPT 分区的映射规则注入内核。</li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_11_45.avif" alt="strace 追踪 LVM 背后的 ioctl 系统调用" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 strace 追踪 LVM 背后的 ioctl 系统调用<br><a href="https://www.bilibili.com/video/BV12EV66bErd/?t=705" target="_blank" rel="noopener">回到原视频 (00:11:45)</a></p>
+</div>
+
+<p>通过 <code>strace</code> 观察真实系统调用能带来一个极其深刻的认识：许多人误以为实现一个兼容 Linux 的操作系统内核只要实现 <code>open</code>、<code>read</code>、<code>write</code> 等几十个常见系统调用即可；但当你真正拆开 LVM 这类系统软件时，会发现内核几乎每一个复杂子系统的 API 都是通过庞杂的 <code>ioctl</code> 命令字以及 <code>sysfs</code> 接口暴露出来的。要把这些细节全部兼容复刻，工程量极其惊人。</p>
+<h3 id="13">1.3 实现文件系统的代价：读写放大与缓存</h3>
+<p><em>(参考时间: 00:13:05)</em></p>
+<p>无论底层虚拟化了多少层，对文件系统实现者而言，块设备依然只是 <code>bread</code>、<code>bwrite</code> 和 <code>bsync</code>。然而，直接在这种接口上实现数据结构面临一个巨大的性能挑战：<strong>读放大（Read Amplification）与写放大（Write Amplification）</strong>。</p>
+<p>想象一下，你只想修改一个文件中某<strong>一个字节</strong>的内容。在块设备上这会引发什么后果？</p>
+<ol>
+<li>你不仅要修改文件数据所在的那个块，还必须更新文件元数据中的修改时间（Modification Time），这就涉及多个块的更新；</li>
+<li>哪怕只改写一个块里的一个字节，因为块设备不支持单字节写入，你必须先 <code>bread()</code> 把整块读入内存，修改其中 1 个字节后，再 <code>bwrite()</code> 把整块写回；</li>
+<li>当你的 <code>bwrite()</code> 抵达 SSD 时，噩梦才刚刚开始：SSD 内部的 <strong>FTL（Flash Translation Layer，闪存转换层）</strong> 维护着一个类似页表的映射表（Map Table），将你看到的逻辑块号翻译成闪存物理地址。由于闪存介质特性，FTL 通常采用 <strong>Copy-on-Write（写时复制）</strong> 机制维护这棵映射树——更新一个叶节点可能导致从叶节点到根节点整条路径的重写。因此，理论上层层放大之下，更新区区 1 个字节在极端情况下可能引发数万倍甚至十万倍的写放大（即便是按块写入，数倍到十倍的读写放大也非常常见）。</li>
+</ol>
+<p>解决读写放大的思路与 CPU 访存完全一致——利用 <strong>存储层次结构（Memory Hierarchy）与局部性原理（Locality）</strong>：</p>
+<ul>
+<li><strong>引入内存缓存（Buffer Cache）</strong>：操作系统内核在内存中开辟一块缓存区域（Linux 中历史上称之为 <code>buffer cache</code>，虽然这个名字从语义上来说很糟糕，但本质就是块设备的 Cache）。所有的 <code>bread</code> 和 <code>bwrite</code> 默认都在内存中与 Cache 交互：若 <code>bread</code> 发生 Cache Miss，才真正穿过下层（如 loopback -&gt; 镜像文件 -&gt; 物理设备）取回数据；而 <code>bwrite</code> 可以直接覆盖写入 Cache（等同于 Cache Hit），随后由内核通过异步 <strong>Write-back</strong> 机制在后台统一刷回磁盘。</li>
+<li><strong>利用局部性原理布局数据</strong>：在设计文件系统时，尽量把经常需要同时访问的数据与元数据（如同一目录下的文件元数据）在磁盘物理位置上紧挨着存放。这样一次 <code>bread</code> 读入一个 4 KiB 块时，顺便就把相邻文件的元数据也带进了内存 Cache，后续访问便能直接命中，从而大幅缓解读写放大。</li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_15_30.avif" alt="读写放大与内存 Buffer Cache 缓解机制" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 读写放大与内存 Buffer Cache 缓解机制<br><a href="https://www.bilibili.com/video/BV12EV66bErd/?t=930" target="_blank" rel="noopener">回到原视频 (00:15:30)</a></p>
+</div>
+
+<hr />
+<h2 id="2">2. 文件系统设计与实现</h2>
+<p><em>(参考时间: 00:17:08)</em></p>
+<h3 id="21">2.1 需求分析与统计规律</h3>
+<p><em>(参考时间: 00:17:15)</em></p>
+<p>在动手设计文件系统之前，我们必须先明确需求：我们要持久化（Persist）哪些信息？</p>
+<ol>
+<li><strong>文件数据（File Data）</strong>：每个文件本质上都是一个字节数组（Byte Array）；</li>
+<li><strong>文件元数据（Metadata）</strong>：文件的大小、名字、访问权限（Mode）、修改时间戳（Timestamp）等——正如之前用 <code>inotify</code> 演示的那样，修改文件不仅改变其自身时间戳，甚至会波及上级目录的修改时间；</li>
+<li><strong>目录结构（Directory Structure）</strong>：将文件路径名映射到具体文件实体的树状/图状结构。</li>
+</ol>
+<p>在内存编程中，实现一棵树无非是定义带有 <code>vector</code> 成员的 <code>struct</code>；但在块设备上，要设计出高性能的数据结构，必须结合现实世界的统计规律。早期文件系统研究者曾做过大量实证调研（厚着脸皮向数据中心和个人 PC 用户借用磁盘统计分布，当然不窃取隐私），总结出几条影响深远的经验规律（虽然如今云与数据中心负载已被大型数据库主导，但对于个人主机和常规 UNIX 系统依然成立）：</p>
+<ul>
+<li><strong>绝大多数文件都很小（约 2 KiB）</strong>，例如人类编写的源代码为了可维护性都会拆分成小文件，普通文档和小型二进制资源也不大；<strong>但少数巨型文件（如数据库、电影视频）占用了磁盘的绝大部分空间</strong>；</li>
+<li><strong>目录通常不大（一般不超过 20 个条目）</strong>，如果一个目录下塞了几千个文件，人类开发者根本没法浏览（虽然如今大多是 AI Agent 在浏览代码库，这个限制显得没那么重要了）；</li>
+<li><strong>文件系统通常处于半满状态（Roughly half full）</strong>，无论硬盘买多大，人们总有办法把它填得差不多。</li>
+</ul>
+<p>基于这些统计规律，文件系统设计的核心最终浓缩为三个数据结构问题：</p>
+<ol>
+<li>文件的<strong>元数据</strong>（size、mode、time……）存放在哪里？</li>
+<li>文件的<strong>逻辑块到物理块映射表</strong>（Virtual-to-Physical Map Table）如何组织，才能同时兼顾极小的 2 KiB 文件与几十 GB 的大文件？</li>
+<li><strong>目录</strong>（文件名到文件的映射）如何实现？</li>
+</ol>
+<p>讲师在这里幽默地给出了一个当今时代的“版本答案”：写一个爬虫把历史上所有数据结构论文爬下来，然后把磁盘物理特性、目标 workload 描述拼进 Prompt，让大语言模型逐个评估想法是否靠谱、删掉不合理的方案，最后直接生成一套全新的文件系统实现。玩笑归玩笑，接下来的内容正是带大家系统性地审视人类在过去几十年里沉淀下来的经典解答。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_19_30.avif" alt="文件系统需求分析与统计规律" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 文件系统需求分析与统计规律<br><a href="https://www.bilibili.com/video/BV12EV66bErd/?t=1170" target="_blank" rel="noopener">回到原视频 (00:19:30)</a></p>
+</div>
+
+<h3 id="22-superblock">2.2 Superblock：数据结构的“根结构体”</h3>
+<p><em>(参考时间: 00:22:10)</em></p>
+<p>在软件工程和算法世界里，<strong>任何数据结构都必须有一个确定的入口</strong>。链表需要一个 <code>head</code> 指针，二叉树需要一个 <code>root</code> 指针；各种文件格式也是如此——例如此前课上为了绘制 Mandelbrot 集合，用一条 <code>printf</code> 就输出了浏览器能直接渲染的位图图片，它依赖文件开头的格式头；再如 ELF 可执行文件，开头必须包含 Magic Number、入口地址 <code>e_entry</code> 以及 Program Header 数量等元信息，才能让 <code>file</code> 命令和加载器识别。</p>
+<p>磁盘存储遵循同样的逻辑：</p>
+<ul>
+<li>整个物理磁盘的入口：开头留出一块兼容旧标准 MBR 的扇区，紧接着就是 GPT 数据结构的根（同时 GPT 会在磁盘尾部再备份一份，以防头部损坏后无法恢复）；</li>
+<li>单个分区内部文件系统的入口：位于分区固定偏移处的 <strong>Superblock（超级块）</strong>。</li>
+</ul>
+<p>Superblock 是整个文件系统最关键的块，里面记录着描述文件系统布局的全局元信息：</p>
+<ul>
+<li><strong>Magic Number</strong>：用于标识文件系统类型（<code>mount</code> 命令正是读取 Superblock 来判断这是 FAT、ext4 还是其他文件系统）；</li>
+<li><strong>块大小（Block Size）</strong>：物理磁盘扇区通常为 512 字节，但文件系统可以在逻辑上将其组合为更大的块（例如 4 KiB）。这不仅有利于效率，还决定了寻址上限——以 32 位块号为例，若按 512 B 编址，最大只能管理 $512 \times 2^{32}$ 字节；若按 4 KiB 编址，空间上限立刻扩大 8 倍；</li>
+<li><strong>全局统计与布局指针</strong>：总块数/空闲块数、总 inode 数/空闲 inode 数，以及各个核心数据结构在分区中的起始位置与大小。</li>
+</ul>
+<p>当我们运行 <code>mkfs</code> 格式化分区时，本质上就是在分区开头写入一个初始化的 Superblock。反过来，如果只允许你破坏一个块来给文件系统使用者制造最大麻烦，把 Superblock 抹掉无疑是最狠的一招（尽管很多信息事后仍能强行推断恢复）。因此，严肃的文件系统（如 ext 系列）通常会在磁盘的不同位置备份多份 Superblock。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_25_00.avif" alt="Superblock 数据结构布局" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Superblock 数据结构布局<br><a href="https://www.bilibili.com/video/BV12EV66bErd/?t=1500" target="_blank" rel="noopener">回到原视频 (00:25:00)</a></p>
+</div>
+
+<h3 id="23-fatfile-allocation-table">2.3 小文件系统与 FAT（File Allocation Table）</h3>
+<p><em>(参考时间: 00:26:25)</em></p>
+<p>先看一个极简且富有历史感的设计：<strong>FAT 文件系统</strong>。</p>
+<p>想象一下早期的 5.25 英寸单面软盘，总容量只有 <strong>160 KiB</strong>——按每扇区 512 字节计算，整张盘一共才 <strong>320 个扇区（Sectors）</strong>。在只有 320 个块的空间里构建文件系统，任何花哨的树结构或冗余索引都是极其奢侈的浪费，设计师唯一追求的只有<strong>极致的磁盘空间节约</strong>。</p>
+<p>顺带一提，这门课著名的实验 <code>fsrecov</code> 要求大家恢复 FAT32 镜像中的损坏文件，这迫使同学们必须去啃微软官方发布的《FAT32 File System Specification》。过去大家常觉得读技术手册很痛苦（确实，如果一上来给你塞一份 PCIe 规范，人会直接崩溃），但 FAT 手册长度适中，逐字对照着写出解析代码并最终调通的过程是非常宝贵的工程训练——当然，在今天，把这份 PDF 丢给 AI 让它直接生成 <code>fat32.h</code> 和解析器已经变得轻而易举。</p>
+<div class="highlight"><pre><span></span><code>graph LR
+    DE["目录项 dentry: DCIM/IMG01.BMP&lt;br/&gt;FirstCluster = 3, Size = 10KB"] --&gt; C3["Cluster 3 (数据块 1)"]
+    DE -.-&gt;|"查表定位"| FAT3["FAT[3] = 4"]
+    FAT3 --&gt; FAT4["FAT[4] = 5"]
+    FAT4 --&gt; FAT5["FAT[5] = -1 (EOF)"]
+    FAT3 -.-&gt;|"映射"| C3
+    FAT4 -.-&gt;|"映射"| C4["Cluster 4 (数据块 2)"]
+    FAT5 -.-&gt;|"映射"| C5["Cluster 5 (数据块 3)"]
+    FAT2["FAT[2] = 0 (Free 可分配)"]
+</code></pre></div>
+
+<p>FAT 的核心设计由三部分组成：</p>
+<ol>
+<li><strong>Superblock（BPB, BIOS Parameter Block）</strong>：记录 <code>OEMName</code>、<code>BytesPerSec</code>（兼容 512/1024 等不同扇区大小）以及关键字段 <code>BPB_SecPerClus</code>。FAT 将连续 $2^k$ 个物理扇区捆绑为一个逻辑上的 <strong>簇（Cluster）</strong>，作为空间分配的最小单元。</li>
+<li><strong>核心数据结构——FAT 表（<code>next[]</code> 数组）</strong>：不要被“文件分配表”这个名字吓到，它本质上就是一个<strong>用数组实现的静态链表</strong>。假设在 FAT-12 中，全盘最多 4096 个簇，就定义 <code>cluster_t fat[4096]</code>（12 bit 并非 8 的整数倍，为了连半个字节都不浪费，FAT-12 硬是把两个 12-bit 表项紧压打包进 3 个字节中！）。每个表项的值代表当前簇的“下一簇”编号：</li>
+<li><code>fat[i] == 0</code>：表示第 $i$ 个簇处于 <strong>Free（空闲）</strong> 状态，可被分配；</li>
+<li><code>fat[i] == -1</code>（EOF）：表示文件到此簇结束（配合目录中记录的文件精确 <code>size</code>，即可知道最后一个簇里有多少有效字节）；</li>
+<li><code>fat[i] == j</code>：表示第 $i$ 簇之后紧跟着第 $j$ 簇。
+   在 320 个扇区的软盘上，文件都很小，而且整个 FAT 表一次性 <code>bread</code> 就能全部放进内存缓存，遍历链表几乎没有额外 I/O。但当 FAT 被沿用到几十 GB 的现代大容量存储时，弊端暴露无遗：随着文件反复创建与删除（类比内存 <code>malloc</code>/<code>free</code>），磁盘会产生严重的<strong>碎片（Fragmentation）</strong>。一个几 GB 的大文件在 FAT 中可能跳跃指向磁盘各个角落；此时对大文件执行 <code>lseek</code> 随机跳转，就必须在磁盘上顺着分散在各块中的 FAT 链条来回跳跃读取，引发极其显著的<strong>读放大</strong>。</li>
+<li><strong>目录实现</strong>：在 FAT 中，目录本身就是一个普通文件，只不过里面按顺序紧凑排列着一连串固定格式的目录项结构体 <code>struct dent</code>（Directory Entry）。每个目录项记录着：</li>
+<li><strong>文件名</strong>：早期 DOS 采用极为克制的 <strong>“8+3”短文件名</strong>格式（一共 11 字节，8 字节主名 + 3 字节扩展名，例如在系统启动时自动执行的 <code>AUTOEXEC.BAT</code>，地位类似于今天的 <code>.bashrc</code>）。为了向后兼容 DOS，现代系统在 FAT 上创建长文件名时，都会额外生成带 <code>~1</code>、<code>~2</code>、<code>~3</code> 截断后缀的短文件名补丁；</li>
+<li><strong>属性字节（Attributes）</strong>：各个 bit 分别标记只读（Read-only）、隐藏（Hidden）、系统文件，以及通过 <code>0x10</code> 区分这究竟是个文件还是子目录；</li>
+<li><strong>起始簇号（<code>FirstCluster</code> High/Low）与文件大小</strong>：指明文件内容从哪个簇开始，再顺着 FAT 表一路向下追踪即可读出全部数据。</li>
+</ol>
+<p>由于目录项直接内嵌了文件属性和首簇指针（没有独立的索引节点），多个目录项指向同一份数据会导致属性更新难以同步，因此 <strong>FAT 天然不支持硬链接</strong>。</p>
+<p>课堂上演示了课程提供的开源小工具 <a href="https://jyywiki.cn/OS/demos/persistence/readfat"><code>readfat</code></a>：它用 <code>mmap</code> 直接将整个 64 MiB 的 FAT32 磁盘镜像映射到进程虚拟地址空间，把 FAT32 头部直接强转成 C 结构体指针，接着用一个简单的深度优先搜索 <code>dfs_scan</code> 遍历整棵目录树。运行结果清晰地打印出镜像中模拟相机目录 <code>DCIM</code> 下的大量 <code>.bmp</code> 文件，以及每个文件对应的簇分布——其中未碎片化的图片占据连续的簇（如 <code>464-546</code> 共 83 个簇），而经过反复随机写删制造出碎片的文件，则明显分裂成互不相连的多段区间（如 <code>2407-2431</code> 跳跃到 <code>2511-2587</code>）。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_36_20.avif" alt="readfat 工具解析 FAT32 目录树与簇碎片" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 readfat 工具解析 FAT32 目录树与簇碎片<br><a href="https://www.bilibili.com/video/BV12EV66bErd/?t=2180" target="_blank" rel="noopener">回到原视频 (00:36:20)</a></p>
+</div>
+
+<h3 id="24-unix-inode-ext2ext4">2.4 UNIX 的选择：顶点与边分离（inode 与 ext2/ext4）</h3>
+<p><em>(参考时间: 00:41:25)</em></p>
+<p>UNIX 的设计者眼光比 FAT 长远得多：他们需要支持海量文件、超大单文件，并且希望文件系统是一张<strong>有向图 $G(V, E)$</strong> 而非受限的树——每个目录里都有指向自身的 <code>.</code>、指向父目录的 <code>..</code>，甚至允许多个目录项指向同一个文件实体（硬链接）。</p>
+<div class="highlight"><pre><span></span><code>graph TD
+    INODE["inode 元数据节点&lt;br/&gt;mode, uid, size, timestamps, links_count"] --&gt; D["12 个直接指针 (Direct)&lt;br/&gt;小文件零间接开销直达数据块"]
+    INODE --&gt; IND1["1 个一级间接指针 (Indirect)"]
+    INODE --&gt; IND2["1 个二级间接指针 (Double Indirect)"]
+    INODE --&gt; IND3["1 个三级间接指针 (Triple Indirect)"]
+    IND1 --&gt; B1["指针块 (1024 项) -&gt; 数据块"]
+    IND2 --&gt; B2["二级指针块 -&gt; 一级指针块 -&gt; 数据块"]
+    IND3 --&gt; B3["三级指针块 -&gt; 二级 -&gt; 一级 -&gt; 数据块"]
+</code></pre></div>
+
+<p>如果我们自己在算法竞赛中要存储图 $G(V, E)$ 并且边上还带名字标签，最直觉的做法就是<strong>把顶点和边分开存储</strong>。UNIX 文件系统（ext2/ext4）正是如此设计的：</p>
+<ol>
+<li><strong>顶点：<code>struct inode</code>（Index Node，索引节点）</strong>：
+   磁盘上专门开辟一块区域集中存放固定大小的 <code>inode</code> 数组，每个 <code>inode</code> 都有唯一编号，内部存储除文件名以外的全部元数据（对应 <code>stat</code> 系统调用看到的 <code>st_mode</code>、硬链接计数 <code>links</code>、所属用户/组、<code>st_size</code>、时间戳等）。因此调用 <code>fstat</code> 只需读取该 <code>inode</code> 即可完成（而 FAT 则要麻烦得多）。空闲块和空闲 <code>inode</code> 均通过位图（Bitmap）快速分配；并且因为同目录新建的文件大概率会分到相邻编号的 <code>inode</code>，所有 <code>inode</code> 集中存放天然带来了极佳的局部性（Locality）——一次 <code>bread</code> 就能把邻近多个文件的元数据全部载入 Cache。</li>
+<li><strong>文件块索引：Fast/Slow Path 联合数据结构（ext2）</strong>：
+   既然大多数文件都很小（且很多时候程序只读文件头部的 Magic Number），但系统又必须能容纳几十 GB 的大文件，UNIX 采取了一种极漂亮的折中方案：</li>
+<li><strong>Fast Path</strong>：在 <code>inode</code> 结构体内部直接嵌入 <strong>12 个直接指针（Direct Pointers）</strong>，直接指向文件前 12 个数据块。绝大多数小文件连一次额外寻址都不用，读出 <code>inode</code> 就拿到了全部数据地址；</li>
+<li><strong>Slow Path</strong>：若文件更大，第 13 个指针指向一个<strong>一级间接索引块</strong>（例如 4 KiB 块可存 1024 个 4 字节指针）；若还不够，则依次启用<strong>二级间接索引</strong>（$1024 \times 1024$ 块）和<strong>三级间接索引</strong>（$1024 \times 1024 \times 1024$ 块），足以支撑极其庞大的文件。这套设计的唯一代价是 <code>inode</code> 本身的体积变大了。</li>
+<li><strong>边：目录文件与硬链接</strong>：
+   在 UNIX 中，目录也是一种特殊的文件（同样拥有自己的 <code>inode</code> 和数据块），其内部存储的是一张映射表 <code>map&lt;string, inode_t&gt;</code>，记录从“文件名”到“目标 <code>inode</code> 编号”的对应关系。由于文件名并不存在 <code>inode</code> 里而是存在目录项中，多个不同的文件名指向同一个 <code>inode</code> 编号就天然实现了<strong>硬链接（Hard Link）</strong>！</li>
+<li><strong>ext4 的小巧思：内联符号链接（Inline Symlink）</strong>：
+   在实现软链接（符号链接）时，设计师甚至顺手“偷”了 <code>inode</code> 内部的空间：既然符号链接本身不需要普通数据块索引指针，ext4 规定只要符号链接的目标路径长度 <code>&lt;= 60</code> 字节（例如链接到 <code>../a</code>，仅 4 字节），就直接把目标路径字符串塞进 <code>inode</code> 原来存放块指针的那 60 字节空间里，连一个数据块都不用额外分配！</li>
+</ol>
+<p>课堂上通过 <a href="https://jyywiki.cn/OS/demos/persistence/ext4"><code>debugfs</code></a> 演示了一个由 AI 辅助编写的 ext4 底层可视化剖析工具 <code>dump_ext4.py</code>：在用户态创建测试目录、普通文件、硬链接和符号链接后，利用 <code>debugfs</code> 递归 dump 出磁盘上的原始数据结构并渲染输出。在输出视图中可以清晰地看到目录构成的图结构、硬链接共享的 <code>inode</code> 及其 <code>links_count</code>、脚本文件 <code>dump_ext4.py</code>（16.1 KiB）在磁盘上连续占用的 5 个块编号，以及被直接标为 <code>inline</code> 存储在 <code>iblock</code> 内部短符号链接。只要有心构建这类透视工具，文件系统底层就毫无神秘可言。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_49_30.avif" alt="debugfs 可视化剖析 ext4 底层结构" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 debugfs 可视化剖析 ext4 底层结构<br><a href="https://www.bilibili.com/video/BV12EV66bErd/?t=2970" target="_blank" rel="noopener">回到原视频 (00:49:30)</a></p>
+</div>
+
+<hr />
+<h2 id="3">3. 文件系统的崩溃一致性</h2>
+<p><em>(参考时间: 00:50:26)</em></p>
+<p>到目前为止，我们完全是在用《数据结构》课的知识讲清楚文件系统。但操作系统中的文件系统还肩负着一项《数据结构》课从未涉及的重任——<strong>应对崩溃（Crash）</strong>。</p>
+<p>在现实世界里，系统随时可能发生意外：可能是突然断电（Power Loss，没有电池的设备内存数据瞬间清零），也可能是内核 Bug 触发 Kernel Panic。大家早已习惯“断电后内存数据丢失”这一事实，但持久化存储绝不允许丢失数据或损坏结构。这就引出了文件系统最核心的挑战之一：<strong>崩溃一致性（Crash Consistency）</strong>——确保文件系统在崩溃恢复后，必须处于某一个合法、自洽的一致状态（即从“追加前的一致状态”<strong>原子地</strong>转移到“追加后的一致状态”）。</p>
+<h3 id="31">3.1 暗藏杀机的数据结构与块写乱序</h3>
+<p><em>(参考时间: 00:50:30)</em></p>
+<p>为什么实现崩溃一致性如此困难？让我们回到熟悉的内存数据结构——双向链表。在节点 <code>x</code> 和 <code>n</code> 之间插入一个新节点 <code>y</code>，你需要修改好几个指针：</p>
+<ol>
+<li><code>x-&gt;next = y</code></li>
+<li><code>y-&gt;prev = x</code></li>
+<li><code>n-&gt;prev = y</code></li>
+<li><code>y-&gt;next = n</code></li>
+</ol>
+<p>在并发编程中，你在前后加上 <code>lock()</code> 和 <code>unlock()</code> 就能防止 data race。但你从未想过：<strong>如果执行到第 3 步之后，这个线程突然凭空消失了（系统崩溃）会怎样？</strong> 此时 <code>n-&gt;prev</code> 已经指向了 <code>y</code>，但 <code>y-&gt;next</code> 还是未初始化的空指针（野指针），整个链表陷入了彻底撕裂的不一致状态，后续任何遍历操作都会直接崩溃。</p>
+<p>向文件追加写入一个 4 KiB 数据块（<code>write(fd, buf, 4096)</code>）正是一个典型的 <strong>多位置写入（Multiple-location writes）</strong> 操作，它至少包含三次独立的块写请求：</p>
+<ol>
+<li><code>bwrite(d-bitmap)</code>：更新数据位图，标记第 40 号块已被分配；</li>
+<li><code>bwrite(data)</code>：将 4 KiB 实际数据写入第 40 号块；</li>
+<li><code>bwrite(iblock)</code>：更新文件的 <code>inode</code>（修改文件大小、时间戳以及数据块索引指针）。</li>
+</ol>
+<p>真正的杀机潜伏在<strong>层次化存储结构</strong>之中。之前我们用放大镜观察过 M.2 SSD，它上面本身就运行着一套完整的计算机系统。你调用 <code>bwrite</code> 发出的写请求，要依次经过内核 <strong>Block Cache -&gt; DMA 提交队列 -&gt; 存储设备上的嵌入式控制器 -&gt; 硬件执行队列</strong>。为了追求极致的吞吐与物理寿命，存储设备内部的计算机会按照它认为“最优”的顺序对这些独立块写进行<strong>乱序重排（Reordering）</strong>——例如机械硬盘（HDD）会优先写入旋转磁头下方恰好路过的扇区，SSD FTL 会按内部通道调度写入。因为这 3 次写入面向的是 3 个互不重叠的块号，从最终状态来看无论按 <code>1-&gt;2-&gt;3</code> 还是 <code>3-&gt;2-&gt;1</code> 执行结果似乎都一样，于是底层硬件堂而皇之地打开了<strong>块设备上的宽松内存模型（Relaxed Memory Model）</strong>——魔鬼的盒子再次被打开！</p>
+<div class="highlight"><pre><span></span><code>graph TD
+    APP["write(fd, buf, 4096) 追加 1 个块"] --&gt; CACHE["Block Cache &amp; DMA 队列&lt;br/&gt;(触发 3 个独立的 bwrite)"]
+    CACHE --&gt; REORDER["硬件控制器乱序调度&lt;br/&gt;(HDD 磁头优化 / SSD FTL)"]
+    REORDER --&gt;|"场景 A: 仅 data 落盘"| SAFE["第 40 块仍是 Free, inode 未指&lt;br/&gt;安全（仅相当于向空闲区写了垃圾）"]
+    REORDER --&gt;|"场景 B: inode + data 落盘&lt;br/&gt;d-bitmap 丢失"| DANGER["严重不一致！&lt;br/&gt;文件当前读出正常（hello）&lt;br/&gt;但第 40 块仍被标记为 Free&lt;br/&gt;日后将被分配给他人覆盖篡改！"]
+    REORDER --&gt;|"场景 C: 全部 3 块落盘"| OK["一致状态: 转移完成"]
+</code></pre></div>
+
+<p>当这 3 个 <code>bwrite</code> 在途时发生掉电，它们的任意子集（$2^3 = 8$ 种组合）都可能被持久化到磁盘上。其中最可怕的一种情况是：<strong><code>inode</code> 和 <code>data</code> 都成功落盘了，偏偏 <code>d-bitmap</code> 没来得及写入！</strong> 此时重启系统，你去读这个文件，一切似乎完全正常，里面的 <code>"hello"</code> 还在；然而在文件系统的全局视角里，第 40 号块在位图中依然是 <strong>Free</strong> 的！总有一天，系统会把第 40 号块分配给另一个新创建的文件并覆盖写入数据——几天后你打开自己好端端的文件，发现里面的内容竟然莫名其妙变成了别人的东西！</p>
+<p>讲师回忆起当年在美国实验室里的一项著名硬件研究（FAST'13 论文）：研究者制作了一个可控断电测试板，通过信号直接从物理上强行切断 SSD 的供电。结果发现，早期大量商业 SSD 在面对突然掉电时，内部 FTL 的映射数据结构直接发生损坏，导致整块硬盘彻底“变砖”，再也读不出任何字节（不同于传统机械硬盘至少还能拆开盘片做数据恢复，FTL 损坏的 SSD 几乎无法修复）。这项工作后来迫使存储厂商大规模修复了大量固件 Bug。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_55_20.avif" alt="块设备多层队列与乱序写入后果" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 块设备多层队列与乱序写入后果<br><a href="https://www.bilibili.com/video/BV12EV66bErd/?t=3320" target="_blank" rel="noopener">回到原视频 (00:55:20)</a></p>
+</div>
+
+<h3 id="32-fsckfile-system-checking">3.2 “先挣钱，后还债”：FSCK（File System Checking）</h3>
+<p><em>(参考时间: 00:57:20)</em></p>
+<p>尽管后果如此危险，但令人惊讶的是，人类在长达几十年的时间里其实一直处于<strong>“裸奔”状态</strong>。在 1970 年代，要在性能与硬件限制下直接设计出绝对 Crash-safe 的数据结构太过复杂，因此系统领域工程师采取了一贯的实用主义策略：<strong>“先挣钱，后还债”</strong>——先把好用的文件系统做出来上线，至于极端断电导致的崩溃不一致问题，等真出了事再说。</p>
+<p>出了事怎么办？当然是送去“修电脑”——也就是执行 <strong>FSCK（File System Checking，文件系统检查）</strong>。大家一定听说过快速格式化的磁盘能恢复数据（当年的“摄影师事件”中，帮人修电脑的师傅就因恢复出敏感照片被判处有期徒刑 8 个月，这也直接启发了我们课程的 <code>fsrecov</code> 实验）；上过早期机房老式 Windows 电脑的同学，一定也对开机时漫长的蓝屏磁盘扫描界面（“正在扫描文件系统……发现并修复了多少坏簇”）记忆犹新。</p>
+<p>FSCK 的本质是一道图论恢复算法题：在系统崩溃重启、文件系统无法直接挂载时，扫描磁盘上残留的 $G(V, E)$ 数据结构，推演出“最可能一致”的状态并加以修补。例如：</p>
+<ul>
+<li>扫描全盘所有有效 <code>inode</code> 实际引用的数据块集合，重新核对并修正 <code>d-bitmap</code>（如果发现第 40 号块已被某个 <code>inode</code> 引用但位图却标为 Free，就将其置为已用）；</li>
+<li>遇到因目录更新中途崩溃产生的错乱引用或孤儿 <code>inode</code>（没有任何目录项指向它，但 <code>inode</code> 本身尚存），FSCK 无法凭空猜出它原本叫什么名字、属于哪个目录，只好统一捞出来丢进根目录下的 <code>lost+found</code> 文件夹里（这就是为什么大家常在 Linux 分区根目录看到 <code>lost+found</code>）。</li>
+</ul>
+<p>然而，随着磁盘容量达到 TB 级别，全盘扫描动辄耗时数小时；更尴尬的是，基于复杂启发式规则的修复不仅可能猜错意图，甚至连 <code>fsck</code> 程序自身在修复半途发生二次崩溃时都会把磁盘改得更加面目全非（参考相关论文 <em>fsck crash</em>）。</p>
+<p>讲师还顺带提到了 <strong>Git</strong>：如果同学们在虚拟机里强制关闭电源，重启后很可能会观测到 Git 仓库损坏，需要用 <code>git fsck</code> 修复。原因在于 Git 同样没有针对每一步操作做昂贵的强制落盘同步——Linus Torvalds 曾明确表示：Git 的所有提交对象（commit/tree/blob）本身就是 Append-only 的，即便发生异常也不至于彻底丢失历史对象，绝不能为了防崩溃而引入会拖慢日常性能的同步开销。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_01_00.avif" alt="FSCK 数据结构修复与 lost+found 机制" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 FSCK 数据结构修复与 lost+found 机制<br><a href="https://www.bilibili.com/video/BV12EV66bErd/?t=3660" target="_blank" rel="noopener">回到原视频 (01:01:00)</a></p>
+</div>
+
+<h3 id="33-append-only-wal-lsm-tree">3.3 重新理解“数据结构”：Append-only 与 WAL / LSM-Tree</h3>
+<p><em>(参考时间: 01:01:50)</em></p>
+<p>既然事后修补治标不治本，我们该如何从根源上打造一个<strong>在任何时刻崩溃都安全</strong>的文件系统？答案需要我们跳出常规思维，重新理解什么是“数据结构”。</p>
+<p>以一棵二叉搜索树为例（依次插入 <code>3</code>、<code>6</code>、<code>5</code>），我们通常有两种等价的视角来描述它：</p>
+<ol>
+<li><strong>视角 1（实际数据结构）</strong>：内存/磁盘中由节点和 <code>left</code>、<code>right</code>、<code>parent</code> 指针构成的一棵树。它查询高效（$O(\log n)$），但每次插入需要更新多个指针（multi-write），是 <strong>crash unsafe</strong> 的。</li>
+<li><strong>视角 2（Append-only 操作历史）</strong>：不直接盯着树本身，而是用只追加（Append-only）的方式顺序记录所有操作历史（例如 <code>insert(3)</code>, <code>insert(6)</code>, <code>insert(5)</code>，甚至极端一点，直接记录底层对共享内存或块的每一次写入指令 trace）。如果有了完整的历史记录，哪怕磁盘上那棵实际的数据结构被砸得粉碎，只要把历史操作从头到尾 <strong>Replay（重放）</strong> 一遍，就能分毫不差地重建出原本的数据结构！</li>
+</ol>
+<p>把这两种视角结合起来，就会产生 <strong>1 + 1 &gt; 2</strong> 的神奇化学反应：</p>
+<ul>
+<li><strong>Write-Ahead Log（预写日志 / WAL，又称 Redo Log）</strong>：在磁盘上除了维护原本高效但脆弱的 UNIX 文件系统结构外，专门开辟一块称为 <strong>Journal（日志区）</strong> 的区域。每次执行 <code>bwrite</code> 更新数据结构之前，先以 Append-only 的方式把要写的内容记入 Journal；等日志彻底落盘之后，再去放心地更新实际的数据结构（完成后即可丢弃对应的旧日志）。万一在更新实际数据结构的中途断电，重启后只需按顺序重放（Redo）Journal 里已提交的写操作，就能让文件系统瞬间恢复一致！</li>
+<li>更妙的是，<strong>Append-only 顺序追加写入在机械硬盘和 SSD 上恰恰是硬件最喜欢、性能最高的工作负载</strong>。</li>
+</ul>
+<p>这一思想同样是现代分布式存储、键值引擎与数据库的核心基石——<strong>LSM-Tree（Log-Structured Merge-Tree）</strong>。其基本工作流如下：</p>
+<ul>
+<li>所有新写入首先进入内存中对并发友好的数据结构 <strong>MemTable</strong>（如跳表 Skip List），同时以 Append-only 形式同步写入磁盘上的 <strong>WAL</strong> 以保障崩溃一致性；</li>
+<li>一旦 MemTable 写满，就触发 Flush 将其转化为磁盘上<strong>不可变（Immutable）的 SSTable</strong> 文件；</li>
+<li>磁盘上形成由小到大、类似 Memory Hierarchy 的多层 SSTable（小树覆盖大树中的旧版本数据），后台持续进行归并压缩（Merge/Compaction），从而以<strong>均摊 $O(1)$</strong> 的极高写入吞吐量实现大规模持久化存储。</li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_07_30.avif" alt="LSM-Tree 与 Write-Ahead Log 架构" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 LSM-Tree 与 Write-Ahead Log 架构<br><a href="https://www.bilibili.com/video/BV12EV66bErd/?t=4050" target="_blank" rel="noopener">回到原视频 (01:07:30)</a></p>
+</div>
+
+<h3 id="34-write-ahead-logjournaling">3.4 文件系统中的 Write-Ahead Log（Journaling）与工程技巧</h3>
+<p><em>(参考时间: 01:08:25)</em></p>
+<p>回到文件系统，在真正实现 <strong>Journaling（日志文件系统）</strong> 时，我们并不需要把每条底层内存指令都记下来，而是围绕<strong>事务（Transaction）</strong>构造一套严谨的落盘协议：</p>
+<div class="highlight"><pre><span></span><code>sequenceDiagram
+    participant FS as 文件系统内存层
+    participant J as 磁盘 Journal 区
+    participant D as 磁盘实际数据区 (inode/bitmap/data)
+
+    Note over FS,J: 1. 准备阶段：写入日志体
+    FS-&gt;&gt;J: bwrite(TxBegin + 操作内容 operations)
+    FS-&gt;&gt;J: bsync / flush (强制等待操作内容真正落盘)
+    Note over FS,J: 2. 提交阶段：确立 Happens-Before 偏序
+    FS-&gt;&gt;J: bwrite(TxEnd)
+    FS-&gt;&gt;J: bsync / flush (确保 TxEnd 落盘)
+    Note over FS,D: 3. Checkpointing 与回收
+    FS-&gt;&gt;D: replay(operations) 写入正式位置
+    FS-&gt;&gt;J: 回收已完成的日志空间
+</code></pre></div>
+
+<p>这套协议的精妙之处在于用 <code>flush</code>（<code>bsync</code>）构造了一个坚不可摧的 <strong>Happens-Before 偏序关系</strong>：</p>
+<ol>
+<li><strong>写入日志体并刷盘</strong>：先写入 <code>TxBegin</code> 标记及本次修改涉及的全部块内容（如更新后的 <code>inode</code>、<code>d-bitmap</code> 等），随后执行 <code>flush</code> 等待它们全部落盘；</li>
+<li><strong>写入提交标记 <code>TxEnd</code></strong>：只有确认上述数据落盘后，才写入特殊的结束标记 <code>TxEnd</code>（并刷盘）。因此：<strong>数据落盘 happens-before <code>flush</code> 完成 happens-before <code>TxEnd</code> 落盘</strong>；</li>
+<li><strong>崩溃恢复逻辑</strong>：</li>
+<li>若系统在 <code>TxEnd</code> 落盘<strong>之前</strong>崩溃，重启扫描 Journal 时看不到完整的 <code>TxEnd</code>，说明这笔事务尚未提交，直接丢弃即可——就好像这次操作从未发生过，正式数据区丝毫未损；</li>
+<li>若系统在 <code>TxEnd</code> 落盘<strong>之后</strong>、<strong>Checkpointing</strong>（将日志内容搬运到正式文件系统结构）期间崩溃，磁盘上的正式区域虽然暂时不一致，但重启后文件系统检查程序只需在 Journal 中看到完整的 <code>TxEnd</code>，就能百分之百确信它前面的所有 <code>operations</code> 都已完整落盘，放心重新 <code>replay(operations)</code> 即可完成修复。</li>
+</ol>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_10_40.avif" alt="文件系统 Journaling 事务提交流程" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 文件系统 Journaling 事务提交流程<br><a href="https://www.bilibili.com/video/BV12EV66bErd/?t=4240" target="_blank" rel="noopener">回到原视频 (01:10:40)</a></p>
+</div>
+
+<p>为了将 Journaling 的性能榨取到极致，工程界还演化出了三大经典优化技巧（Journaling Tricks）：</p>
+<ol>
+<li><strong>批处理（Batching，见于教学系统 xv6 与 Linux JBD）</strong>：
+   如果每次系统调用都触发一次完整的日志事务与 <code>flush</code>，等待磁盘同步的延迟将令人无法忍受。因此 xv6 会将并发进行的多次系统调用合并打包进同一个大事务中，只需等待一次 <code>flush</code>；而在 Linux 中，每个块设备都配有一个名为 <strong>JBD / <code>jbd2</code>（Journaling Block Device）</strong> 的内核后台守护线程，它每隔一段时间（例如 30 秒）才把近期积攒的修改做一次快照统一打包写回——这也解释了为什么在 Linux 上写完一个文件后，数据往往不会在毫秒级立刻落到物理介质上。</li>
+<li><strong>校验和（Checksum，见于 ext4）</strong>：
+   既然两阶段提交的唯一目的是在恢复时确认“日志体是否完整落盘”，ext4 做了一个极其聪明的简化：直接去掉了 <code>TxEnd</code> 前的强制同步等待，改为在事务日志头部直接记录本事务的<strong>总长度与校验和（Checksum）</strong>！重启恢复时只需扫描日志区、读取长度并重新计算 Checksum——校验通过即代表日志完整无缺，直接 replay；校验失败则说明崩溃时还没写完，直接把残缺部分扔掉即可。一举省掉了同步等待的开销，顺便还防范了静默位翻转损坏。</li>
+<li><strong>Metadata Journaling（ext4 默认模式）</strong>：
+   写入文件时，文件内容（Data）占据了磁盘 I/O 绝大部分流量；把所有用户数据在 Journal 里写一遍、再去正式区域写一遍（称为 Data Journaling），相当于平白增加一倍的写放大。ext4 在默认模式下权衡认为：保护目录树结构不被破坏（避免目录消失或整个文件夹被丢进 <code>lost+found</code>）是底线，至于极短窗口内新写的文件数据丢失则可以交由上层应用自行负责。因此默认仅对 <strong><code>inode</code> 和 <code>bitmap</code> 等元数据做 Journaling</strong>，直接将数据块写入正式区域。这样既获得了极高的吞吐性能，又保证了文件系统的目录结构永远一致——不过，这个看似合理的默认折中，却给上层应用程序埋下了一颗巨大的炸弹。</li>
+</ol>
+<hr />
+<h2 id="4">4. 应用程序的崩溃一致性与课堂实战</h2>
+<p><em>(参考时间: 01:14:47)</em></p>
+<h3 id="41">4.1 为什么“保存文件”比你想象的更难？</h3>
+<p><em>(参考时间: 01:14:55)</em></p>
+<p>Metadata Journaling 保证了操作系统自身目录树结构不会损坏，但它对文件内容的数据不负责——这就意味着，<strong>应用程序发出的多个文件操作同样会被底层乱序或部分丢弃</strong>！</p>
+<p>假设你在数据结构课上写了一个类似 Vim 的文本编辑器，当前内存缓冲区里有修改好的 <code>a.txt</code>，现在用户按下保存键，你该如何安全地把内容写回磁盘？</p>
+<ul>
+<li><strong>最愚蠢的做法</strong>：直接调用 <code>open("a.txt", O_WRONLY | O_TRUNC)</code>。一旦传入 <code>O_TRUNC</code> 标志，打开文件的瞬间磁盘上的旧 <code>a.txt</code> 就被截断清空了；如果此时进程不幸被杀掉或系统断电，你的旧文件与新内容将双双人间蒸发。</li>
+<li><strong>看似聪明实则致命的做法</strong>：很多开发者会写出下面这段自以为稳妥的代码：
+  <code>python
+  Path("a.txt.tmp").write_text(...)  # 1. 创建临时文件并写入新数据，close
+  unlink("a.txt")                    # 2. 删除旧文件
+  rename("a.txt.tmp", "a.txt")       # 3. 将临时文件重命名为目标文件</code>
+  这段代码在正常运行下无懈可击，但在 <strong>ext4 默认的 Metadata Journaling 下却是绝对 Crash Unsafe 的</strong>！因为文件元数据创建、删除进入了日志，而新写入的数据块却仍在缓存中尚未落盘。如果在 <code>unlink</code> 和 <code>rename</code> 之间发生断电，重启后内核重放 Journal 日志，系统忠实地执行了：</li>
+<li>创建一个空的 <code>a.txt.tmp</code>（或里面填满未初始化的垃圾/零块）；</li>
+<li>删除原有的 <code>a.txt</code>！
+  等你重启机器回到编辑器时，珍贵的文件彻底没了。</li>
+</ul>
+<p>这种灾难离我们的日常并不遥远。过去很多届同学在虚拟机里做 OS 实验，在改完代码通过编译后执行 <code>make submit</code>（内部会执行 <code>git commit</code> 产生大量目录与文件更新），看到提交成功的提示，顺手就点击了虚拟机的“快速关闭”（相当于直接物理拔掉主机的电源插头）。此时内核的 <code>jbd2</code> 后台线程可能连元数据日志都还没来得及重放同步，重启打开虚拟机后，Git 仓库直接陷入无法工作的不一致状态！</p>
+<p>那么，<strong>到底怎样才能在 Linux 上安全地保存一个文件？</strong></p>
+<p>首先，绝对不要写多余的 <code>unlink("a.txt")</code>——应该直接将写好的临时文件 <code>rename("a.txt.tmp", "a.txt")</code> 覆盖原文件。POSIX 规范保证 <strong><code>rename</code> 是一个原子（Atomic）操作</strong>：崩溃后要么看到旧文件，要么看到新文件，绝不会出现“旧的删了、新的还没改名”的真空期。但光有 <code>rename</code> 还不够，你必须<strong>在 <code>rename</code> 之前显式调用同步系统调用</strong>，强制把 <code>a.txt.tmp</code> 的数据块落盘，否则重命名过去的新文件可能依然是个空壳。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_16_30.avif" alt="应用程序保存文件的崩溃陷阱与原子重命名" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 应用程序保存文件的崩溃陷阱与原子重命名<br><a href="https://www.bilibili.com/video/BV12EV66bErd/?t=4590" target="_blank" rel="noopener">回到原视频 (01:16:30)</a></p>
+</div>
+
+<p>然而，绝大多数程序员根本不知道这些底层细节。讲师在读博期间（2016 年）受到 OSDI'14 经典论文 <em>All File Systems Are Not Created Equal</em> 的启发，产生了一个直觉猜想：除了少数经验老道的系统程序员写出的软件，地球上绝大多数普通应用软件在保存文件时应该全都有崩溃一致性 Bug！</p>
+<p>于是他开发了一套自动化检测器（Checker），把常见开源软件挨个拉出来在模拟崩溃环境下测试，结果令人震撼——几乎<strong>全军覆没</strong>：</p>
+<ul>
+<li><strong>GNU Make</strong>：在构建中途崩溃可能留下错误或残缺的构建产物；</li>
+<li><strong><code>sort</code> 与 <code>perl -i</code></strong>：在开启原地（in-place）处理选项时，断电直接导致源文件彻底丢失；</li>
+<li><strong><code>bzip2</code></strong> 等常见压缩与命令行工具同样未能幸免；</li>
+<li><strong>2016 年的 Node.js 与 Electron 生态</strong>：当年 GitHub 的 Atom 编辑器以及早期刚起步的 VS Code 均基于 Electron，而当时整个 Node.js 生态里<strong>甚至压根没有一个能够安全保存文件的标准 API</strong>！在 Atom 的 GitHub Issue 区里，就有用户极其崩溃地反馈：自己保存一个大文件时恰好磁盘空间满了，结果原文件当场消失。</li>
+</ul>
+<h3 id="42-sync">4.2 <code>sync()</code> 系列系统调用</h3>
+<p><em>(参考时间: 01:19:20)</em></p>
+<p>为了赋予用户空间程序显式控制落盘顺序（类似块层 <code>bsync</code>）的能力，操作系统提供了一组 <code>sync</code> 家族系统调用：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">系统调用</th>
+<th style="text-align: left;">作用范围</th>
+<th style="text-align: left;">性能与适用场景</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>sync()</code></td>
+<td style="text-align: left;">全局同步<strong>所有</strong>挂载文件系统的全部脏数据与元数据</td>
+<td style="text-align: left;">在业务代码中等于 Performance Bug；仅用于关机脚本或特定命令行工具（如课程实验 <code>Makefile</code> 为防止同学在 <code>git commit</code> 后直接强关虚拟机而特意加上 <code>sync</code>，在树莓派等慢速存储上能感到肉眼可见的卡顿）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>syncfs(fd)</code></td>
+<td style="text-align: left;">同步 <code>fd</code> 所在的<strong>那一个</strong>文件系统</td>
+<td style="text-align: left;">比全局 <code>sync()</code> 范围小，但依然很重</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>fsync(fd)</code></td>
+<td style="text-align: left;">同步单个文件的 <strong>data</strong> 与<strong>全部 metadata</strong>（含时间戳等）</td>
+<td style="text-align: left;">保证文件数据与所有元数据彻底安全落盘，是实现安全保存文件（<code>write</code> -&gt; <code>fsync</code> -&gt; <code>close</code> -&gt; <code>rename</code>）的标准利器</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>fdatasync(fd)</code></td>
+<td style="text-align: left;">同步文件的 <strong>data</strong>，且<strong>仅同步</strong>影响数据读取的关键 metadata（如文件大小 <code>size</code> 与块索引变化）</td>
+<td style="text-align: left;">开销最小，又能严格控制数据丢失；非常适合<strong>预分配固定大小文件的数据库/WAL</strong>——由于文件总大小和物理块映射早已固定，写入一条日志记录并调用 <code>fdatasync(fd)</code> 时，内核连 <code>inode</code> 块都不需要额外回写，就能直接确保日志数据落盘</td>
+</tr>
+</tbody>
+</table>
+<h3 id="43-ai-vibe-coding-crash-consistency-checker">4.3 用 AI 复现十年前的研究：Vibe Coding 一个 Crash Consistency Checker</h3>
+<p><em>(参考时间: 01:24:05)</em></p>
+<p>讲到这里，让我们反思一个更本质的问题：<strong>《操作系统》这门课到底教会了我们什么？</strong></p>
+<p>固然，你记住了日志（Journaling）、崩溃一致性这些概念，也学会了 <code>fsync</code>、<code>fdatasync</code> 这组以前可能没用过的系统调用，以后写代码存关键数据时会多留一个心眼。但蒋老师反复在课上用 <code>strace</code>、用 Vibe Coding 现场造轮子，真正想传递给大家的信念是：<strong>只要你理解了底层原理，世界上没有什么系统工具是你不能亲手构建出来的。</strong></p>
+<p>为了验证这一点，讲师在课前做了一个实验：他把自己 2016 年（整整十年前）发表的那篇博士期间论文直接丢给 Coding Agent，让 AI 帮忙实现一个简化版的用户态 Crash Consistency Checker（<a href="https://jyywiki.cn/OS/demos/persistence/ccheck"><code>ccheck</code></a>）。AI 写出了近 1000 行代码，经过几轮简单调试修正后便顺利跑通：</p>
+<ol>
+<li>利用 <code>strace</code> 拦截待测程序（例如执行支持原地写入的 <code>sort</code> 命令）运行时发出的全部文件相关系统调用（<code>open</code>、<code>write</code>、<code>unlink</code>、<code>rename</code>、<code>fsync</code> 等）；</li>
+<li>根据系统调用序列，自动生成一系列模拟在各个关键点发生崩溃/乱序落盘后的磁盘镜像现场，汇总成 <code>result.json</code>；</li>
+<li>直接把 <code>result.json</code> 交给大语言模型进行语义研判——十年前没有大语言模型，研究者不得不花费大量精力编写脆弱的启发式规则（Heuristics）去猜算到底算不算数据不一致；而今天，AI 瞬间就精准定位到了 <code>sort</code> 在截断文件或写入中断崩溃时导致数据部分丢失的 Bug。</li>
+</ol>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_25_30.avif" alt="Vibe Coding 实现的 Crash Consistency Checker 演示" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 Vibe Coding 实现的 Crash Consistency Checker 演示<br><a href="https://www.bilibili.com/video/BV12EV66bErd/?t=5130" target="_blank" rel="noopener">回到原视频 (01:25:30)</a></p>
+</div>
+
+<p>讲到兴奋处，讲师半开玩笑地总结出一条“发（洗）Paper 的流量密码”：找一篇十年前有概念创新（Conceptual Novelty）但受限于当时算力的老论文，用大语言模型替代原本的手工启发式规则，再用“钞能力”买 Token 把实验规模扩大 100 倍，扫遍全世界所有的开源软件提交成百上千个 Bug 补丁，就能快速“洗”出一篇实验数据极其豪华的新论文。但紧接着他非常认真地告诫大家：<strong>千万不要总这么做，这会严重伤害大家的研究品味。</strong> 拥有了操作系统的底层认知，又手握大语言模型这样的强力工具，大家应当去探索和创造地球上<strong>还没有人做过的事情</strong>。</p>
+<h3 id="44-takeaways">4.4 本讲总结（Takeaways）</h3>
+<p><em>(参考时间: 01:26:45)</em></p>
+<p>把文件系统彻底看作块设备上的一个<strong>“数据结构”</strong>，一切经典与现代设计背后的逻辑便不再晦涩难懂——无论是追求极致省空间的 FAT、兼顾大小文件与局部性的 UNIX <code>inode</code> 多级索引，还是基于 Append-only 思想的 LSM-Tree 与 Write-Ahead Log，所有人都是在针对特定的硬件特性和读写工作负载（Workload），精巧地组织数据、维护带有链接的目录图结构与随机访问能力；与此同时，通过 Journaling、校验和以及 <code>fsync</code>/<code>fdatasync</code> 等机制，文件系统在每一次看似平凡的读写背后，默默守护着你数据的安全与崩溃一致性。</p>
+<hr />
+<h2 id="_3">附：官方参考与延伸阅读</h2>
+<ol>
+<li><strong>规范与外部论文</strong></li>
+<li><strong>1.1 节</strong>：<a href="https://uefi.org/specs/UEFI/2.10/05_GUID_Partition_Table_Format.html">UEFI Specification 2.10 - GUID Partition Table (GPT) Format</a></li>
+<li><strong>2.3 节</strong>：<a href="https://jyywiki.cn/OS/manuals/MSFAT-spec.pdf">Microsoft FAT Specification (PDF)</a></li>
+<li><strong>3.2 节</strong>：<a href="https://dl.acm.org/doi/10.1145/3281031">FSCK Crash Consistency（ACM 论文）</a></li>
+<li><strong>4.1 节</strong>：<a href="https://www.usenix.org/conference/osdi14/technical-sessions/presentation/pillai">All File Systems Are Not Created Equal（OSDI '14 论文）</a></li>
+<li><strong>4.1 节</strong>：<a href="https://dl.acm.org/doi/10.1145/2950290.2950327">蒋炎岩 PhD 研究工作 - Crash Consistency Checker（ACM, 2016）</a></li>
+<li><strong>课程官方代码演示</strong></li>
+<li><strong>1.2 节</strong>：<a href="https://jyywiki.cn/OS/demos/persistence/lvm">Logic Volume Manager (LVM) Demo</a></li>
+<li><strong>2.3 节</strong>：<a href="https://jyywiki.cn/OS/demos/persistence/readfat">readfat - FAT32 解析演示</a></li>
+<li><strong>2.4 节</strong>：<a href="https://jyywiki.cn/OS/demos/persistence/ext4">Debug File Systems (ext4 可视化演示)</a></li>
+<li><strong>4.3 节</strong>：<a href="https://jyywiki.cn/OS/demos/persistence/ccheck">Crash Consistency Checker (ccheck) Demo</a></li>
+<li><strong>推荐教科书阅读（<em>Operating Systems: Three Easy Pieces</em>）</strong></li>
+<li>第 40 章：<em>File System Implementation</em></li>
+<li>第 41 章：<em>Locality and The Fast File System</em></li>
+<li>第 42 章：<em>Crash Consistency: FSCK and Journaling</em></li>
+<li>第 43 章：<em>Log-Structured File Systems</em></li>
+</ol>
+<hr />
+<p><em>本电子书由 <a href="https://github.com/Luke-Evan/videobook">videobook</a> 流水线生成。课程讲义与幻灯片版权归讲师所有，依 <a href="http://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a> 发布。</em></p>
+    </article>
+
+    <!-- Mermaid 图表引擎初始化 -->
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10.6.1/dist/mermaid.min.js"></script>
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            mermaid.initialize({ startOnLoad: false, theme: prefersDark ? 'dark' : 'default' });
+            
+            // 兼容普通代码块以及丢失 language-mermaid 类名的情况 (CodeHilite 干扰)
+            const codeNodes = document.querySelectorAll('pre code, .highlight code');
+            codeNodes.forEach(function(node) {
+                const text = node.textContent.trim();
+                // 匹配常见的 mermaid 图表前缀
+                if (text.startsWith('graph ') || text.startsWith('sequenceDiagram') || text.startsWith('gantt') || text.startsWith('pie') || text.startsWith('classDiagram') || text.startsWith('stateDiagram') || text.startsWith('mindmap')) {
+                    const tempDiv = document.createElement('div');
+                    tempDiv.className = 'mermaid';
+                    tempDiv.textContent = text;
+                    
+                    // 获取需要替换的最外层父节点 (比如 div.highlight 或者 pre)
+                    const wrapper = node.closest('.highlight') || node.parentNode;
+                    wrapper.replaceWith(tempDiv); 
+                }
+            });
+            
+            // 所有节点转换完成，统一进行图表动态绘制
+            mermaid.run();
+        });
+    </script>
+    <!-- Lightbox：截图点击放大 -->
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const lightbox = document.createElement('div');
+            lightbox.className = 'lightbox';
+            lightbox.innerHTML = '<img alt=""><div class="lightbox-caption"></div>';
+            document.body.appendChild(lightbox);
+            const lbImg = lightbox.querySelector('img');
+            const lbCap = lightbox.querySelector('.lightbox-caption');
+            function openLightbox(src, alt) {
+                lbImg.src = src; lbImg.alt = alt || '';
+                lbCap.textContent = alt || '';
+                lightbox.classList.add('open');
+                document.body.style.overflow = 'hidden';
+            }
+            function closeLightbox() {
+                lightbox.classList.remove('open');
+                lbImg.src = '';
+                document.body.style.overflow = '';
+            }
+            document.querySelectorAll('.screenshot-card img').forEach(function(img) {
+                img.addEventListener('click', function() { openLightbox(img.src, img.alt); });
+            });
+            lightbox.addEventListener('click', closeLightbox);
+            document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeLightbox(); });
+        });
+    </script>
+</body>
+</html>
