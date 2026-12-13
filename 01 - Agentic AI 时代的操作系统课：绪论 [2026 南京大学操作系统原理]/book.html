@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>01 - Agentic AI 时代的操作系统课：绪论</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        /* ── 西文自托管字体：CaskaydiaCove Nerd Font Mono（中文无字形，自动回落到下面的 Noto Serif SC） ── */
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/caskaydia-nfm-regular.woff2') format('woff2'); }
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 600; font-display: swap; src: url('fonts/caskaydia-nfm-semibold.woff2') format('woff2'); }
+        @font-face { font-family: 'CaskaydiaCove NFM'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/caskaydia-nfm-bold.woff2') format('woff2'); }
+
+        /* ── 基础重置 ── */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            color-scheme: light dark;
+            --bg-primary: #f7f7f8;
+            --bg-secondary: #ffffff;
+            --bg-card: #eef0f3;
+            --bg-code: #f2f3f5;
+            --text-primary: #1f2328;
+            --text-strong: #0f172a;
+            --text-secondary: #57606a;
+            --text-muted: #6e7781;
+            --text-inverse: #f0f6fc;
+            --accent: #2563eb;
+            --accent-glow: rgba(37, 99, 235, 0.08);
+            --heading-gradient: linear-gradient(135deg, #2563eb 0%, #7c3aed 50%, #db2777 100%);
+            --code-text: #6d28d9;
+            --border: #d9dce1;
+            --border-subtle: #e7e9ec;
+            --radius: 12px;
+            --shadow: 0 4px 24px rgba(15, 23, 42, 0.08);
+            --shadow-hover: 0 8px 32px rgba(15, 23, 42, 0.12);
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg-primary: #0d1117;
+                --bg-secondary: #161b22;
+                --bg-card: #21262d;
+                --bg-code: #161b22;
+                --text-primary: #e6edf3;
+                --text-strong: #f0f6fc;
+                --text-secondary: #b1bac4;
+                --text-muted: #8b949e;
+                --accent: #58a6ff;
+                --accent-glow: rgba(88, 166, 255, 0.15);
+                --heading-gradient: linear-gradient(135deg, #60a5fa 0%, #a78bfa 50%, #f472b6 100%);
+                --code-text: #c4b5fd;
+                --border: #30363d;
+                --border-subtle: #21262d;
+                --shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+                --shadow-hover: 0 8px 32px rgba(0, 0, 0, 0.5);
+            }
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: 'CaskaydiaCove NFM', 'Inter', 'Noto Serif SC', -apple-system, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.8;
+            font-size: 16px;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ── 文章容器 ── */
+        .book-content {
+            max-width: 780px;
+            margin: 0 auto;
+            padding: 60px 32px 120px;
+        }
+
+        /* ── 标题 ── */
+        h1 {
+            font-size: 2.2em;
+            font-weight: 700;
+            margin: 0 0 12px;
+            background: var(--heading-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: -0.02em;
+        }
+
+        h2 {
+            font-size: 1.5em;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin: 56px 0 20px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        h3 {
+            font-size: 1.2em;
+            font-weight: 600;
+            color: var(--accent);
+            margin: 36px 0 12px;
+        }
+
+        /* ── 段落与文字 ── */
+        p {
+            margin: 0 0 16px;
+            color: var(--text-primary);
+        }
+
+        strong {
+            color: var(--text-strong);
+            font-weight: 600;
+        }
+
+        em {
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+
+        a {
+            color: var(--accent);
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: border-color 0.2s;
+        }
+        a:hover {
+            border-bottom-color: var(--accent);
+        }
+
+        /* ── 引用 ── */
+        blockquote {
+            margin: 24px 0;
+            padding: 16px 20px;
+            background: var(--bg-secondary);
+            border-left: 3px solid var(--accent);
+            border-radius: 0 var(--radius) var(--radius) 0;
+            color: var(--text-secondary);
+        }
+        blockquote p { margin: 0; }
+
+        /* ── 列表 ── */
+        ul, ol {
+            margin: 12px 0 20px 24px;
+            color: var(--text-primary);
+        }
+        li {
+            margin: 6px 0;
+        }
+
+        /* ── 分割线 ── */
+        hr {
+            border: none;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--border), transparent);
+            margin: 48px 0;
+        }
+
+        /* ── 表格 ── */
+        table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            margin: 24px 0;
+            border-radius: var(--radius);
+            overflow: hidden;
+            box-shadow: var(--shadow);
+        }
+        thead {
+            background: var(--bg-card);
+        }
+        th {
+            padding: 12px 16px;
+            font-weight: 600;
+            text-align: left;
+            color: var(--accent);
+            font-size: 0.9em;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        td {
+            padding: 12px 16px;
+            border-top: 1px solid var(--border-subtle);
+        }
+        tbody tr {
+            background: var(--bg-secondary);
+            transition: background 0.15s;
+        }
+        tbody tr:hover {
+            background: var(--bg-card);
+        }
+
+        /* ── 代码 ── */
+        code {
+            font-family: 'CaskaydiaCove NFM', 'JetBrains Mono', monospace;
+            background: var(--bg-code);
+            padding: 2px 7px;
+            border-radius: 5px;
+            font-size: 0.88em;
+            color: var(--code-text);
+        }
+
+        pre {
+            margin: 20px 0;
+            padding: 20px 24px;
+            background: var(--bg-code);
+            border-radius: var(--radius);
+            overflow-x: auto;
+            border: 1px solid var(--border);
+        }
+        pre code {
+            background: none;
+            padding: 0;
+            font-size: 0.9em;
+            color: var(--text-primary);
+        }
+
+        /* ── 视频嵌入卡片 ── */
+        .video-card {
+            margin: 32px 0;
+            border-radius: var(--radius);
+            overflow: hidden;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .video-card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-hover);
+        }
+
+        .video-wrapper {
+            position: relative;
+            padding-bottom: 56.25%; /* 16:9 */
+            height: 0;
+            overflow: hidden;
+        }
+        .video-wrapper iframe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .video-card img {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .video-caption {
+            padding: 12px 16px;
+            font-size: 0.88em;
+            color: var(--text-secondary);
+            text-align: center;
+            line-height: 1.6;
+            margin: 0;
+        }
+        .video-caption a {
+            color: var(--accent);
+        }
+
+        .video-card.fallback {
+            padding: 20px;
+            text-align: center;
+        }
+
+        /* ── Lightbox：截图点击放大 ── */
+        .screenshot-card img { cursor: zoom-in; transition: opacity 0.15s; }
+        .screenshot-card img:hover { opacity: 0.9; }
+        .lightbox {
+            position: fixed; inset: 0; z-index: 999;
+            display: none; align-items: center; justify-content: center;
+            background: rgba(5, 5, 8, 0.92); backdrop-filter: blur(4px);
+            cursor: zoom-out; padding: 24px;
+        }
+        .lightbox.open { display: flex; }
+        .lightbox img {
+            max-width: 96vw; max-height: 90vh;
+            border-radius: 8px; box-shadow: 0 12px 60px rgba(0,0,0,0.7);
+        }
+        .lightbox-caption {
+            position: absolute; bottom: 14px; left: 0; right: 0;
+            text-align: center; color: var(--text-inverse); font-size: 0.85em;
+        }
+
+        /* ── 顶部信息栏 ── */
+        .book-content > blockquote:first-of-type {
+            background: var(--accent-glow);
+            border-left-color: var(--accent);
+            border-radius: var(--radius);
+            margin-bottom: 32px;
+        }
+
+        /* ── 图表居中 ── */
+        .mermaid {
+            display: flex;
+            justify-content: center;
+            margin: 32px 0;
+            overflow-x: auto;
+        }
+
+        /* ── 滚动条 ── */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+        /* ── 响应式 ── */
+        @media (max-width: 640px) {
+            .book-content { padding: 32px 16px 80px; }
+            h1 { font-size: 1.7em; }
+            h2 { font-size: 1.3em; }
+        }
+    </style>
+</head>
+<body>
+    <article class="book-content">
+        <h1 id="01-agentic-ai">01 - Agentic AI 时代的操作系统课：绪论</h1>
+<blockquote>
+<p><strong>课程</strong>：南京大学《操作系统原理》（2026 春季学期）<br />
+<strong>讲师</strong>：蒋炎岩（jyy）<br />
+<strong>课程主页</strong>：<a href="https://jyywiki.cn/OS/2026/">https://jyywiki.cn/OS/2026/</a><br />
+<strong>官方讲义</strong>：<a href="https://jyywiki.cn/OS/2026/lect1.md">https://jyywiki.cn/OS/2026/lect1.md</a><br />
+<strong>原视频</strong>：<a href="https://www.bilibili.com/video/BV1opAfzpEf9/">https://www.bilibili.com/video/BV1opAfzpEf9/</a><br />
+<strong>版权声明</strong>：课程讲义及配套教学材料采用 <a href="http://creativecommons.org/licenses/by-nc/4.0/">Creative Commons License: BY-NC 4.0</a> 许可协议，署名归南京大学蒋炎岩（jyy）所有。</p>
+</blockquote>
+<h2 id="_1">目录</h2>
+<ol>
+<li><a href="#1">个人与课程简介</a></li>
+<li><a href="#2-whyai">Why：AI 时代为什么还要学习操作系统？</a></li>
+<li><a href="#3-what">What：什么是操作系统？</a></li>
+<li><a href="#4">操作系统的发展历史：三个关键里程碑</a></li>
+<li><a href="#5-how">How：如何学习《操作系统》？</a></li>
+<li><a href="#_4">附：官方参考与延伸阅读</a></li>
+</ol>
+<h2 id="1">1. 个人与课程简介</h2>
+<p><em>(参考时间: 00:00:00)</em></p>
+<p>2026 年的计算机世界与五年前相比已经发生了翻天覆地的变化。为了回应人工智能带来的冲击，本学期的《操作系统原理》在授课方式、课程内容与考核形式上都进行了大幅重构——甚至连课堂展示界面本身，也是以“内容即代码（Content as Code）”的方式重新搭建的。本讲将围绕课程基本信息，以及 <strong>Why（为什么学）、What（什么是操作系统）、How（怎么学）</strong> 三个核心问题展开。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_00_35.avif" alt="课程全新代码化终端界面开场展示" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 课程全新代码化终端界面开场展示<br><a href="https://www.bilibili.com/video/BV1opAfzpEf9/?t=35" target="_blank" rel="noopener">回到原视频 (00:00:35)</a></p>
+</div>
+
+<h3 id="11">1.1 讲师简介与教学计划改革</h3>
+<p><em>(参考时间: 00:00:52)</em></p>
+<p>讲师蒋炎岩（jyy）自称是一名“教操作系统、做编程语言（PL）的软工人”，同时也保有四分之一理论计算机科学的底色——曾作为 ICPC World Finalist 参赛，并为小学生出了十年的竞赛题。过往发表的 5 篇 CCF-A 类论文奖项，在如今的 AI 时代看来也已渐成过眼云烟；更紧迫的现实是，AI 正在以肉眼可见的速度逼近甚至替代传统高校教师照本宣科的职能。</p>
+<p>作为计算机学院教学委员会成员及南京大学“我最喜爱的老师”，蒋炎岩在新版培养方案中主导削减了大量核心专业课的学分与学时（包括《操作系统原理》）。本学期课程主线按 <strong>3 学分</strong> 建设，每两周共 4 次课：</p>
+<ul>
+<li><strong>3 次正课</strong>：系统讲解操作系统的核心主线内容；</li>
+<li><strong>1 次双周拓展课</strong>：讲解操作系统相关的课外延伸内容，或邀请同学们分享 AI Coding 的实践经验与有趣项目。</li>
+</ul>
+<p>这一改革的动机非常直接：在 AI 时代，继续让学生坐在教室里听老师把十年、二十年不变的内容再讲一遍，性价比已经极低；先把学时压缩下来，再探索面向未来的教学形态。</p>
+<h3 id="12-os-api">1.2 课程目标：放弃内核细节，聚焦 OS API 与抽象</h3>
+<p><em>(参考时间: 00:03:08)</em></p>
+<p>本课程的核心目标是带大家真正理解 <strong>“操作系统到底给我们带来了什么”</strong>。每一节课都会带着“实现一点什么”的目标出发，探讨操作系统向应用程序提供了哪些功能与 API、如何利用这些能力解决问题，以及它们背后的设计理念与 <strong>UNIX Philosophy</strong>（在 AI Agent 时代含金量还在不断上升）。</p>
+<p>在技术路线上，本课程做出了一个“违背祖宗的决定”：<strong>砍掉了所有操作系统内核实现的内容</strong>。原因在于：</p>
+<ol>
+<li>在 AI 时代，99.9% 的人不再需要亲手去写或维护内核底层细节；甚至已经有人借助 Claude Code 独立生成了一个可运行的操作系统内核（尽管当前代码质量仍带有浓重的“AI 味”，但趋势不可逆转）。</li>
+<li>本课程将全面聚焦<strong>操作系统与应用程序之间的接口（Operating System API）</strong>，并往深处剖析其工程威力——例如如何创建一个容器、如何构建类似 Overlay 的文件系统，以及这些机制如何支撑起现代 AI Agent 的底层运行能力。</li>
+</ol>
+<h3 id="13">1.3 课程信息、成绩组成与反馈渠道</h3>
+<p><em>(参考时间: 00:05:00)</em></p>
+<p>课程的所有信息（讲义、示例、通知）均发布在官方课程主页 <a href="https://jyywiki.cn/OS/2026/">https://jyywiki.cn/OS/2026/</a> 上。</p>
+<ul>
+<li><strong>考勤与录播</strong>：延续不点名、不强制到课的传统，课堂同步直播与录像（但不保证录制绝对不翻车）。后续选课名单确定后，实验、QQ 群号、加群密码等重要信息将通过邮件统一推送。</li>
+<li><strong>助教与答疑</strong>：助教为刘瀚之（<code>hanzhiliu@smail.nju.edu.cn</code>）；Office Hour 固定在每周四下午 <strong>16:30 - 17:30</strong>（若时间冲突可邮件另约）。</li>
+<li><strong>校内蹭课与开源计划</strong>：仅限校内同学可在开学两周内通过课程表格报名蹭课，届时将通过 <code>@smail.nju.edu.cn</code> 发送 Online Judge 访问 TOKEN（正式选修同学无需报名）。这套课程基础设施也计划在维护约两个月后完全开源；长远而言，讲师计划在 2027 年后结束本课程授课，并尝试在秋季开设一门面向所有人的“Vibe Coding”选修课。</li>
+</ul>
+<p>鉴于 AI 已经能够高质量地完成大部分编程作业，课程对考核权重也做了相应调整，体现“只有魔法才能打败魔法”：</p>
+<table>
+<thead>
+<tr>
+<th>考核项</th>
+<th>占比</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>期末考试</strong></td>
+<td>50%</td>
+<td>闭卷，紧扣课堂核心内容与基本原理</td>
+</tr>
+<tr>
+<td><strong>随堂期中测验</strong></td>
+<td>10%</td>
+<td>约在五一前后进行，理解课堂示例代码即可轻松应对；若缺席则自动以期末成绩替代期中成绩</td>
+</tr>
+<tr>
+<td><strong>编程实验（MiniLab Only）</strong></td>
+<td>40%</td>
+<td>一系列有趣的编程实验（例如实现一个小型 GPT 大语言模型推理器），但需严格遵守本课程的 AIGC Policy</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>编者说明</strong>：关于讲师在开发课堂系统时使用 AI 的亲身教训——当需求变得复杂时，AI 往往会作出错误架构设计并吐出海量代码；讲师一度从五六千行 AI 代码中痛下决心删回五六百行，再从零重构。这也正是“人如何驾驭 AI”的关键所在。</p>
+</blockquote>
+<p><strong>意见与反馈方式</strong>：
+- <strong>电子邮件（<code>jyy@nju.edu.cn</code>）</strong>：承诺 <strong>100% 回复</strong>（若回复较慢可再次提醒）；对于课程界面（例如终端 <code>1024×80</code> 字符网格限制了字号大小）或教学内容的任何批评与建议，讲师均持开放态度并会认真评估改进。
+- <strong>B 站评论 / QQ 群</strong>：会看，但因精力有限未必能及时回复。对于具体技术细节疑问，推荐先自行向 AI 提问（因为讲师本人也会借助命令行工具调用 AI 回答常规问题）。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_10_55.avif" alt="终端字符网格课程界面细节展示" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 终端字符网格课程界面细节展示<br><a href="https://www.bilibili.com/video/BV1opAfzpEf9/?t=655" target="_blank" rel="noopener">回到原视频 (00:10:55)</a></p>
+</div>
+
+<hr />
+<h2 id="2-whyai">2. Why：AI 时代为什么还要学习操作系统？</h2>
+<p><em>(参考时间: 00:12:43)</em></p>
+<p>在进入操作系统本体之前，有必要先审视我们当前所处的时代坐标——讲师称之为 <strong>AC 05 年（Anno ChatGPT 05）</strong>。</p>
+<h3 id="21-ac-05-agent">2.1 AC 05 年：能力跃迁、极速推理与现象级 Agent</h3>
+<p><em>(参考时间: 00:12:50)</em></p>
+<p>从 2022 年底 ChatGPT 诞生算起，短短五年间大语言模型经历了令人震撼的进化：</p>
+<ol>
+<li><strong>幻觉抑制与推理能力爆发</strong>：五年前的 GPT-3.5 连“从 50 数到 100”都可能出现 <code>52 52 52...</code> 的死循环；随后专家们曾断言“大语言模型本质上做不了推理”，但以 o1、DeepSeek 为代表的强化学习推理模型迅速打破了这一预言。到了 2025 年，AI 已经包揽 IMO/IOI 金牌，并在 ICPC World Finals 中以 5 小时横扫人类顶尖选手。</li>
+<li><strong>Agent 从“勉强能用”到“非常能用”</strong>：一年前在课堂上用 GPT-4o 或早期开源模型编写微信 AgentBot 时，模型还常常在长程任务中丢失指令遵循能力；而如今上下文窗口已从 128K 扩展至 1M，主流 Coding Agent 在许多任务上甚至比博士生更加得心应手。</li>
+<li><strong>推理速度的数量级突破</strong>：以近期发布的 LLaMA3 8B（如 <code>chatjimmy.ai</code> / Groq 芯片演示）为例，输出速度高达 <strong>15,000 token/s</strong>——哪怕是一篇两三页纸的论文或复杂代码生成，按下回车后仅需一秒左右即可全部吐出。同时 27B Dense / 35B MoE 等中等规模模型已具备极强能力。当“高智能 + 极高速度”结合，实时交互、脑机接口与高频试错（Beam Search）将重塑几乎所有脑力行业。</li>
+</ol>
+<p>在现象级应用层面，<strong>Claude Code（cc）</strong>、<strong>Codex</strong> 以及 <strong>Clawdbot</strong> 等工具彻底改变了人与 AI 的交互模式。过去在聊天框里只能“问答”，而今天的 Coding Agent <strong>拥有了“手和脚”</strong>——它可以直接读写本地文件、执行命令、拉取网络数据，甚至有能力把你的文件全部删光。讲师分享了两个日常实践：</p>
+<ul>
+<li><strong>个人数据库管理</strong>：将身份证号、简历等个人资料整理成数据库后，填报各种繁琐表格时直接交给 Claude Code 读取并提取字段，过去需要几分钟的事缩短到十几秒。</li>
+<li><strong>微信 AgentBot 趣事</strong>：此前尝试把 AI 接入微信客户端时，意外与微信官方系统客服账号互相自动回复了整整一上午，刷了数千条废话消息而账号安然无恙。</li>
+</ul>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_18_45.avif" alt="AI Agent 与命令行交互演示" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 AI Agent 与命令行交互演示<br><a href="https://www.bilibili.com/video/BV1opAfzpEf9/?t=1125" target="_blank" rel="noopener">回到原视频 (00:18:45)</a></p>
+</div>
+
+<h3 id="22-ai">2.2 从“算法时代”到“AI 时代”的范式转移</h3>
+<p><em>(参考时间: 00:21:30)</em></p>
+<p>为什么这一轮 AI 革命会冲击如此多的行业？关键在于计算机解决问题的边界发生了根本改变：</p>
+<p>```graph TD
+    A["物理世界现实需求 (往往是 ill-formed)"] --&gt; B{"处于什么时代？"}
+    B -- "算法时代 (Pre-AI)" --&gt; C["软件工程师人工建模<br/>转化为数学集合/图论等 well-formed 问题"]
+    C --&gt; D["编写固定算法与静态 UI<br/>(App / GUI)"]
+    B -- "AI 时代 (Agentic AI)" --&gt; E["大模型直接理解自然语言<br/>处理 ill-formed 需求并提取 well-formed 子问题"]
+    E --&gt; F["调用工具/生成代码求解<br/>动态渲染个性化界面 (HTML/SVG)"]
+    F --&gt; G["依赖操作系统提供“手和脚”<br/>(界面、网络、进程、虚拟环境)"]</p>
+<div class="highlight"><pre><span></span><code>- **算法时代（Pre-AI）**：计算机严格意义上只能解决 **mathematically well-formed（数学上良定义）** 的问题。例如在离散数学里，必须用点集 $V$、边集 $E \subseteq V \times V$ 严格定义图的最短路径，计算机才能求解。现实物理世界（如点外卖、打车、导航）则充满了混乱无序的规则（ill-formed）。因此过去软件工程师的核心价值，就是充当“翻译官”——把物理世界的过程投影为信息世界中的数学模型与软件系统。
+- **AI 时代**：大模型可以直接吞下含糊不清、甚至连需求都没想明白的自然语言（ill-formed），从中自行剥离出 well-formed 的部分去写代码、调工具，并具备**动态生成一切内容（文本、声音、图像、HTML 交互界面）**的能力。
+
+讲师提出了一个大胆的推演：未来手机上的独立 App 生态可能会消亡。用户只需对手机操作系统说一句“帮我点杯奶茶”，系统转发请求给后台服务商获取数据后，由 AI 实时生成一张完全定制化的 HTML 页面——对视力不佳的老人自动放大字体，对红绿色盲自动切换高对比度配色，不再需要千篇一律的固定 App 与“老人机”。
+
+### 2.3 学 CS 还有意义吗？抽象层与“最后一门编程课”
+
+*(参考时间: 00:27:39)*
+
+当 AI 已经让许多常规脑力工作甚至部分科研指导工作相形见绌时，大学计算机教育还有什么不可替代的价值？
+
+答案在于**复杂系统的顶层抽象设计（Abstraction）**。截至目前，AI 擅长根据明确意图写出局部代码，但在面对必须支撑千万级应用生态的复杂系统时，仍然缺乏对顶层抽象的深刻洞察与权衡能力。以游戏开发为例：刚学 C++ 时只会用 `cout` 打印字符，想做出真正的大型游戏，就必须依赖游戏引擎提供的一套既对上层友好、又易于底层实现的抽象 API。
+
+《操作系统》这门课想要传递的唯一核心 **takeaway message**，就是**抽象层的设计与实现**：
+1. **操作系统是 AI 的“手和脚”**：无论 Claude Code 还是各种 Agent，它们之所以能显示界面、收发网络包、创建隔离的沙箱与虚拟环境、修改本地文件，全仰赖操作系统一层层向上提供的安全、可靠、高效的抽象工具；Skills 机制本质上也是编程语言中的抽象与复用。没有操作系统，AI 的手和脚就被砍掉了。
+2. **《操作系统》是你真正的最后一门编程课**：学完 C++、数据结构与算法后，你写的大多仍是单核顺序程序。而学完操作系统，你将真正搞懂**一个软件究竟能做什么、为什么能做**：
+   - 为什么程序能弹出一个窗口？为什么网页能把内容渲染在屏幕上？
+   - 为什么在终端或 Vim 里按 `Ctrl-C` 有时无法退出程序？（就像 2017 年 Stack Overflow 上著名的 *“Helping one million developers exit Vim”*，而到了 2026 年 1 月 *“Stack Overflow is dying”*——人类积累的知识成了 AI 的养料，但操作系统设计信号机制的底层逻辑依然支配着一切。）
+   - 为什么写了一个死循环，16 核机器的 CPU 占用率却连 10% 都不到？如何把服务器的所有 CPU 与 GPU 算力真正吃满？
+   - 平时每天使用的浏览器、编译器、IDE，乃至游戏外挂、杀毒软件和病毒，在底层究竟是如何运作的？
+
+&lt;div class="video-card screenshot-card"&gt;
+  &lt;img src="images/shot_00_34_50.avif" alt="终端中 Ctrl-C 信号与交互退出机制演示" loading="lazy" width="1280" height="720"&gt;
+  &lt;p class="video-caption"&gt;📷 终端中 Ctrl-C 信号与交互退出机制演示&lt;br&gt;&lt;a href="https://www.bilibili.com/video/BV1opAfzpEf9/?t=2090" target="_blank" rel="noopener"&gt;回到原视频 (00:34:50)&lt;/a&gt;&lt;/p&gt;
+&lt;/div&gt;
+
+Linus Torvalds 曾说：*“Talk is cheap, show me the code.”* 而在今天，这句话反了过来——**“Code is cheap, show me the talk.”** 只要你能把需求与架构想清楚、说清楚，AI 就能替你生成代码。但前提是你必须先理解底层机制、掌控代码边界，而操作系统正是解锁“实现一切童年编程梦想”的最后一把钥匙。
+
+---
+
+## 3. What：什么是操作系统？
+
+*(参考时间: 00:39:05)*
+
+### 3.1 摆脱教科书定义，从历史演进理解本质
+
+*(参考时间: 00:39:15)*
+
+经典教材 *Operating Systems: Three Easy Pieces (OSTEP)* 给出的定义是：
+
+&gt; Operating System: A body of software, in fact, that is responsible for making it easy to run programs (even allowing you to seemingly run many at the same time), allowing programs to share memory, enabling programs to interact with devices, and other fun stuff like that.
+
+但细究这段定义会发现很多疑点：终端、窗口管理器（如 Sway）、浏览器、虚拟机乃至 Claude Code 本身全都是 “program”，把它们简单概括为“让程序跑起来的软件”，显然压缩丢失了太多真实上下文。
+
+与其死记硬背教科书定义，不如换一个视角：**操作系统是来帮我们更好地开发程序、处理底层复杂事务的软件**。要理解今天如此复杂的现代操作系统，最好的办法是回到它诞生之初最简单的形态，沿着三条主线梳理它的历史演进：
+
+1. **硬件（计算机）**
+2. **软件（程序，本课程的核心观察视角）**
+3. **操作系统（夹在硬件与软件之间，负责管理硬件与软件的中间层软件）**
+
+&lt;div class="video-card screenshot-card"&gt;
+  &lt;img src="images/shot_00_43_30.avif" alt="操作系统作为硬件与软件中间层的架构关系" loading="lazy" width="1280" height="720"&gt;
+  &lt;p class="video-caption"&gt;📷 操作系统作为硬件与软件中间层的架构关系&lt;br&gt;&lt;a href="https://www.bilibili.com/video/BV1opAfzpEf9/?t=2610" target="_blank" rel="noopener"&gt;回到原视频 (00:43:30)&lt;/a&gt;&lt;/p&gt;
+&lt;/div&gt;
+
+### 3.2 预备知识：硬件与软件都是“状态机”
+
+*(参考时间: 00:43:54)*
+
+#### 硬件：数字逻辑电路的公理系统
+
+在《数字逻辑电路》课程中，构建任何高性能计算机所需的公理系统极其精简，仅包含四样东西：**导线（wire）、时钟（clock）、逻辑门（如 NAND）、触发器（寄存器 / reg）**。
+
+为了帮大家直观复习，讲师在课堂上演示了一个由 AI 辅助编写的 C 语言**数字电路模拟器（[logisim](https://jyywiki.cn/OS/demos/intro/logisim)）**：在每一个时钟周期的边沿，触发器锁存当前值，电信号穿过导线与逻辑门组合逻辑，计算出下一周期的新状态。
+
+不仅七段数码管如此，连完整的 **RISC-V 处理器**（如基于 `mini-rv32ima` 修改的 single-header C 语言模拟器）也可以被看作这样一个状态机：全部内存单元与寄存器的 `0/1` 比特构成了系统当前状态；每个时钟周期取出一条指令、译码并执行，从而转移到下一个状态。
+
+&lt;div class="video-card screenshot-card"&gt;
+  &lt;img src="images/shot_00_45_19.avif" alt="数字逻辑电路模拟器（Logisim）演示" loading="lazy" width="1280" height="720"&gt;
+  &lt;p class="video-caption"&gt;📷 数字逻辑电路模拟器（Logisim）演示&lt;br&gt;&lt;a href="https://www.bilibili.com/video/BV1opAfzpEf9/?t=2719" target="_blank" rel="noopener"&gt;回到原视频 (00:45:19)&lt;/a&gt;&lt;/p&gt;
+&lt;/div&gt;
+
+#### Aside：为什么今年要用“写代码”的方式上课？
+
+*(参考时间: 00:48:18)*
+
+细心的同学会发现本节课的演示风格非常特别——今年所有课程内容全都写在一份代码里（受 Remotion 等“用代码制作视频/内容”工具的启发）：
+
+```python
+with Vibe():
+    slideshow()
+    ...
+</code></pre></div>
+
+<p>一页幻灯片就是一个 Python 函数，背后连接着一台树莓派。这种 <strong>Content as Code（内容即代码）</strong> 的“System design”带来了极强的工程收益：</p>
+<ul>
+<li><strong>前后端彻底分离</strong>：同一份课程逻辑既可以渲染成 TUI 命令行前端，也可以随时用 HTML/CSS 渲染成网页前端。</li>
+<li><strong>可编程与日志化</strong>：讲课过程本身即生成结构化执行日志，未来可根据日志自动生成 <code>lecture notes</code>、用 AI 针对不同背景听众自动裁剪或补充知识点（甚至驱动定制化的二次元数字人来授课，让大学教师离“彻底退休”更近一步）。</li>
+<li><strong>人类、AI 与机器三方友好</strong>：人能读写代码，AI 能理解并实时修改、调用上下文回答课堂提问，机器能低成本高速执行。</li>
+</ul>
+<p>更关键的是，这个 <strong>Logisim 数码管彩蛋</strong> 还展示了 <strong>UNIX 哲学（UNIX Philosophy）</strong> 的第一课：</p>
+<blockquote>
+<ol>
+<li>Make each program do one thing well.</li>
+<li>Expect the output of every program to become the input to another.</li>
+<li>Use text interface.</li>
+</ol>
+</blockquote>
+<p>C 语言编写的电路模拟器只负责踏踏实实地向标准输出打印 <code>A=0; B=1; ...</code> 这样略显“土气”的文本；另一小段 Python 程序从标准输入逐行读取这些电平状态并实时绘制出 <code>0-9</code> 的数码管界面。通过命令行管道（Pipe）将两个小工具串联起来，就实现了高度灵活的复用——这也是为什么在自然语言与编程语言之间取得平衡的<strong>命令行界面</strong>，今天会被大语言模型 Agent 用得如此得心应手，甚至在“自由组合与低成本复用”这一点上超越了现阶段的 Skills 和 MCP。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_00_56_20.avif" alt="课程内容代码化与 UNIX 管道串联数码管演示" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 课程内容代码化与 UNIX 管道串联数码管演示<br><a href="https://www.bilibili.com/video/BV1opAfzpEf9/?t=3380" target="_blank" rel="noopener">回到原视频 (00:56:20)</a></p>
+</div>
+
+<h4 id="_2">软件：同样是状态机</h4>
+<p><em>(参考时间: 00:58:27)</em></p>
+<p>回到《计算机系统基础》：高级语言源码 <code>a.c</code> 经过编译链接变成可以直接在 CPU 上运行的二进制文件 <code>a.out</code>。与硬件一样，<strong>运行中的程序同样是一个状态机</strong>——它拥有内存变量、调用栈以及程序计数器 <strong>PC（Program Counter）</strong>。</p>
+<p>讲师以递归版<strong>汉诺塔（<a href="https://jyywiki.cn/OS/demos/intro/hanoi-nr">hanoi-nr</a>）</strong>为例：C/C++ 中的“函数”和数学函数截然不同。Fibonacci 数列 <code>return f(n - 1) + f(n - 2);</code> 或许可以调换加法次序，但汉诺塔不行，因为内部的 <code>printf</code> 会产生全局副作用，执行顺序严格依赖于“顺序执行”模型。在调试器（如 GDB）中单步执行（<code>single step</code>）时，黑色高亮条所在的位置正是当前程序的 PC，每执行一步，栈帧与状态就发生一次确定性的转移；甚至可以编写可视化转换脚本，把复杂的程序内部状态直接渲染成直观的汉诺塔移动画面。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_00_15.avif" alt="汉诺塔程序在调试器中的状态机单步追踪演示" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 汉诺塔程序在调试器中的状态机单步追踪演示<br><a href="https://www.bilibili.com/video/BV1opAfzpEf9/?t=3615" target="_blank" rel="noopener">回到原视频 (01:00:15)</a></p>
+</div>
+
+<h3 id="33">3.3 狭义操作系统与系统的推广</h3>
+<p><em>(参考时间: 01:03:40)</em></p>
+<p>综合以上“硬件状态机”与“软件状态机”两个基石，本课程讨论的狭义<strong>操作系统</strong>本质上就是：
+- <strong>程序的管理者</strong>：管理着一个个正在运行中的软件状态，以及文件、磁盘、显卡、显示器、其他进程等一大堆“操作系统对象”。
+- <strong>软件视角下的一组 API</strong>：应用程序通过调用这组系统调用 API 来访问设备或杀死其他进程（例如刚才在课堂上顺手试图 kill 掉 VS Code）。</p>
+<p>这一“通过抽象层对底层资源封装并提供服务 API”的思想，可以无缝推广到广义的 <strong>Systems</strong>：对多台主机抽象得到<strong>分布式系统</strong>，对海量 GPU 核心抽象得到 <strong>CUDA 编程模型</strong>，对持久介质抽象得到<strong>存储系统</strong>。</p>
+<p>```graph TD
+    App["应用程序 (状态机: 代码/堆栈/PC)"] -- "调用 OS API (系统调用)" --&gt; OS["操作系统 (管理程序状态与 OS 对象)"]
+    OS -- "接管与虚拟化抽象" --&gt; HW["计算机硬件 (状态机: 寄存器/内存/时钟/I/O)"]
+    OS -. "思想推广" .-&gt; Dist["分布式系统 / 存储系统 / CUDA 等广义 Systems"]</p>
+<div class="highlight"><pre><span></span><code>---
+
+## 4. 操作系统的发展历史：三个关键里程碑
+
+*(参考时间: 01:05:52)*
+
+理解现代操作系统最好的路线，是沿着时间轴重走一遍它的演化历程。
+
+```graph TD
+    S1["1940s: 无操作系统&lt;br/&gt;ENIAC 物理接线 / 纸带直接操作硬件"] --&gt; S2["1950s-1960s: 批处理与作业系统&lt;br/&gt;卡片排队调度 + I/O 公共库函数 (CTSS)"]
+    S2 --&gt; S3["1960s-1970s: 现代 OS 雏形&lt;br/&gt;多道程序驻留内存 + 中断驱动切换 + 时分复用"]
+    S3 --&gt; S4["1970s+: UNIX 与现代应用生态&lt;br/&gt;信号/管道/Socket/procfs -&gt; Linux/macOS/Windows/移动端"]
+    S4 --&gt; S5["2030s+: 面向 AI Agent 的 OS&lt;br/&gt;Model Context 成为新的一等公民"]
+</code></pre></div>
+
+<h3 id="41-1940s">4.1 1940s：没有操作系统的“远古时代”</h3>
+<p><em>(参考时间: 01:05:54)</em></p>
+<p>1946 年 2 月 14 日，人类第一台通用电子计算机 <strong>ENIAC</strong> 诞生。虽然它也遵循数字电路状态机模型并有 PC 的概念，但与今天的冯·诺依曼存储程序结构不同，它的“下一条指令（next PC）”是通过物理导线硬连接（hard-wire）的，每次重新编程都必须人工重新拔插接线。</p>
+<p>当时的硬件与软件面貌极为原始：
+- <strong>硬件</strong>：逻辑门由尺寸堪比椅子大小的<strong>真空电子管</strong>实现；为了避免昂贵的晶体管寄存器开销，发明了天才的<strong>水银延迟线（delay lines）</strong>——利用声波在介质中传播的疏密波表示 <code>0</code> 和 <code>1</code>，并在末端接放大器循环反馈以持久化保存数据；输入输出则完全依靠机械<strong>打孔纸带</strong>与指示灯。
+- <strong>软件</strong>：运行着打印平方数、素数表、计算弹道轨迹等程序——这正是今天所有程序设计教材第一个循环例子总是“判断素数”的历史根源。程序员们还真正地与物理世界的“<strong>Bug</strong>”（卡在继电器里导致电路故障的小飞虫）作斗争。
+- <strong>操作系统</strong>：<strong>不存在</strong>。当时能把程序跑起来就已经是奇迹，所有代码都直接通过底层硬件指令（如 <code>out</code> 驱动打孔针）操控外设，不需要额外“画蛇添足”的管理程序——这颇有些类似今天刚刚起步、尚未形成统一底层规范的 Agents / MCP / Skills 生态。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_06_00.avif" alt="ENIAC 与 1940s 真空电子管及延迟线硬件" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 ENIAC 与 1940s 真空电子管及延迟线硬件<br><a href="https://www.bilibili.com/video/BV1opAfzpEf9/?t=3960" target="_blank" rel="noopener">回到原视频 (01:06:00)</a></p>
+</div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_08_50.avif" alt="1940s 打孔纸带与早期计算机硬件历史画面" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 1940s 打孔纸带与早期计算机硬件历史画面<br><a href="https://www.bilibili.com/video/BV1opAfzpEf9/?t=4130" target="_blank" rel="noopener">回到原视频 (01:08:50)</a></p>
+</div>
+
+<h3 id="42-1950s-1960s">4.2 1950s - 1960s：算力成为稀缺服务，操作系统诞生</h3>
+<p><em>(参考时间: 01:13:55)</em></p>
+<p>很快人们发现，既然 <code>0/1</code> 可以编码整数，就能给字符 <code>A, B, C...</code> 编号并处理字符串、输出人类可读的 <code>8×8</code> 或 <code>16×16</code> 点阵字符，计算机变得高度通用。进入 1950 年代，<strong>晶体管</strong>与<strong>磁芯内存</strong>（用二维行列选通改变微小磁铁的磁化方向来存储 <code>0/1</code>，原理已十分接近现代 DRAM）登场，CPU 速度大幅提升，而机械 I/O 设备速度远远滞后，由此催生了 <strong>中断机制（1953）</strong>。</p>
+<p>软件层面，1957 年 <strong>Fortran</strong> 等高级语言诞生，程序员不再手写裸机器码，而是使用“<strong>一行代码一张打孔卡片</strong>”的格式（每行 80 字符的习惯沿用至今）。下面的经典 Fortran 求和程序就是当年卡片编程的缩影，而得益于 Content as Code，今天的我们甚至可以直接让大模型解释其中的 <code>READ(5, 10)</code> 等古老语法：</p>
+<div class="highlight"><pre><span></span><code><span class="n">C</span><span class="o">----</span><span class="w"> </span><span class="n">LARGE</span><span class="w"> </span><span class="n">LANGUAGE</span><span class="w"> </span><span class="n">MODEL</span><span class="w"> </span><span class="n">CAN</span><span class="w"> </span><span class="n">EXPLAIN</span><span class="w"> </span><span class="n">EVERYTHING</span><span class="p">.</span>
+<span class="w">  </span><span class="mi">100</span><span class="w"> </span><span class="k">READ</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span><span class="mi">10</span><span class="p">)</span><span class="w"> </span><span class="n">I1</span><span class="p">,</span><span class="w"> </span><span class="n">I2</span><span class="p">,</span><span class="w"> </span><span class="n">I3</span>
+<span class="w">   </span><span class="mi">10</span><span class="w"> </span><span class="k">FORMAT</span><span class="p">(</span><span class="mi">3</span><span class="n">I5</span><span class="p">)</span>
+<span class="w">      </span><span class="k">IF</span><span class="w"> </span><span class="p">(</span><span class="n">I1</span><span class="p">.</span><span class="n">EQ</span><span class="p">.</span><span class="mi">0</span><span class="w"> </span><span class="p">.</span><span class="nb">AND</span><span class="p">.</span><span class="w"> </span><span class="n">I2</span><span class="p">.</span><span class="n">EQ</span><span class="p">.</span><span class="mi">0</span><span class="w"> </span><span class="p">.</span><span class="nb">AND</span><span class="p">.</span><span class="w"> </span><span class="n">I3</span><span class="p">.</span><span class="n">EQ</span><span class="p">.</span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">GOTO</span><span class="w"> </span><span class="mi">200</span>
+<span class="w">      </span><span class="n">ISUM</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">I1</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">I2</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">I3</span>
+<span class="w">      </span><span class="k">WRITE</span><span class="p">(</span><span class="mi">6</span><span class="p">,</span><span class="mi">20</span><span class="p">)</span><span class="w"> </span><span class="n">I1</span><span class="p">,</span><span class="w"> </span><span class="n">I2</span><span class="p">,</span><span class="w"> </span><span class="n">I3</span><span class="p">,</span><span class="w"> </span><span class="n">ISUM</span>
+<span class="w">   </span><span class="mi">20</span><span class="w"> </span><span class="k">FORMAT</span><span class="p">(</span><span class="mi">7</span><span class="n">HSUM</span><span class="w"> </span><span class="n">OF</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="n">I5</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="n">H</span><span class="p">,</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="n">I5</span><span class="p">,</span><span class="w"> </span><span class="mi">5</span><span class="n">H</span><span class="w"> </span><span class="nb">AND</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="n">I5</span><span class="p">,</span>
+<span class="w">     </span><span class="o">*</span><span class="w">   </span><span class="mi">4</span><span class="n">H</span><span class="w"> </span><span class="k">IS</span><span class="w"> </span><span class="p">,</span><span class="w"> </span><span class="n">I6</span><span class="p">)</span>
+<span class="w">      </span><span class="k">GOTO</span><span class="w"> </span><span class="mi">100</span>
+<span class="w">  </span><span class="mi">200</span><span class="w"> </span><span class="k">STOP</span>
+<span class="k">      END</span>
+</code></pre></div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_16_55.avif" alt="1950s Fortran 打孔卡片编程演示" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 1950s Fortran 打孔卡片编程演示<br><a href="https://www.bilibili.com/video/BV1opAfzpEf9/?t=4615" target="_blank" rel="noopener">回到原视频 (01:16:55)</a></p>
+</div>
+
+<p>随着自然科学、工程与军事对计算需求的暴涨，当时一台售价 <strong>5 万至 100 万美元</strong>（通常整个大学只有一台）的计算机成了极其稀缺的公共资源，算力变成了一种服务（正如同今天的云计算与 GPU 算力）：
+1. 多个院系、多个用户需要排队提交卡片作业，必须由专门的操作员（Operator）与管理软件负责<strong>自动装载、切换与异常清理</strong>，甚至引入了“短作业优先（SJF）”等<strong>作业调度</strong>算法以降低平均等待时间——<strong>操作系统（Operating System / 繁体“作業系統”）</strong>的概念正式形成。
+2. 各个程序都需要从读卡器读数、向打印机写数据，因此操作系统开始抽取<strong>公共库函数</strong>与抽象对象（设备、文件、任务）。例如经典的 <strong>CTSS（Compatible Time-Sharing System）</strong> 已经提供了涵盖控制台读写、进程休眠/终止、内存调整、磁盘文件访问等完整的“抽象层”子例程（后来许多功能融入了编程语言标准库）：</p>
+<div class="highlight"><pre><span></span><code>RDFLXA: Read an input line from console
+WRFLX:  Write an output line to console
+DEAD:   Put the user into dead status, with no program in memory
+DORMNT: Put the user into dormant status, with program in memory
+GETMEM: Get the size of the memory allocation
+SETMEM: Set the size of the memory allocation
+TSSFIL: Get access to the CTSS system files on the disk
+USRFIL: Change back to user's own directory
+GETBRK: Get the instruction location counter at quit
+</code></pre></div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_21_48.avif" alt="1950s-1960s Fortran 求和代码与系统服务概念展示" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 1950s-1960s Fortran 求和代码与系统服务概念展示<br><a href="https://www.bilibili.com/video/BV1opAfzpEf9/?t=4908" target="_blank" rel="noopener">回到原视频 (01:21:48)</a></p>
+</div>
+
+<h3 id="43-1960s-1970s">4.3 1960s - 1970s：多道程序、中断驱动与资源虚拟化</h3>
+<p><em>(参考时间: 01:22:56)</em></p>
+<p>1965 至 1970 年间，集成电路（IC）、总线与更大容量的 DRAM 内存出现，迎来了决定性的历史转折点：<strong>内存容量开始远大于单个程序体积，可以同时把多个程序 $P_1, P_2, P_3$ 载入内存</strong>。</p>
+<p>这带来了一项革命性的操作系统能力——<strong>切换与恢复</strong>：
+- <strong>I/O 阻塞让出 CPU</strong>：当 $P_1$ 发起一次耗时的写操作（比如夸张地看作写入 1TB 数据，耗时数分钟）时，数据已在内存中，可交由专门部件慢慢写出；此时 $P_1$ 不再占用 CPU，操作系统立刻将 CPU 切换给 $P_2$ 执行；待 $P_1$ 的写操作完成、硬件发来中断信号后，操作系统再适时恢复 $P_1$ 继续运行。
+- <strong>主动中断与时分复用（时间片）</strong>：更进一步，借助硬件时钟中断，操作系统甚至不必等程序发起 I/O——即使 $P_3$ 正在跑一个死循环，操作系统也能每隔 1 毫秒通过中断强行打断它、切换给其他程序，再在下个时间片切回来。结合 <strong>MMU</strong> 实现的内存/磁盘空分复用，计算机终于不会因为某个程序的死循环而卡死，<strong>现代操作系统的核心模型（多进程并发与资源虚拟化）至此成型</strong>。</p>
+<p>同一时期，COBOL（1960）、APL（1962）、BASIC（1965）、Pascal（1970）以及至今仍在使用的 <strong>C 语言（1972）</strong> 相继问世。计算机科学家们开发出了交互式矢量绘图先驱 <strong>Sketchpad</strong>、电子游戏 <em>Spacewar!</em> 等惊人软件；1975 年第一台个人电脑 <strong>Altair 8800</strong> 诞生，比尔·盖茨与保罗·艾伦在哈佛大型机上用自研模拟器提前写好 BASIC 解释器并装入纸带奔赴新墨西哥州一次点亮机器——这一传奇故事恰恰与《计算机系统基础》写模拟器异曲同工。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_26_50.avif" alt="1960s-1970s 交互式矢量图形先驱 Sketchpad 展示" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 1960s-1970s 交互式矢量图形先驱 Sketchpad 展示<br><a href="https://www.bilibili.com/video/BV1opAfzpEf9/?t=5210" target="_blank" rel="noopener">回到原视频 (01:26:50)</a></p>
+</div>
+
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_27_18.avif" alt="1975 年第一台个人电脑 Altair 8800 历史画面" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 1975 年第一台个人电脑 Altair 8800 历史画面<br><a href="https://www.bilibili.com/video/BV1opAfzpEf9/?t=5238" target="_blank" rel="noopener">回到原视频 (01:27:18)</a></p>
+</div>
+
+<h3 id="44-1970s-2030s-unix-ai">4.4 1970s+ 至今与 2030s+ 展望：UNIX 家族与面向 AI 的系统</h3>
+<p><em>(参考时间: 01:30:34)</em></p>
+<p>到了 1973 年，<strong>UNIX</strong> 基本确立了前 AI 时代整个计算机世界的软件基石：信号 API、管道（Pipe）、<code>grep</code> 等命令行工具相继成熟；1983 年引入 <strong>BSD Socket</strong>，1984 年引入 <strong><code>procfs</code></strong>。此后 UNIX 衍生出庞大的操作系统家族（1BSD、GNU、macOS、AIX、Minix、Windows / Windows NT、Linux、Debian/Ubuntu、iOS、Android 等），一路支撑起 PC 普及、云计算与移动互联网时代。</p>
+<p>展望 2030 年代，虽然管理程序与隔离资源的核心理念不会改变，但<strong>操作系统将不再只是给“人类”使用的，还要服务于 AI Agent</strong>。未来的 Model Context（智能体上下文）在某种意义上就如同操作系统中的一个“新用户”——能够自由调用工具、创建分身、彼此协作甚至互相争辩，而操作系统将为这群硅基参与者提供更丰富的底层抽象。</p>
+<div class="video-card screenshot-card">
+  <img src="images/shot_01_30_40.avif" alt="现代操作系统进程切换与 UNIX 家族演进总结" loading="lazy" width="1280" height="720">
+  <p class="video-caption">📷 现代操作系统进程切换与 UNIX 家族演进总结<br><a href="https://www.bilibili.com/video/BV1opAfzpEf9/?t=5440" target="_blank" rel="noopener">回到原视频 (01:30:40)</a></p>
+</div>
+
+<hr />
+<h2 id="5-how">5. How：如何学习《操作系统》？</h2>
+<p><em>(参考时间: 01:32:38)</em></p>
+<h3 id="51-reward-hacking">5.1 寻找乐趣与第一性原理，摆脱 Reward Hacking</h3>
+<p><em>(参考时间: 01:32:40)</em></p>
+<p>本课程学习的核心并不是死记硬背犄角旮旯的琐碎细节，而是掌握四样东西：<strong>基本动机、基本方法、关键里程碑、走过的弯路</strong>。只要真正理解了第一性原理（First Principles），遇到具体细节时完全可以自己推导或借助工具补全。</p>
+<p>讲师对所有同学寄予了诚恳的期望：
+1. <strong>忘掉应试导向的 Reward Hacking 本能</strong>：过去为了高分而机械刷题的策略在 AI 时代已彻底失效。与其陷入低效内卷，不如利用 AI 极低的学习成本，真正亲手做出一个让自己兴奋、能实现童年梦想或展示个人独特价值的软件作品（例如讲师面试研究生时总会问：“如果只给你一晚上，你最想动手做一个什么东西？”）。
+2. <strong>用好大模型、Agent 与 Copilot</strong>：如今大模型作为 Next-token Prediction 概率分布，已经能流利地聊天、解题与编程；赋予了“手和脚”的 Agent 更能接管整个工程项目；而记录了你历史操作的 Copilot 能随时帮你诊断调试。正如本讲讲义所言：<strong>“想象力限制了你 Agent 的能力。”</strong></p>
+<h3 id="52-aigc-policy">5.2 本课程的 AIGC Policy（学术诚信约定）</h3>
+<p><em>(参考时间: 01:35:30)</em></p>
+<p>在坚守南京大学“诚朴雄伟”学术诚信（Academic Integrity）的前提下，本课程对 AI 工具的使用划定了清晰边界：</p>
+<ul>
+<li><strong>日常学习（完全鼓励使用 AI 辅助）</strong>：</li>
+<li>随时向 AI 请教概念、命令行工具与 API 用法；</li>
+<li>获取调试方法与排错思路指导；</li>
+<li>生成辅助性脚本（如数据可视化、自动化测试或调试转换器）。</li>
+<li><strong>MiniLab 实验（严格限制使用范围）</strong>：</li>
+<li><strong>允许（✅）</strong>：针对<strong>单个具体 API</strong> 请 AI 生成用法示例与局部代码（例如：“帮我调用 <code>pipe()</code>，并将读写端文件描述符分别赋值给 <code>read_fd</code> 和 <code>write_fd</code>”）；</li>
+<li><strong>禁止（❌）</strong>：直接将整道实验的自然语言需求喂给 AI 翻译成完整代码并提交（例如：“帮我完成这个实验，测试通过后直接提交”）。如何把各个局部模块组织起来完成整体软件工程交互，必须由你亲手编写——这是培养“掌控复杂软件”能力的必经之路。</li>
+</ul>
+<hr />
+<h2 id="_3">附：官方参考与延伸阅读</h2>
+<ol>
+<li><strong>课程官方资料（<a href="https://jyywiki.cn/OS/2026/lect1.md">课程概述 lect1.md</a> / <a href="https://jyywiki.cn/OS/2026/">课程主页</a>）</strong></li>
+<li>教科书 <em>Operating Systems: Three Easy Pieces (OSTEP)</em>：<ul>
+<li>Preface 前言</li>
+<li>第 1 章：Dialogue on the Book</li>
+<li>第 2 章：Introduction to Operating Systems</li>
+</ul>
+</li>
+<li>延伸阅读：<em>Harley Hahn’s Guide to Unix and Linux</em></li>
+<li><strong>第 1 节：课程简介与学习方式</strong></li>
+<li>讲师职称与教学反思随笔：<a href="https://zhuanlan.zhihu.com/p/1986494838795941546">副教授随笔（知乎专栏）</a></li>
+<li>校内旁听 / 蹭课报名表：<a href="https://table.nju.edu.cn/dtable/forms/89294bff-427b-46af-b2aa-bcbcbc314f24/">南大校内蹭课登记</a></li>
+<li><strong>第 2 节：AI 时代背景</strong></li>
+<li>极速推理演示（LLaMA3 8B 15,000 token/s）：<a href="https://chatjimmy.ai/">chatjimmy.ai</a></li>
+<li>信号机制与开发者文化对照：<ul>
+<li><a href="https://stackoverflow.blog/2017/05/23/stack-overflow-helping-one-million-developers-exit-vim/">Stack Overflow Helping One Million Developers Exit Vim (2017.5)</a></li>
+<li><a href="https://www.digit.in/features/general/stack-overflow-is-dying-blame-it-on-chatgpt-and-ai-coding-tools.html">Stack Overflow is Dying (2026.1)</a></li>
+</ul>
+</li>
+<li><strong>第 3 节：硬件、软件与内容即代码（Content as Code）</strong></li>
+<li>数字电路模拟器演示：<a href="https://jyywiki.cn/OS/demos/intro/logisim">Logisim 课程 Demo</a> 及原理参考 <a href="https://github.com/NJU-ProjectN/nvboard">NJU-ProjectN/nvboard</a></li>
+<li>RISC-V 处理器模拟器演示：<a href="https://jyywiki.cn/OS/demos/intro/mini-rv32ima">mini-rv32ima 课程 Demo</a> 及原项目 <a href="https://github.com/cnlohr/mini-rv32ima">cnlohr/mini-rv32ima</a></li>
+<li>编程化视频/动画工具：<a href="https://www.remotion.dev/">Remotion: Make videos programmatically</a></li>
+<li>非递归与状态机调试演示：<a href="https://jyywiki.cn/OS/demos/intro/hanoi-nr">汉诺塔课程 Demo (hanoi-nr)</a></li>
+<li><strong>第 4 节：计算机与操作系统发展历史</strong></li>
+<li>1940s ENIAC 编程史料：<a href="https://ieeexplore.ieee.org/stamp/stamp.jsp?tp=&amp;arnumber=8467000">Programming the ENIAC (IEEE)</a></li>
+<li>电子管原理参考视频：<a href="https://www.bilibili.com/video/av59005720">真空电子管（Bilibili）</a></li>
+<li>1970s 个人电脑创业史：<a href="https://www.amazon.com/Fire-Valley-Birth-Personal-Computer/dp/1937785769">Fire in the Valley: The Birth and Death of the Personal Computer</a></li>
+<li><strong>第 5 节：学术诚信</strong></li>
+<li>MIT 学术诚信指南：<a href="https://integrity.mit.edu/">Academic Integrity at MIT</a></li>
+</ol>
+<hr />
+<p><em>本电子书由 <a href="https://github.com/Luke-Evan/videobook">videobook</a> 流水线生成。课程讲义与幻灯片版权归讲师所有，依 <a href="http://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a> 发布。</em></p>
+    </article>
+
+    <!-- Mermaid 图表引擎初始化 -->
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10.6.1/dist/mermaid.min.js"></script>
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            mermaid.initialize({ startOnLoad: false, theme: prefersDark ? 'dark' : 'default' });
+            
+            // 兼容普通代码块以及丢失 language-mermaid 类名的情况 (CodeHilite 干扰)
+            const codeNodes = document.querySelectorAll('pre code, .highlight code');
+            codeNodes.forEach(function(node) {
+                const text = node.textContent.trim();
+                // 匹配常见的 mermaid 图表前缀
+                if (text.startsWith('graph ') || text.startsWith('sequenceDiagram') || text.startsWith('gantt') || text.startsWith('pie') || text.startsWith('classDiagram') || text.startsWith('stateDiagram') || text.startsWith('mindmap')) {
+                    const tempDiv = document.createElement('div');
+                    tempDiv.className = 'mermaid';
+                    tempDiv.textContent = text;
+                    
+                    // 获取需要替换的最外层父节点 (比如 div.highlight 或者 pre)
+                    const wrapper = node.closest('.highlight') || node.parentNode;
+                    wrapper.replaceWith(tempDiv); 
+                }
+            });
+            
+            // 所有节点转换完成，统一进行图表动态绘制
+            mermaid.run();
+        });
+    </script>
+    <!-- Lightbox：截图点击放大 -->
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const lightbox = document.createElement('div');
+            lightbox.className = 'lightbox';
+            lightbox.innerHTML = '<img alt=""><div class="lightbox-caption"></div>';
+            document.body.appendChild(lightbox);
+            const lbImg = lightbox.querySelector('img');
+            const lbCap = lightbox.querySelector('.lightbox-caption');
+            function openLightbox(src, alt) {
+                lbImg.src = src; lbImg.alt = alt || '';
+                lbCap.textContent = alt || '';
+                lightbox.classList.add('open');
+                document.body.style.overflow = 'hidden';
+            }
+            function closeLightbox() {
+                lightbox.classList.remove('open');
+                lbImg.src = '';
+                document.body.style.overflow = '';
+            }
+            document.querySelectorAll('.screenshot-card img').forEach(function(img) {
+                img.addEventListener('click', function() { openLightbox(img.src, img.alt); });
+            });
+            lightbox.addEventListener('click', closeLightbox);
+            document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeLightbox(); });
+        });
+    </script>
+</body>
+</html>
